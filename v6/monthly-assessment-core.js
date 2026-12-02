@@ -194,8 +194,9 @@
         const key = iso + '-' + id;
         if (!done.has(key)) remaining.push({day: d.day, subject: id, subjectCn: cn,
           lesson: (d.lesson || {})[SUBJECT_SCHEDULE_KEY[id]], key,
-          // 真实入口可点击进入补课并回写既有学习记录。
-          makeupUrl: './index.html#day-' + d.day + '-' + SUBJECT_SCHEDULE_KEY[id]});
+          // REWORK-07: 入口指向真实可运行的补课测评页；点击进入不写任何完成记录，
+          // 只有该页真实作答并提交达 80% 才回写。原 '#day-XX' 锚点在隔离候选目录并不存在。
+          makeupUrl: './makeup-assessment.html?day=' + d.day + '&subject=' + id});
       }
     }
     return {month, remainingCount: remaining.length, remaining,
@@ -240,14 +241,19 @@
   }
 
   /**
-   * REWORK-06 / P0-2: 补课入口的真实回写。
-   * 点击补课后必须把完成记录写回既有 V6 学习记录 v6Course.subjects[原月份日][中文科目]=ISO时间，
-   * 而不是只留一个 URL/注释声明。写入前校验家庭身份、排课科目与达标记录；已存在则幂等跳过。
+   * REWORK-07 / P0-2: 补课完成回写只接受「真实测评提交且达既有 80% 闸门」的证据。
+   * 修复 REWORK-06 的紧急阻断：hub 点击进入即构造 passed:true 调用本函数 = 未答题即达标。
+   * 新契约（旧契约 -> 新契约）：
+   *   completion:{passed:true,completedAt} -> submission:{type:'assessment-submit',answers[],correct,total,score,submittedAt}
+   *   - 点击 / 退出：页面根本不调用本函数，零完成写入。
+   *   - 构造 passed:true / 未提交 / 答案为空：NOT_ASSESSMENT_SUBMIT，零写入。
+   *   - correct 由 answers 重算，禁止调用方自报达标：CORRECT_MISMATCH，零写入。
+   *   - 低分（correct/total < 0.8）：ASSESSMENT_NOT_PASSED，零写入，且不动既有成绩覆盖规则。
+   *   - 高分（>=0.8）：回写 v6Course.subjects[原月日][中文科目]=提交时间，幂等保留最佳成绩。
    */
-  function recordMakeupCompletion(storage, familyId, day, subjectId, schedule, opts = {}) {
+  function recordMakeupCompletion(storage, familyId, day, subjectId, schedule, submission, opts = {}) {
     const fid = familyIdOf({familyId});
     if (!fid) return {ok: false, saved: false, reason: 'FAMILY_ID_REQUIRED'};
-    // 防止把本机记录混入另一个家庭：storage 中声明的家庭必须与传入一致。
     try {
       const bound = storage && storage.getItem(FAMILY_SCOPE_PREFIX + 'active');
       if (bound && bound !== fid) return {ok: false, saved: false, reason: 'FAMILY_MISMATCH'};
@@ -259,15 +265,28 @@
     const cn = SUBJECT_CN[subjectId];
     if (!cn) return {ok: false, saved: false, reason: 'SUBJECT_UNKNOWN'};
     if (!(entry.subjects || []).includes(cn)) return {ok: false, saved: false, reason: 'SUBJECT_NOT_ON_DAY'};
-    // 完成必须是可核验的达标记录；不接受任意 truthy 值。默认以补课完成时刻作 ISO 时间。
-    const completion = opts.completion !== undefined ? opts.completion
-      : {passed: true, completedAt: new Date().toISOString()};
-    if (completion !== true && !lessonPassed(completion))
-      return {ok: false, saved: false, reason: 'COMPLETION_NOT_VERIFIED'};
+    // 只接受真实测评提交结果；passed:true / completion / 点击构造一律拒绝。
+    if (!submission || typeof submission !== 'object' || submission.type !== 'assessment-submit')
+      return {ok: false, saved: false, reason: 'NOT_ASSESSMENT_SUBMIT'};
+    if (submission.subject !== subjectId)
+      return {ok: false, saved: false, reason: 'SUBJECT_MISMATCH'};
+    const answers = submission.answers;
+    const total = Number(submission.total);
+    if (!Array.isArray(answers) || answers.length === 0 || answers.length !== total || total <= 0)
+      return {ok: false, saved: false, reason: 'SUBMISSION_INCOMPLETE'};
+    // correct 必须由 answers 重算，禁止调用方声明达标。
+    const recomputed = answers.filter(a => a === true).length;
+    if (Number(submission.correct) !== recomputed)
+      return {ok: false, saved: false, reason: 'CORRECT_MISMATCH'};
+    // 既有 80% 闸门，不新增 90 分、不设有限重试。
+    if (recomputed / total < PASS_RATIO)
+      return {ok: false, saved: false, reason: 'ASSESSMENT_NOT_PASSED',
+        correct: recomputed, total, ratio: recomputed / total};
+    const at = submission.submittedAt;
+    if (typeof at !== 'string' || !Number.isFinite(Date.parse(at)) || !/^\d{4}-\d{2}-\d{2}T/.test(at))
+      return {ok: false, saved: false, reason: 'SUBMIT_TIME_INVALID'};
     const month = (sched.month) || D.month || '2026-11';
     const iso = month + '-' + String(d).padStart(2, '0');
-    const at = (typeof completion === 'string') ? completion
-      : (completion.completedAt || new Date().toISOString());
     let state;
     try { state = JSON.parse((storage && storage.getItem(STATE_KEY)) || '{}'); }
     catch { return {ok: false, saved: false, reason: 'STATE_CORRUPT'}; }
@@ -275,19 +294,30 @@
     if (!plainObj(state.v6Course)) state.v6Course = {};
     if (!plainObj(state.v6Course.subjects)) state.v6Course.subjects = {};
     if (!plainObj(state.v6Course.subjects[iso])) state.v6Course.subjects[iso] = {};
+    if (!plainObj(state.v6Course.makeupAudit)) state.v6Course.makeupAudit = {};
     const key = iso + '-' + subjectId;
+    const score = Number(submission.score);
+    const verdict = {correct: recomputed, total, score: Number.isFinite(score) ? score : recomputed * (D.pointsPerQuestion || 5),
+      submittedAt: at, source: 'assessment-submit', familyId: fid};
+    // 幂等：已达标完成记录不可被覆盖；仅在审计里保留最佳成绩，不改既有成绩覆盖规则。
     if (state.v6Course.subjects[iso][cn]) {
+      const prev = state.v6Course.makeupAudit[key];
+      if (!prev || !plainObj(prev.best) || verdict.score > prev.best.score)
+        state.v6Course.makeupAudit[key] = {familyId: fid, subject: cn, completedAt: state.v6Course.subjects[iso][cn],
+          best: verdict, at: new Date().toISOString()};
+      try { storage.setItem(STATE_KEY, JSON.stringify(state)); }
+      catch { return {ok: false, saved: false, reason: 'STORAGE_WRITE_FAILED'}; }
       return {ok: true, saved: false, already: true, key,
-        reason: 'ALREADY_COMPLETE', iso, subject: cn, completedAt: state.v6Course.subjects[iso][cn]};
+        reason: 'ALREADY_COMPLETE', iso, subject: cn, completedAt: state.v6Course.subjects[iso][cn],
+        best: state.v6Course.makeupAudit[key].best};
     }
     state.v6Course.subjects[iso][cn] = at;
-    if (!plainObj(state.v6Course.makeupAudit)) state.v6Course.makeupAudit = {};
     state.v6Course.makeupAudit[key] = {familyId: fid, subject: cn, completedAt: at,
-      source: 'makeup-candidate', at: new Date().toISOString()};
+      source: 'assessment-submit', best: verdict, at: new Date().toISOString()};
     try { storage.setItem(STATE_KEY, JSON.stringify(state)); }
     catch { return {ok: false, saved: false, reason: 'STORAGE_WRITE_FAILED'}; }
-    return {ok: true, saved: true, key, iso, subject: cn, completedAt: at,
-      note: '已回写既有 V6 学习记录 v6Course.subjects[' + iso + '][' + cn + ']'};
+    return {ok: true, saved: true, key, iso, subject: cn, completedAt: at, best: verdict,
+      note: '真实测评达 80% 后回写 v6Course.subjects[' + iso + '][' + cn + ']'};
   }
   function plainObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
 
@@ -330,7 +360,48 @@
           throw new Error('MONTHLY_PULL_RESPONSE_MISMATCH');
         return {ok: true, familyId: fid, month: m, records: body.records || []};
       },
+      restoreToStorage(storage, month) {
+        return this.pull(month).then(pulled => {
+          if (!pulled.ok) return pulled;
+          if (!plainObj(restoreCache[storage.__id || '_default'])) restoreCache[storage.__id || '_default'] = new Map();
+          let restored = 0;
+          for (const r of pulled.records) {
+            if (!r || r.familyId !== fid || r.month !== (month || D.month || '2026-11')) continue;
+            const key = KEY_PREFIX + r.subject + RECORD_SUFFIX + ':' + r.month + ':' + r.familyId;
+            const rows = JSON.parse((storage && storage.getItem(key)) || '[]');
+            if (!rows.some(x => x.savedAt === r.savedAt)) { rows.push(r); storage.setItem(key, JSON.stringify(rows)); restored++; }
+          }
+          return {ok: true, restored, familyId: fid, month: month || D.month || '2026-11'};
+        });
+      },
     };
+  }
+  const restoreCache = {};
+
+  /**
+   * REWORK-07 / P0-2: transport 实际接入页面「交卷提交」与「跨设备恢复」流程，非仅导出函数。
+   * submitAndSync: 保存独立月测成绩后，若隔离网关可用则 POST push；网关不可用则 fail-closed，
+   * 只保留本机独立成绩，绝不写生产。返回可回显给页面的状态。
+   */
+  async function submitAndSync(transport, storage, subject, result, opts = {}) {
+    const saved = monthlyRecord(subject, result, opts);
+    if (!saved.saved) return {saved, sync: {ok: false, reason: 'LOCAL_ONLY_NO_FAMILY'}};
+    if (!transport || transport.available !== true)
+      return {saved, sync: {ok: false, reason: 'ISOLATED_TRANSPORT_NOT_CONFIGURED'}};
+    try {
+      const pushed = await transport.push([saved.record], result.month);
+      return {saved, sync: {ok: true, transmitted: pushed.transmitted, mode: 'isolated'}};
+    } catch (e) {
+      return {saved, sync: {ok: false, reason: 'MONTHLY_SYNC_FAILED', error: String(e && e.message || e)}};
+    }
+  }
+
+  /** REWORK-07: 页面初始化时调用，从隔离网关恢复到本机（无网关则 fail-closed）。 */
+  async function restoreAndRender(transport, storage, familyId, month) {
+    if (!transport || transport.available !== true)
+      return {ok: false, reason: 'ISOLATED_TRANSPORT_NOT_CONFIGURED', restored: 0};
+    try { return await transport.restoreToStorage(storage, month); }
+    catch (e) { return {ok: false, reason: 'MONTHLY_RESTORE_FAILED', restored: 0}; }
   }
 
   function weeklyGateView(localAttempts, cloudSubjects = []) {
@@ -351,7 +422,7 @@
     weeklyExamAvailable, officialAllowed, readV6State, lessonPassed, normalizeCourseSubjects,
     completionBySubject, allSubjectsComplete, assessmentDayLocked, scorePaper, monthlyRecord,
     readMonthlyScores, crossMonthRemaining, createCloudSim, createCloudTransport,
-    recordMakeupCompletion, weeklyGateView};
+    recordMakeupCompletion, weeklyGateView, submitAndSync, restoreAndRender};
   root.V6MonthlyAssessment = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

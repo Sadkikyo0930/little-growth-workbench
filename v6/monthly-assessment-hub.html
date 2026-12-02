@@ -26,14 +26,8 @@ const box=$('makeup');box.replaceChildren();
 (remaining.remaining||[]).forEach(row=>{const line=document.createElement('div');line.className='makeup';
 const label=document.createElement('span');label.textContent='11月'+row.day+'日 · '+row.subjectCn+' 第'+row.lesson+'课'+(row.replay?'（成绩覆盖重做）':'');
 const link=document.createElement('a');link.className='primary';link.href=row.makeupUrl;link.textContent='进入补课';link.dataset.family=familyId;link.dataset.key=row.key;
-// REWORK-06: 点击补课 -> 真实回写既有 V6 学习记录 v6Course.subjects[原月][科目]，再跳转。
-// 达标记录来自课程完成事件；未识别家庭/非排课科目/未达标一律拒绝回写。
-link.addEventListener('click',()=>{
-  const completion={passed:true,completedAt:new Date().toISOString(),source:'makeup-entry'};
-  const r=C.recordMakeupCompletion(localStorage,familyId,row.day,row.subject,window.V6_NOV_SCHEDULE,{completion});
-  link.dataset.writeback=r.ok?('saved:'+r.saved+':'+r.key):('denied:'+r.reason);
-  if(!r.ok){$('makeupSummary').textContent='补课回写被拒绝：'+r.reason+'（未改写任何学习记录）';}
-});
+// REWORK-07 / P0-2 紧急阻断修复：点击进入补课只做导航，不再于点击时回写任何学习记录。
+// 完成记录只能由补课测评页真实作答、交卷达既有 80% 后回写；点击/退出均零完成写入。
 line.append(label,link);box.append(line)});
 $('makeupSummary').textContent='完成来源：'+remaining.source+'；'+remaining.month+' 共 '+remaining.remainingCount+' 个课次未完成；周测（周日）'+(lock.weeklyAvailable?'已独立开放':'未到开放日')+'；月测'+(lock.locked?'未解锁（'+(lock.reason==='COURSE_NOT_COMPLETE'?'逐课未达标':'非测评日')+'）':'已解锁');
 })();</script></body></html>

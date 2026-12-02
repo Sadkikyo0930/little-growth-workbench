@@ -19,6 +19,13 @@ if(!preview && lock.locked){
   return;
 }
 document.getElementById('mode').textContent=(preview?'家长预览：不保存成绩':'正式测评：独立保存本科月测成绩')+'；通过阈值未在 V6 规范中定义，暂不判定。';
+// REWORK-07: 页面初始化时接入隔离恢复流程（跨设备）；无网关 fail-closed，只读本机。
+(function(){if(preview)return;const fid=localStorage.getItem('v6-family-id')||null;if(!fid)return;
+ const base=globalThis.__V6_TEST_BASE_URL__||'';
+ const allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
+ const t=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId:fid,month:'2026-11'});
+ C.restoreAndRender(t,localStorage,fid,'2026-11').then(r=>{if(r.ok&&r.restored>0)document.getElementById('mode').textContent+='（已从隔离网关恢复 '+r.restored+' 条）';});
+})();
 const host=document.getElementById('paper');let picks=paper.questions.map(()=>-1),done=false;
 paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
 const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point;box.append(meta);
@@ -31,14 +38,25 @@ const submit=document.createElement('button');submit.className='primary';submit.
  // REWORK-04: passGate 只来自家长本地配置，禁止 URL ?passGate 作为授权来源。
  const gate=localStorage.getItem('v6-monthly-pass-gate')||undefined;
  const familyId=localStorage.getItem('v6-family-id')||null;
- const saved=C.monthlyRecord(subject,result,{preview,passGate:gate,familyId,storage:preview?null:localStorage});
+ // REWORK-07: transport 实际接入提交流程（非仅导出函数）。隔离网关由宿主注入且白名单；
+ // 未配置/生产网关 fail-closed，只保存本机独立成绩，不写生产。
+ const base=globalThis.__V6_TEST_BASE_URL__||'';
+ const allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
+ const transport=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:'2026-11'});
+ submit.disabled=true;
+ C.submitAndSync(transport,preview?null:localStorage,subject,result,{preview,passGate:gate,familyId,storage:preview?null:localStorage})
+ .then(({saved,sync})=>{
  const out=document.getElementById('result');out.hidden=false;out.replaceChildren();
  const h=document.createElement('h2');h.textContent=result.score+' / 100 分 · 答对 '+result.correct+' / '+result.total;out.append(h);
  const note=document.createElement('p');note.className='muted';note.textContent=saved.saved?'成绩已保存到独立月测记录 '+saved.key+'，不覆盖学习记录或周测。':'预览模式不保存成绩。'+(result.pass===undefined?' V6 未定义通过阈值，未判定通过/不通过。':'');out.append(note);
+ const syncNote=document.createElement('p');syncNote.className='muted';
+ syncNote.textContent=sync.ok?('隔离网关同步：已提交 '+sync.transmitted+' 条（mode='+sync.mode+'）。'):('未写生产：'+(sync.reason||'同步不可用')+'，成绩仅在本机。');
+ out.append(syncNote);
  paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
  const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;box.append(p);
  const right=document.createElement('p');right.textContent=(answers[i]?'✅ 答对':'❌ 答错')+' · 正确答案：'+item.choices[item.answer];box.append(right);
  const exp=document.createElement('div');exp.className='exp';exp.textContent='解析（'+item.point+'）：'+item.explain;box.append(exp);out.append(box)});
  if(window.parent!==window)window.parent.postMessage({type:'v6-monthly-assessment-complete',version:1,subject,record:saved.record||null,preview},location.origin);
- out.scrollIntoView({behavior:'smooth'})};host.append(submit);
+ out.scrollIntoView({behavior:'smooth'});
+ });host.append(submit);
 })();</script><script src="./course-attempt.js?v=20261127-four-score-v1"></script></body></html>
