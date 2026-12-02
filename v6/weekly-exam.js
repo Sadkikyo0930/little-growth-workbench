@@ -529,6 +529,16 @@ function updateWeeklyLessonLock(){
  button.title=locked?weeklyLessonLockMessage():'进入今日学习';
  if(locked)button.setAttribute('aria-label','🔒 今日两科学习已锁定，今天进行四科周测');
  else button.setAttribute('aria-label','进入今日学习');
+// REWORK-03: month-end scheduling entry; the 80% weekly gate and best-of rule are untouched.
+if (monthlyExamDay()) {
+  var link = document.getElementById('v6-monthly-hub-link');
+  if (!link) {
+    link = document.createElement('a'); link.id = 'v6-monthly-hub-link';
+    link.href = './monthly-assessment-hub.html'; link.textContent = '📝 月末四科测评';
+    link.style.cssText = 'display:inline-block;margin-left:8px;padding:10px 12px;border-radius:12px;background:#e6f5ff;color:#176f9b;font-weight:700';
+    (button.parentElement || document.body).appendChild(link);
+  }
+}
 }
 // Capture BEFORE legacy inline onclick runs and before lesson onclick handlers.
 document.addEventListener('click',function(event){
