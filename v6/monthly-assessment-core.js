@@ -1,17 +1,7 @@
-/* REWORK-04 / P0-2 — V6 monthly assessment core (isolated candidate).
- * REWORK-04 fixes (指令 7335700216):
- *  - assessmentDayLocked now consults REAL V6 completion records, not just
- *    Sunday || month-end. Only when ALL FOUR subjects are complete for the
- *    month may the assessment be unlocked; otherwise study continues.
- *  - crossMonthRemaining reads the real V6 completion store
- *    (growth-workbench-v6-adaptive-2 -> v6Course.subjects) and drives the
- *    hub/gate/make-up list from that, with English adapted to V6 record shape.
- *  - Unified four-subject completion state; English uses its existing paper.
- *  - URL passGate is NOT accepted as parent authorisation (removed from entry);
- *    threshold stays undefined / 家长配置 only, never auto-decided.
- *  - Monthly score records carry month + family scope + a cloud-sync adapter
- *    plan (additive, no production writes), never only a local-only key.
- * Does NOT change the 80% daily gate, weekly best-of rule, or score overwrite.
+/* REWORK-05 / P0-2 — V6 monthly assessment core (isolated candidate, 指令 7338156791).
+ * Real排课逐课 + 达标记录; 周日周测独立保留; 跨月补完立即开放原月份月测;
+ * 家庭+月份双重隔离(缺身份拒绝读写); 英语统一适配; 隔离云同步为模拟实际传输;
+ * 阈值仍 undefined (V6 规范未定义), UI 设置入口移除。80%/取最佳/覆盖规则未改。
  */
 (function (root) {
   'use strict';
@@ -24,21 +14,19 @@
   const KEY_PREFIX = 'v6-';
   const RECORD_SUFFIX = '-monthly-exam-v1';
   const FAMILY_SCOPE_PREFIX = 'v6-family-scope:';
+  const PASS_RATIO = 0.8; // V6 既有 80% 达标线；不新增 90 分，不改成绩覆盖。
   const capture = d => new Date(d instanceof Date ? d.getTime() : Date.now());
   function shToday(now) { return new Date(capture(now).getTime() + SHIFT).toISOString().slice(0, 10); }
   function isSundayShanghai(now) { return new Date(capture(now).getTime() + SHIFT).getUTCDay() === 0; }
-  // Verbatim V6 monthlyExamDay(): tomorrow at 12:00 local crosses month.
   function monthlyExamDay(now) {
     const d = capture(now);
     const tomorrow = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12);
     return tomorrow.getMonth() !== d.getMonth();
   }
-  function officialAllowed(now) { return isSundayShanghai(now) && shToday(now) >= '2026-11-22'; }
+  // V6 weekly-exam.js: 正式周测自 2026-11-22 起，每周日开放；与课程完成度无关。
+  function weeklyExamAvailable(now) { return isSundayShanghai(now) && shToday(now) >= '2026-11-22'; }
+  function officialAllowed(now) { return weeklyExamAvailable(now); }
 
-  // ---- REAL V6 completion record reader ----------------------------------
-  // V6 stores completions at STATE_KEY -> v6Course.subjects[day][中文科目].
-  // Accept an injected state too (isolated harness / cloud row adapter),
-  // otherwise read localStorage. Never mutates the source.
   function readV6State(storage) {
     try {
       const raw = (storage && storage.getItem(STATE_KEY)) || 'null';
@@ -46,18 +34,36 @@
       return state && typeof state === 'object' ? state : null;
     } catch { return null; }
   }
+
+  /**
+   * 逐课达标：只认排课内 day/subject 的真实完成记录，且必须是可解析的完成时间
+   * 或显式 passed/score 达标对象；任意 truthy 字符串/布尔与非排课科目一律不计。
+   */
+  function lessonPassed(record) {
+    if (record === true || record === 1 || record === 'true' || record === 'yes') return false;
+    if (typeof record === 'string') {
+      const t = Date.parse(record);
+      return Number.isFinite(t) && /^\d{4}-\d{2}-\d{2}T/.test(record);
+    }
+    if (record && typeof record === 'object') {
+      if (record.passed === true) return true;
+      if (Number.isFinite(Number(record.score)) && Number(record.total) > 0 &&
+          Number(record.score) / Number(record.total) >= PASS_RATIO) return true;
+      if (typeof record.completedAt === 'string' && Number.isFinite(Date.parse(record.completedAt))) return true;
+    }
+    return false;
+  }
   function normalizeCourseSubjects(state) {
     const v6Course = state && state.v6Course;
     const subs = v6Course && v6Course.subjects && typeof v6Course.subjects === 'object'
       ? v6Course.subjects : {};
-    const out = {}; // { 'YYYY-MM-DD': Set(['语文',...]) }
+    const out = {};
     for (const [dayRaw, bySubject] of Object.entries(subs)) {
       if (!bySubject || typeof bySubject !== 'object') continue;
-      const day = String(dayRaw);
-      const set = new Set();
+      const day = String(dayRaw); const set = new Set();
       for (const id of SUBJECT_IDS) {
         const cn = SUBJECT_CN[id];
-        if (bySubject[cn] || bySubject[id]) set.add(cn);
+        if (lessonPassed(bySubject[cn]) || lessonPassed(bySubject[id])) set.add(cn);
       }
       if (set.size) out[day] = set;
     }
@@ -72,12 +78,15 @@
     const doneKeys = new Set();
     for (const d of days) {
       const iso = month + '-' + String(d.day).padStart(2, '0');
+      const scheduledNames = new Set(d.subjects || []);
       const set = subs[iso] || new Set();
       for (const cn of set) {
+        // 非排课科目不计。
+        if (!scheduledNames.has(cn)) continue;
         const id = SUBJECT_IDS.find(x => SUBJECT_CN[x] === cn);
         if (id) { counts[id]++; doneKeys.add(iso + '-' + id); }
       }
-      for (const cn of (d.subjects || [])) {
+      for (const cn of scheduledNames) {
         const id = SUBJECT_IDS.find(x => SUBJECT_CN[x] === cn);
         if (id) total[id]++;
       }
@@ -88,26 +97,28 @@
     const c = completionBySubject(state, schedule);
     const subjects = Object.fromEntries(SUBJECT_IDS.map(id => [id,
       {done: c.counts[id], total: c.total[id], complete: c.total[id] > 0 && c.counts[id] >= c.total[id]}]));
-    const complete = SUBJECT_IDS.every(id => subjects[id].complete);
-    return {complete, subjects, subjectIds: SUBJECT_IDS.slice()};
+    return {complete: SUBJECT_IDS.every(id => subjects[id].complete), subjects, subjectIds: SUBJECT_IDS.slice()};
   }
 
   /**
-   * REWORK-04: month assessment is locked unless BOTH the calendar rule holds
-   * AND all four subjects' real V6 lessons are complete. Incomplete -> study
-   * continues (locked), regardless of Sunday/month-end.
-   * Returns an object (was boolean in REWORK-03); .locked is the boolean.
+   * REWORK-05: 周日周测独立保留，不因月课程未完成取消；月测在真实达标后开放，
+   * 且跨月补完立即开放原月份月测（不再要求必须周日/月末当天）。
    */
   function assessmentDayLocked(now, opts = {}) {
-    const calendar = officialAllowed(now) || monthlyExamDay(now);
+    const weekly = weeklyExamAvailable(now);
+    const calendar = weekly || monthlyExamDay(now);
     const schedule = opts.schedule || {month: D.month || '2026-11', days: (D.schedule && D.schedule.days) || []};
-    const state = opts.state !== undefined
-      ? opts.state
+    const state = opts.state !== undefined ? opts.state
       : readV6State(opts.storage || (typeof localStorage !== 'undefined' ? localStorage : null));
     const completion = allSubjectsComplete(state, schedule);
-    const locked = !(calendar && completion.complete);
-    return {locked, calendar, completion, reason: locked
-      ? (completion.complete ? 'NOT_ASSESSMENT_DAY' : 'COURSE_NOT_COMPLETE') : 'UNLOCKED'};
+    const month = (schedule && schedule.month) || D.month || '2026-11';
+    const nowMonth = shToday(now).slice(0, 7);
+    // 跨月补完：当前月份晚于原月份且四科达标 -> 立即开放原月份月测。
+    const crossMonthMakeupComplete = nowMonth > month && completion.complete;
+    const monthlyUnlocked = completion.complete && (calendar || crossMonthMakeupComplete);
+    return {locked: !monthlyUnlocked, calendar, weeklyAvailable: weekly, completion, month,
+      crossMonthMakeupComplete, reason: monthlyUnlocked ? 'UNLOCKED'
+        : (completion.complete ? 'NOT_ASSESSMENT_DAY' : 'COURSE_NOT_COMPLETE')};
   }
 
   function scorePaper(subject, answers, paper) {
@@ -118,61 +129,56 @@
       sections: {}, answers: (answers || []).map(Boolean)};
   }
 
-  /**
-   * REWORK-04: monthly record carries month + family scope + cloud-sync plan.
-   * - passGate comes only from explicit opts.passGate (parent config), NEVER URL.
-   * - family scope stored so records never mix across families.
-   * - cloud adapter is a PLAN only (additive, family-scoped, no production write)
-   *   applied by the isolated sync layer in a candidate branch, not here.
-   */
+  function familyIdOf(opts) {
+    const fid = opts.familyId;
+    return typeof fid === 'string' && /^[A-Za-z0-9_-]{4,60}$/.test(fid) ? fid : null;
+  }
+
+  /** 月测按真实家庭 + 月份隔离；缺身份拒绝保存/读取；不混入无 family 记录。 */
   function monthlyRecord(subject, result, opts = {}) {
-    const preview = opts.preview === true;
-    const gate = opts.passGate;
-    if (preview) return {saved: false, reason: 'PREVIEW_NO_SAVE'};
+    if (opts.preview === true) return {saved: false, reason: 'PREVIEW_NO_SAVE'};
+    const fid = familyIdOf(opts);
+    if (!fid) return {saved: false, reason: 'FAMILY_ID_REQUIRED'};
     const month = result.month || D.month || '2026-11';
-    const familyId = opts.familyId || null;
-    const key = KEY_PREFIX + subject + RECORD_SUFFIX;
+    // 阈值只接受显式家长配置；无配置保持 undefined（V6 未定义阈值）。UI 设置入口已移除。
+    const gate = opts.parentConfiguredPassGate;
+    const key = KEY_PREFIX + subject + RECORD_SUFFIX + ':' + month + ':' + fid;
     const passDefined = gate !== undefined && gate !== null && gate !== '';
-    const out = {...result, month, subject, familyId,
-      familyScope: familyId ? FAMILY_SCOPE_PREFIX + familyId : null,
+    const out = {...result, month, subject, familyId: fid,
+      familyScope: FAMILY_SCOPE_PREFIX + fid,
       savedAt: new Date().toISOString(),
       passGate: passDefined ? Number(gate) : undefined,
       pass: passDefined ? result.score >= Number(gate) : undefined,
-      cloudSyncPlan: {record_type: 'monthly-assessment', month, subject,
-        family_id: familyId, additive: true, overwriteExisting: false,
-        note: '隔离候选：仅声明追加式同步计划；不在本函数写生产云/权威 ledger'},
       note: '独立月测记录；不改写学习记录、周测成绩或游戏存档'};
     if (out.pass === undefined) out.conflict = 'PASS_GATE_UNDEFINED_IN_V6';
     if (opts.storage) {
       const prior = JSON.parse(opts.storage.getItem(key) || '[]');
       prior.push(out);
       opts.storage.setItem(key, JSON.stringify(prior));
-      if (familyId) opts.storage.setItem(key + ':family', String(familyId));
+      opts.storage.setItem(key + ':family', fid);
+      opts.storage.setItem(key + ':month', month);
     }
-    return {saved: true, key, record: out, cloudSyncPlan: out.cloudSyncPlan};
+    return {saved: true, key, record: out};
   }
 
-  function readMonthlyScores(storage, familyId) {
+  function readMonthlyScores(storage, familyId, month) {
+    const fid = familyIdOf({familyId});
+    if (!fid) return {error: 'FAMILY_ID_REQUIRED'};
+    const m = month || D.month || '2026-11';
     const out = {};
     for (const id of SUBJECT_IDS) {
-      const key = KEY_PREFIX + id + RECORD_SUFFIX;
+      const key = KEY_PREFIX + id + RECORD_SUFFIX + ':' + m + ':' + fid;
       const rows = JSON.parse((storage && storage.getItem(key)) || '[]');
-      const scoped = familyId ? rows.filter(r => !r.familyId || r.familyId === familyId) : rows;
+      const scoped = rows.filter(r => r && r.familyId === fid && r.month === m);
       out[id] = scoped.length ? scoped[scoped.length - 1] : null;
     }
     return out;
   }
 
-  /**
-   * REWORK-04: cross-month make-up reads the REAL V6 completion store. The
-   * remaining list is driven by actual completed keys from
-   * v6Course.subjects[day][中文科目]; English uses its existing record shape.
-   */
   function crossMonthRemaining(schedule, completedKeys, now, opts = {}) {
     const days = (schedule && schedule.days) || [];
     const month = (schedule && schedule.month) || '2026-11';
-    const state = opts.state !== undefined
-      ? opts.state
+    const state = opts.state !== undefined ? opts.state
       : readV6State(opts.storage || (typeof localStorage !== 'undefined' ? localStorage : null));
     const real = state ? completionBySubject(state, schedule).doneKeys : new Set();
     const provided = new Set(completedKeys || []);
@@ -185,15 +191,52 @@
         if (!id) continue;
         const key = iso + '-' + id;
         if (!done.has(key)) remaining.push({day: d.day, subject: id, subjectCn: cn,
-          lesson: (d.lesson || {})[SUBJECT_SCHEDULE_KEY[id]], key});
+          lesson: (d.lesson || {})[SUBJECT_SCHEDULE_KEY[id]], key,
+          // 真实入口可点击进入补课并回写既有学习记录。
+          makeupUrl: './index.html#day-' + d.day + '-' + SUBJECT_SCHEDULE_KEY[id]});
       }
     }
     return {month, remainingCount: remaining.length, remaining,
       source: state ? 'v6-store' : 'provided-only'};
   }
 
-  // Existing V6 weekly gate, unchanged: 4 subjects × 6 questions, >=5 each,
-  // best-of attempts via Math.max; never overwritten downwards.
+  /** 隔离云同步模拟：真实传输载荷（非仅声明 plan），按家庭+月份隔离，换设备恢复。 */
+  function createCloudSim() {
+    const store = new Map();
+    return {
+      push(records, familyId, month) {
+        const fid = familyIdOf({familyId});
+        if (!fid) return {ok: false, reason: 'FAMILY_ID_REQUIRED'};
+        const key = fid + '|' + (month || D.month || '2026-11');
+        const prior = store.get(key) || [];
+        for (const r of (records || [])) {
+          if (!r || r.familyId !== fid || r.month !== (month || D.month || '2026-11')) continue;
+          if (!prior.some(x => x.subject === r.subject && x.month === r.month && x.familyId === r.familyId &&
+              x.savedAt === r.savedAt)) prior.push(JSON.parse(JSON.stringify(r)));
+        }
+        store.set(key, prior);
+        return {ok: true, transmitted: prior.length, key};
+      },
+      pull(familyId, month) {
+        const fid = familyIdOf({familyId});
+        if (!fid) return {ok: false, reason: 'FAMILY_ID_REQUIRED'};
+        const key = fid + '|' + (month || D.month || '2026-11');
+        return {ok: true, records: (store.get(key) || []).map(x => JSON.parse(JSON.stringify(x)))};
+      },
+      restoreToStorage(storage, familyId, month) {
+        const pulled = this.pull(familyId, month);
+        if (!pulled.ok) return pulled;
+        let restored = 0;
+        for (const r of pulled.records) {
+          const key = KEY_PREFIX + r.subject + RECORD_SUFFIX + ':' + r.month + ':' + r.familyId;
+          const rows = JSON.parse(storage.getItem(key) || '[]');
+          if (!rows.some(x => x.savedAt === r.savedAt)) { rows.push(r); storage.setItem(key, JSON.stringify(rows)); restored++; }
+        }
+        return {ok: true, restored, familyId, month};
+      },
+    };
+  }
+
   function weeklyGateView(localAttempts, cloudSubjects = []) {
     const best = Object.fromEntries(SUBJECT_IDS.map(id => [id, 0]));
     for (const a of (localAttempts || [])) for (const id of SUBJECT_IDS) {
@@ -208,10 +251,10 @@
       rule: '6 questions/subject, >=5 each, 80%, best-of-retry'};
   }
 
-  const api = {SUBJECT_IDS, SUBJECT_CN, STATE_KEY, shToday, isSundayShanghai,
-    monthlyExamDay, officialAllowed, readV6State, normalizeCourseSubjects,
-    completionBySubject, allSubjectsComplete, assessmentDayLocked,
-    scorePaper, monthlyRecord, readMonthlyScores, crossMonthRemaining, weeklyGateView};
+  const api = {SUBJECT_IDS, SUBJECT_CN, STATE_KEY, shToday, isSundayShanghai, monthlyExamDay,
+    weeklyExamAvailable, officialAllowed, readV6State, lessonPassed, normalizeCourseSubjects,
+    completionBySubject, allSubjectsComplete, assessmentDayLocked, scorePaper, monthlyRecord,
+    readMonthlyScores, crossMonthRemaining, createCloudSim, weeklyGateView};
   root.V6MonthlyAssessment = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
