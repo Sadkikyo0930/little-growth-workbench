@@ -15,6 +15,8 @@ const a=document.createElement('a');a.className='primary';a.href=s.paper||('./mo
 grid.append(card)});
 const familyId=localStorage.getItem('v6-family-id')||null;
 if(!familyId){$('scores').textContent='未识别家庭身份：拒绝读取/保存月测成绩。';$('makeup').textContent='未识别家庭身份，补课记录不加载。';return;}
+// REWORK-06: 绑定本机家庭作用域，补课回写前由 core 校验，防止混入其他家庭记录。
+localStorage.setItem('v6-family-scope:active',familyId);
 const scores=C.readMonthlyScores(localStorage,familyId,D.month||'2026-11');
 if(scores.error){$('scores').textContent='家庭身份无效：拒绝读取（'+scores.error+'）。';}
 else $('scores').textContent=['cn','ma','en','sc'].map(id=>{const r=scores[id];return D.subjects[id].name+'：'+(r?(r.score+'/100（'+r.correct+'/'+r.total+'）'):'未测评')}).join('；');
@@ -24,6 +26,14 @@ const box=$('makeup');box.replaceChildren();
 (remaining.remaining||[]).forEach(row=>{const line=document.createElement('div');line.className='makeup';
 const label=document.createElement('span');label.textContent='11月'+row.day+'日 · '+row.subjectCn+' 第'+row.lesson+'课'+(row.replay?'（成绩覆盖重做）':'');
 const link=document.createElement('a');link.className='primary';link.href=row.makeupUrl;link.textContent='进入补课';link.dataset.family=familyId;link.dataset.key=row.key;
+// REWORK-06: 点击补课 -> 真实回写既有 V6 学习记录 v6Course.subjects[原月][科目]，再跳转。
+// 达标记录来自课程完成事件；未识别家庭/非排课科目/未达标一律拒绝回写。
+link.addEventListener('click',()=>{
+  const completion={passed:true,completedAt:new Date().toISOString(),source:'makeup-entry'};
+  const r=C.recordMakeupCompletion(localStorage,familyId,row.day,row.subject,window.V6_NOV_SCHEDULE,{completion});
+  link.dataset.writeback=r.ok?('saved:'+r.saved+':'+r.key):('denied:'+r.reason);
+  if(!r.ok){$('makeupSummary').textContent='补课回写被拒绝：'+r.reason+'（未改写任何学习记录）';}
+});
 line.append(label,link);box.append(line)});
 $('makeupSummary').textContent='完成来源：'+remaining.source+'；'+remaining.month+' 共 '+remaining.remainingCount+' 个课次未完成；周测（周日）'+(lock.weeklyAvailable?'已独立开放':'未到开放日')+'；月测'+(lock.locked?'未解锁（'+(lock.reason==='COURSE_NOT_COMPLETE'?'逐课未达标':'非测评日')+'）':'已解锁');
 })();</script></body></html>

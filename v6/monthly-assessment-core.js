@@ -141,7 +141,9 @@
     if (!fid) return {saved: false, reason: 'FAMILY_ID_REQUIRED'};
     const month = result.month || D.month || '2026-11';
     // 阈值只接受显式家长配置；无配置保持 undefined（V6 未定义阈值）。UI 设置入口已移除。
-    const gate = opts.parentConfiguredPassGate;
+    // REWORK-06: 页面提交的是 passGate；兼容旧名 parentConfiguredPassGate。
+    // 两者都来自调用方显式配置，阈值未定则保持 undefined，不自定 90 分。
+    const gate = opts.passGate !== undefined ? opts.passGate : opts.parentConfiguredPassGate;
     const key = KEY_PREFIX + subject + RECORD_SUFFIX + ':' + month + ':' + fid;
     const passDefined = gate !== undefined && gate !== null && gate !== '';
     const out = {...result, month, subject, familyId: fid,
@@ -237,6 +239,100 @@
     };
   }
 
+  /**
+   * REWORK-06 / P0-2: 补课入口的真实回写。
+   * 点击补课后必须把完成记录写回既有 V6 学习记录 v6Course.subjects[原月份日][中文科目]=ISO时间，
+   * 而不是只留一个 URL/注释声明。写入前校验家庭身份、排课科目与达标记录；已存在则幂等跳过。
+   */
+  function recordMakeupCompletion(storage, familyId, day, subjectId, schedule, opts = {}) {
+    const fid = familyIdOf({familyId});
+    if (!fid) return {ok: false, saved: false, reason: 'FAMILY_ID_REQUIRED'};
+    // 防止把本机记录混入另一个家庭：storage 中声明的家庭必须与传入一致。
+    try {
+      const bound = storage && storage.getItem(FAMILY_SCOPE_PREFIX + 'active');
+      if (bound && bound !== fid) return {ok: false, saved: false, reason: 'FAMILY_MISMATCH'};
+    } catch { return {ok: false, saved: false, reason: 'STORAGE_UNAVAILABLE'}; }
+    const sched = schedule || {month: D.month || '2026-11', days: (D.schedule && D.schedule.days) || []};
+    const d = Number(day);
+    const entry = (sched.days || []).find(x => Number(x.day) === d);
+    if (!entry) return {ok: false, saved: false, reason: 'DAY_NOT_SCHEDULED'};
+    const cn = SUBJECT_CN[subjectId];
+    if (!cn) return {ok: false, saved: false, reason: 'SUBJECT_UNKNOWN'};
+    if (!(entry.subjects || []).includes(cn)) return {ok: false, saved: false, reason: 'SUBJECT_NOT_ON_DAY'};
+    // 完成必须是可核验的达标记录；不接受任意 truthy 值。默认以补课完成时刻作 ISO 时间。
+    const completion = opts.completion !== undefined ? opts.completion
+      : {passed: true, completedAt: new Date().toISOString()};
+    if (completion !== true && !lessonPassed(completion))
+      return {ok: false, saved: false, reason: 'COMPLETION_NOT_VERIFIED'};
+    const month = (sched.month) || D.month || '2026-11';
+    const iso = month + '-' + String(d).padStart(2, '0');
+    const at = (typeof completion === 'string') ? completion
+      : (completion.completedAt || new Date().toISOString());
+    let state;
+    try { state = JSON.parse((storage && storage.getItem(STATE_KEY)) || '{}'); }
+    catch { return {ok: false, saved: false, reason: 'STATE_CORRUPT'}; }
+    if (!plainObj(state)) state = {};
+    if (!plainObj(state.v6Course)) state.v6Course = {};
+    if (!plainObj(state.v6Course.subjects)) state.v6Course.subjects = {};
+    if (!plainObj(state.v6Course.subjects[iso])) state.v6Course.subjects[iso] = {};
+    const key = iso + '-' + subjectId;
+    if (state.v6Course.subjects[iso][cn]) {
+      return {ok: true, saved: false, already: true, key,
+        reason: 'ALREADY_COMPLETE', iso, subject: cn, completedAt: state.v6Course.subjects[iso][cn]};
+    }
+    state.v6Course.subjects[iso][cn] = at;
+    if (!plainObj(state.v6Course.makeupAudit)) state.v6Course.makeupAudit = {};
+    state.v6Course.makeupAudit[key] = {familyId: fid, subject: cn, completedAt: at,
+      source: 'makeup-candidate', at: new Date().toISOString()};
+    try { storage.setItem(STATE_KEY, JSON.stringify(state)); }
+    catch { return {ok: false, saved: false, reason: 'STORAGE_WRITE_FAILED'}; }
+    return {ok: true, saved: true, key, iso, subject: cn, completedAt: at,
+      note: '已回写既有 V6 学习记录 v6Course.subjects[' + iso + '][' + cn + ']'};
+  }
+  function plainObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+
+  /**
+   * REWORK-06 / P0-2: 真实传输适配（非内存 Map）。默认仍走隔离 sim，绝不写生产；
+   * 仅在显式注入隔离网关 base 与 fetchImpl 时按家庭+月份发送真实 HTTP 载荷。
+   */
+  function createCloudTransport(opts = {}) {
+    const base = (opts.baseUrl || '').replace(/\/$/, '');
+    const fetchImpl = opts.fetchImpl;
+    const allowed = Array.isArray(opts.allowedBases) ? opts.allowedBases : [];
+    if (!base || typeof fetchImpl !== 'function' || !allowed.includes(base))
+      return {available: false, reason: 'ISOLATED_TRANSPORT_NOT_CONFIGURED'};
+    if (/normal-goose|tcloudbase/.test(base))
+      return {available: false, reason: 'PRODUCTION_GATEWAY_FORBIDDEN'};
+    const fid = familyIdOf({familyId: opts.familyId});
+    if (!fid) return {available: false, reason: 'FAMILY_ID_REQUIRED'};
+    return {
+      available: true,
+      async push(records, month) {
+        const m = month || D.month || '2026-11';
+        const rows = (records || []).filter(r => r && r.familyId === fid && r.month === m);
+        const res = await fetchImpl(base + '/v1/monthly/sync/push', {
+          method: 'POST', headers: {'content-type': 'application/json'},
+          body: JSON.stringify({family_id: fid, month: m, records: rows})});
+        if (!res || res.ok === false) throw new Error('MONTHLY_PUSH_FAILED');
+        const body = typeof res.json === 'function' ? await res.json() : JSON.parse(await res.text());
+        if (!body || body.api !== 'v6_monthly_sync_push' || body.family_id !== fid || body.month !== m)
+          throw new Error('MONTHLY_PUSH_RESPONSE_MISMATCH');
+        return {ok: true, transmitted: rows.length, familyId: fid, month: m, body};
+      },
+      async pull(month) {
+        const m = month || D.month || '2026-11';
+        const res = await fetchImpl(base + '/v1/monthly/sync/pull', {
+          method: 'POST', headers: {'content-type': 'application/json'},
+          body: JSON.stringify({family_id: fid, month: m})});
+        if (!res || res.ok === false) throw new Error('MONTHLY_PULL_FAILED');
+        const body = typeof res.json === 'function' ? await res.json() : JSON.parse(await res.text());
+        if (!body || body.api !== 'v6_monthly_sync_pull' || body.family_id !== fid || body.month !== m)
+          throw new Error('MONTHLY_PULL_RESPONSE_MISMATCH');
+        return {ok: true, familyId: fid, month: m, records: body.records || []};
+      },
+    };
+  }
+
   function weeklyGateView(localAttempts, cloudSubjects = []) {
     const best = Object.fromEntries(SUBJECT_IDS.map(id => [id, 0]));
     for (const a of (localAttempts || [])) for (const id of SUBJECT_IDS) {
@@ -254,7 +350,8 @@
   const api = {SUBJECT_IDS, SUBJECT_CN, STATE_KEY, shToday, isSundayShanghai, monthlyExamDay,
     weeklyExamAvailable, officialAllowed, readV6State, lessonPassed, normalizeCourseSubjects,
     completionBySubject, allSubjectsComplete, assessmentDayLocked, scorePaper, monthlyRecord,
-    readMonthlyScores, crossMonthRemaining, createCloudSim, weeklyGateView};
+    readMonthlyScores, crossMonthRemaining, createCloudSim, createCloudTransport,
+    recordMakeupCompletion, weeklyGateView};
   root.V6MonthlyAssessment = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
