@@ -404,6 +404,94 @@
     catch (e) { return {ok: false, reason: 'MONTHLY_RESTORE_FAILED', restored: 0}; }
   }
 
+  /* ============ REWORK-08 / P0-2 — 指定日课程 + 补课/月测记录分离 ============ */
+  const MAKEUP_KEY_PREFIX = 'v6-makeup-attempt-v1:';
+  const MAKEUP_KIND = 'makeup-attempt';
+
+  /**
+   * REWORK-08: 补课只用「指定日真实课程题」，不再拿整月月测卷当补课卷。
+   * cn/ma/sc 题库逐题带 day 字段，按 day 精确筛选；无该日课程题则返回空（拒绝，不虚构、不跳月测卷）。
+   * 英语无按天自编题，保持 V6 原测评提交路径（english-monthly-assessment.html?learningDay=N），
+   * 见 makeup-assessment.html 的英语分支，不在此复制题目。
+   */
+  function makeupQuestionsForDay(subject, day, data = D) {
+    const d = Number(day);
+    if (!Number.isInteger(d) || d < 1 || d > 31) return [];
+    if (subject === 'en') return []; // 英语走原测评路径，不复制题目
+    const bank = data.subjects && data.subjects[subject];
+    const all = bank && bank.questions;
+    if (!Array.isArray(all)) return [];
+    return all.filter(q => Number(q && q.day) === d);
+  }
+
+  /** 幂等 attempt id：家庭+月+日+科目+提交时间，避免重复上报生成第二份。 */
+  function makeupAttemptId(familyId, month, day, subject, submittedAt) {
+    return [familyId, month, day, subject, submittedAt].join('|');
+  }
+
+  /**
+   * REWORK-08: 补课成绩独立记录，与月测成绩（-monthly-exam-v1）物理分离。
+   * 低分首次记录按既有规则上传（pass:false），但不回写 v6Course 完成；
+   * 高分（>=80%）额外回写完成，仍由 recordMakeupCompletion 负责（幂等保留最佳）。
+   */
+  function recordMakeupAttempt(storage, familyId, day, subjectId, month, submission, opts = {}) {
+    const fid = familyIdOf({familyId});
+    if (!fid) return {ok: false, saved: false, reason: 'FAMILY_ID_REQUIRED'};
+    if (!submission || submission.type !== 'assessment-submit')
+      return {ok: false, saved: false, reason: 'NOT_ASSESSMENT_SUBMIT'};
+    const answers = submission.answers, total = Number(submission.total);
+    if (!Array.isArray(answers) || answers.length === 0 || answers.length !== total || total <= 0)
+      return {ok: false, saved: false, reason: 'SUBMISSION_INCOMPLETE'};
+    const correct = answers.filter(a => a === true).length;
+    if (Number(submission.correct) !== correct) return {ok: false, saved: false, reason: 'CORRECT_MISMATCH'};
+    const at = submission.submittedAt;
+    if (typeof at !== 'string' || !Number.isFinite(Date.parse(at)) || !/^\d{4}-\d{2}-\d{2}T/.test(at))
+      return {ok: false, saved: false, reason: 'SUBMIT_TIME_INVALID'};
+    const m = month || D.month || '2026-11';
+    const passed = correct / total >= PASS_RATIO;
+    const attemptId = makeupAttemptId(fid, m, day, subjectId, at);
+    const record = {kind: MAKEUP_KIND, attemptId, familyId: fid, month: m,
+      day: Number(day), subject: subjectId, answers, correct, total,
+      score: Number.isFinite(Number(submission.score)) ? Number(submission.score) : correct * (D.pointsPerQuestion || 5),
+      pass: passed, passGate: PASS_RATIO, submittedAt: at,
+      note: '独立补课测评记录；与月测成绩分离；低分仅记录不标达标；不改写学习记录/游戏存档'};
+    const key = MAKEUP_KEY_PREFIX + m + ':' + fid + ':' + day + ':' + subjectId;
+    if (opts.storage !== false && storage) {
+      let rows = [];
+      try { rows = JSON.parse(storage.getItem(key) || '[]'); } catch { rows = []; }
+      if (!rows.some(r => r && r.attemptId === attemptId)) {
+        rows.push(record);
+        storage.setItem(key, JSON.stringify(rows));
+      }
+    }
+    return {ok: true, saved: true, key, record, attemptId};
+  }
+
+  function readMakeupAttempts(storage, familyId, month, day, subjectId) {
+    const fid = familyIdOf({familyId});
+    if (!fid) return {error: 'FAMILY_ID_REQUIRED'};
+    const m = month || D.month || '2026-11';
+    const key = MAKEUP_KEY_PREFIX + m + ':' + fid + ':' + day + ':' + subjectId;
+    let rows = [];
+    try { rows = JSON.parse((storage && storage.getItem(key)) || '[]'); } catch { rows = []; }
+    return {ok: true, key, records: rows.filter(r => r && r.familyId === fid && r.kind === MAKEUP_KIND)};
+  }
+
+  /**
+   * REWORK-08: 补课 transport 载荷必须带 kind/day/attemptId；月测 transport 只收月测记录。
+   * 两者互不混装，避免补课成绩混入月测。
+   */
+  function classifySyncRecords(records, expectedKind) {
+    const out = {accepted: [], rejected: []};
+    for (const r of (records || [])) {
+      const kind = r && r.kind;
+      if (expectedKind === 'monthly' && kind === undefined) out.accepted.push(r);
+      else if (kind === expectedKind) out.accepted.push(r);
+      else out.rejected.push({attemptId: r && r.attemptId, kind: kind || null, reason: 'KIND_MISMATCH'});
+    }
+    return out;
+  }
+
   function weeklyGateView(localAttempts, cloudSubjects = []) {
     const best = Object.fromEntries(SUBJECT_IDS.map(id => [id, 0]));
     for (const a of (localAttempts || [])) for (const id of SUBJECT_IDS) {
@@ -422,7 +510,9 @@
     weeklyExamAvailable, officialAllowed, readV6State, lessonPassed, normalizeCourseSubjects,
     completionBySubject, allSubjectsComplete, assessmentDayLocked, scorePaper, monthlyRecord,
     readMonthlyScores, crossMonthRemaining, createCloudSim, createCloudTransport,
-    recordMakeupCompletion, weeklyGateView, submitAndSync, restoreAndRender};
+    recordMakeupCompletion, weeklyGateView, submitAndSync, restoreAndRender,
+    makeupQuestionsForDay, makeupAttemptId, recordMakeupAttempt, readMakeupAttempts,
+    classifySyncRecords, MAKEUP_KEY_PREFIX, MAKEUP_KIND};
   root.V6MonthlyAssessment = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

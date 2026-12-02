@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V6 跨月补课测评 · 隔离候选</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V6 跨月补课测评 · 隔离候选（REWORK-08）</title>
 <style>body{margin:0;background:#eff8ff;color:#204761;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:820px;margin:auto;padding:14px}header{background:linear-gradient(120deg,#2077b8,#4bb3a0);color:#fff;border-radius:22px;padding:20px}h1{margin:6px 0}.card{background:#fff;border-radius:18px;padding:16px;margin:13px 0;box-shadow:0 5px 16px #1c66821a}.q{font-weight:800;line-height:1.6}.meta{color:#64861b;font-size:13px;background:#f0fbef;border-radius:10px;padding:5px 9px;display:inline-block}.opt{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border:2px solid #c9e2ef;border-radius:12px;background:#f7fcff;font:inherit;cursor:pointer}.opt.sel{border-color:#2b8fd0;background:#e5f4ff}.primary{border:0;border-radius:14px;background:#187cb2;color:#fff;padding:13px 18px;font-weight:800;cursor:pointer}.muted{color:#5e7b8c;font-size:14px}a{color:#1677ad}.warn{background:#fff3e0;border-radius:12px;padding:12px;line-height:1.6}</style></head><body><main>
-<header><div>🏁 V6 · 跨月补课测评（隔离候选）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
+<header><div>🏁 V6 · 跨月补课测评（隔离候选 · REWORK-08）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
 <script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script>
 <script>(function(){'use strict';
@@ -8,48 +8,66 @@ const q=new URLSearchParams(location.search);const day=Number(q.get('day')),subj
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,SCH=window.V6_NOV_SCHEDULE;
 const title=document.getElementById('title'),mode=document.getElementById('mode'),host=document.getElementById('paper'),out=document.getElementById('result');
 const familyId=localStorage.getItem('v6-family-id')||null;
-// REWORK-07: 未识别家庭身份 -> 拒绝读取/回写，绝不写生产数据。
+// 未识别家庭身份 -> 拒绝读取/回写，绝不写生产数据。
 if(!familyId){title.textContent='未识别家庭身份';mode.textContent='拒绝：未识别家庭身份，本测评不加载、不回写。';host.textContent='请在 V6 正式入口登录后重试。';return;}
 localStorage.setItem('v6-family-scope:active',familyId);
 const cn=C.SUBJECT_CN[subject];
 if(!cn){title.textContent='科目不存在';return;}
 const entry=(SCH.days||[]).find(x=>Number(x.day)===day);
 if(!entry||!(entry.subjects||[]).includes(cn)){title.textContent='该日无此排课科目';mode.textContent='拒绝回写：非排课日/科目。';return;}
-// 英语沿用 V6 现有 20 题月测页，本隔离候选不复制；其余科目的题库来自真实课程。
-if(subject==='en'&&D.subjects.en.paper){title.textContent='英语沿用 V6 现有月测';mode.textContent='请通过正式入口完成英语月测；本隔离候选页不复制该卷。';host.innerHTML='<a class="primary" href="'+D.subjects.en.paper+'">前往 V6 现有英语月测</a>';return;}
-const paper=D.subjects[subject];
-if(!paper||!Array.isArray(paper.questions)){title.textContent='题库不存在';return;}
-title.textContent='11月'+day+'日 · '+cn+' 补课测评 · '+paper.questions.length+'题';
-mode.textContent='真实作答并交卷，达既有 80% 后回写学习记录；点击/中途退出/低分均不写入。';
-let picks=paper.questions.map(()=>-1),done=false,submitted=false;
-paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
+const lessonNo=(entry.lesson||{})[({cn:'chinese',ma:'math',en:'english',sc:'science'})[subject]];
+// REWORK-08 / P0-2：英语走 V6 真实原测评提交路径（带 learningDay 回写指定日），
+// 本隔离候选不复制英语题目、不做点击跳转月测卷。真实页面 finish() 会以
+// course-attempt.finish({subject:'英语',learningDay:day,assessmentOnly:true,...}) 回写指定日。
+if(subject==='en'){
+  title.textContent='11月'+day+'日 · 英语 补课测评（原测评路径）';
+  mode.textContent='英语补课使用 V6 现有英语月测的真实提交路径，携带 learningDay='+day+' 回写指定日；本候选页不复制题目。';
+  host.innerHTML='<a class="primary" id="go-en" href="./english-monthly-assessment.html?learningDay='+day+'&subject=%E8%8B%B1%E8%AF%AD&lesson='+(lessonNo||1)+'">前往 V6 真实英语测评（第 '+day+' 日）</a>';
+  return;
+}
+// REWORK-08：只取「指定日真实课程题」，不再用整月月测卷。
+const questions=C.makeupQuestionsForDay(subject,day,D);
+if(!questions||!questions.length){
+  title.textContent='该日暂无可比对的课程题';
+  mode.textContent='拒绝：题库中无 11-'+day+' 的'+cn+'课程题，不使用整月月测卷替代、不虚构题目。';
+  host.textContent='未找到指定日课程题，请返回补课清单。';
+  return;
+}
+title.textContent='11月'+day+'日 · '+cn+' 补课测评 · '+questions.length+'题';
+mode.textContent='真实作答并交卷。低分按既有规则单独记录但不标达标；达既有 80% 才回写指定日完成；点击/中途退出不写入。';
+let picks=questions.map(()=>-1),done=false;
+questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
 const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point;box.append(meta);
 const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;box.append(p);
 item.choices.forEach((choice,j)=>{const b=document.createElement('button');b.className='opt';b.type='button';b.textContent=String.fromCharCode(65+j)+'．'+choice;b.onclick=()=>{if(done)return;picks[i]=j;box.querySelectorAll('.opt').forEach((x,k)=>x.classList.toggle('sel',k===j));};box.append(b);});host.append(box);});
-// REWORK-07: 中途退出（beforeunload/pagehide 且未提交）不触发任何完成写入；本页从未在退出时写入。
+// 中途退出（beforeunload/pagehide 且未提交）不触发任何完成写入；本页从不在退出时写入。
 const submit=document.createElement('button');submit.className='primary';submit.textContent='交卷并提交补课结果';submit.onclick=async()=>{
  if(picks.some(x=>x<0)){alert('还有题目未作答');return;}
- done=true;submitted=true;submit.disabled=true;
- const answers=picks.map((v,i)=>v===paper.questions[i].answer);
- const correct=answers.filter(Boolean).length,total=paper.questions.length;
+ done=true;submit.disabled=true;
+ const answers=picks.map((v,i)=>v===questions[i].answer);
+ const correct=answers.filter(Boolean).length,total=questions.length;
  const score=correct*(D.pointsPerQuestion||5);
- const submission={type:'assessment-submit',subject,answers,correct,total,score,
-   submittedAt:new Date().toISOString(),familyId,day:day,sourceUrl:'makeup-assessment.html'};
- const r=C.recordMakeupCompletion(localStorage,familyId,day,subject,SCH,submission);
+ const submittedAt=new Date().toISOString();
+ const submission={type:'assessment-submit',subject,answers,correct,total,score,submittedAt,familyId,day,sourceUrl:'makeup-assessment.html'};
+ // (1) 低分/高分都先记独立补课 attempt（与月测记录分离）；低分 pass:false，不标达标。
+ const attempt=C.recordMakeupAttempt(localStorage,familyId,day,subject,D.month||'2026-11',submission);
+ // (2) 仅高分回写 v6Course 指定日完成（幂等保留最佳）。
+ const gate=C.recordMakeupCompletion(localStorage,familyId,day,subject,SCH,submission);
  out.hidden=false;out.replaceChildren();
  const h=document.createElement('h2');h.textContent=score+' / '+(total*(D.pointsPerQuestion||5))+' 分 · 答对 '+correct+' / '+total;out.append(h);
- const note=document.createElement('p');note.className=r.ok?'muted':'warn';
- if(r.ok)note.textContent=(r.already?'该课次已完成，保留最佳成绩。':'真实测评达 80%，已回写既有学习记录：'+r.key+'。');
- else note.textContent='未回写（'+r.reason+'）：'+ (r.reason==='ASSESSMENT_NOT_PASSED'?'本次未达既有 80% 闸门，学习记录保持不变。':'未满足写入条件，学习记录保持不变。');
+ const note=document.createElement('p');note.className=gate.ok?'muted':'warn';
+ if(gate.ok)note.textContent=(gate.already?'该课次已完成，保留最佳成绩。':'真实测评达 80%，已回写指定日完成：'+gate.key+'。');
+ else note.textContent=(gate.reason==='ASSESSMENT_NOT_PASSED'?'未达既有 80%：已按既有规则单独记录本次（'+attempt.attemptId+'），但不标达标、学习记录不变。':'未回写（'+gate.reason+'）：学习记录保持不变。');
  out.append(note);
- // transport 实际接入提交流程：隔离网关可用则 push 独立测评记录；不可用则 fail-closed 只留本机。
+ // transport：仅推送 kind=makeup-attempt 的独立记录，携带 day/attemptId，绝不混入月测载荷。
  const base=globalThis.__V6_TEST_BASE_URL__||'';
  const allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
- const transport=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:'2026-11'});
+ const transport=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:D.month||'2026-11'});
  const syncInfo=document.createElement('p');syncInfo.className='muted';
  if(transport.available===true){
-   try{const pushed=await transport.push([{familyId,month:'2026-11',subject,score,correct,total,savedAt:submission.submittedAt}],'2026-11');
-     syncInfo.textContent='隔离网关同步：已提交 '+pushed.transmitted+' 条（家庭+月份隔离）。';}
+   try{const cls=C.classifySyncRecords([attempt.record],'makeup-attempt');
+     const pushed=await transport.push(cls.accepted,D.month||'2026-11');
+     syncInfo.textContent='隔离网关同步：已提交 '+pushed.transmitted+' 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。';}
    catch(e){syncInfo.textContent='隔离网关同步失败，成绩仅保存在本机：'+String(e&&e.message||e);}
  }else syncInfo.textContent='隔离网关未配置（fail-closed）：成绩仅保存在本机，未写生产。';
  out.append(syncInfo);out.scrollIntoView({behavior:'smooth'});
