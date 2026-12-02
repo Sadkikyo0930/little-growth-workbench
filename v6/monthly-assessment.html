@@ -9,6 +9,15 @@ const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment;
 if(subject==='en'){location.replace(D.subjects.en.paper);return}
 const paper=D.subjects[subject];if(!paper||!Array.isArray(paper.questions)){document.getElementById('title').textContent='科目不存在';return}
 document.getElementById('title').textContent=paper.name+'月末测评 · 20题 / 100分';
+// REWORK-04: 真实完成记录驱动解锁 —— 四科未全部完成 / 非测评日则继续学习，不进入测评。
+const lock=C.assessmentDayLocked(new Date(),{schedule:window.V6_NOV_SCHEDULE});
+if(!preview && lock.locked){
+  document.getElementById('mode').textContent=lock.reason==='COURSE_NOT_COMPLETE'
+    ?'四科课程尚未全部完成，请继续学习；完成后于月末测评日再来。'
+    :'当前不是月末测评日，请继续学习。';
+  document.getElementById('paper').textContent='月测尚未解锁。';
+  return;
+}
 document.getElementById('mode').textContent=(preview?'家长预览：不保存成绩':'正式测评：独立保存本科月测成绩')+'；通过阈值未在 V6 规范中定义，暂不判定。';
 const host=document.getElementById('paper');let picks=paper.questions.map(()=>-1),done=false;
 paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
@@ -19,8 +28,10 @@ const submit=document.createElement('button');submit.className='primary';submit.
  if(picks.some(x=>x<0)){alert('还有题目未作答');return}done=true;submit.disabled=true;
  const answers=picks.map((v,i)=>v===paper.questions[i].answer);
  const result=C.scorePaper(subject,answers,paper);
- const gate=q.get('passGate')||undefined;
- const saved=C.monthlyRecord(subject,result,{preview,passGate:gate,storage:preview?null:localStorage});
+ // REWORK-04: passGate 只来自家长本地配置，禁止 URL ?passGate 作为授权来源。
+ const gate=localStorage.getItem('v6-monthly-pass-gate')||undefined;
+ const familyId=localStorage.getItem('v6-family-id')||null;
+ const saved=C.monthlyRecord(subject,result,{preview,passGate:gate,familyId,storage:preview?null:localStorage});
  const out=document.getElementById('result');out.hidden=false;out.replaceChildren();
  const h=document.createElement('h2');h.textContent=result.score+' / 100 分 · 答对 '+result.correct+' / '+result.total;out.append(h);
  const note=document.createElement('p');note.className='muted';note.textContent=saved.saved?'成绩已保存到独立月测记录 '+saved.key+'，不覆盖学习记录或周测。':'预览模式不保存成绩。'+(result.pass===undefined?' V6 未定义通过阈值，未判定通过/不通过。':'');out.append(note);

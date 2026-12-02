@@ -13,8 +13,12 @@ const h=document.createElement('h3');h.textContent=s.name;card.append(h);
 const meta=document.createElement('p');meta.className='muted';meta.textContent=s.status==='EXISTING_V6_PAPER'?'沿用 V6 现有 20 题英语月测':'按 11 月真实课程新创作 20 题 / 100 分';card.append(meta);
 const a=document.createElement('a');a.className='primary';a.href=s.paper||('./monthly-assessment.html?subject='+id);a.textContent='开始 / 查看月测';card.append(a);
 grid.append(card)});
-const scores=C.readMonthlyScores(localStorage);$('scores').textContent=['cn','ma','en','sc'].map(id=>{const r=scores[id];return D.subjects[id].name+'：'+(r?(r.score+'/100（'+r.correct+'/'+r.total+'）'):'未测评')}).join('；');
-const remaining=C.crossMonthRemaining(window.V6_NOV_SCHEDULE,[]);$('makeup').textContent=remaining.month+' 共 '+remaining.remainingCount+' 个课次未在月测中心标记完成；跨月时保留旧月未完成课时，先补课再进入新月测评。';
+const familyId=localStorage.getItem('v6-family-id')||null;
+const scores=C.readMonthlyScores(localStorage,familyId);$('scores').textContent=['cn','ma','en','sc'].map(id=>{const r=scores[id];return D.subjects[id].name+'：'+(r?(r.score+'/100（'+r.correct+'/'+r.total+'）'):'未测评')}).join('；');
+// REWORK-04: 补课清单来自真实 V6 完成记录（v6Course.subjects），不再仅读传入列表。
+const lock=C.assessmentDayLocked(new Date(),{schedule:window.V6_NOV_SCHEDULE});
+const remaining=C.crossMonthRemaining(window.V6_NOV_SCHEDULE,[],new Date(),{schedule:window.V6_NOV_SCHEDULE});
+$('makeup').textContent='完成来源：'+remaining.source+'；'+remaining.month+' 共 '+remaining.remainingCount+' 个课次未完成；月测'+(lock.locked?'未解锁（'+(lock.reason==='COURSE_NOT_COMPLETE'?'四科未完成':'非测评日')+'），先补课再测评。':'已解锁。');
 const gate=$('gate'),key='v6-monthly-pass-gate';gate.value=localStorage.getItem(key)||'';$('gateState').textContent=gate.value?'当前阈值：'+gate.value:'当前：未定义（不判定）';
 $('save').onclick=()=>{const v=gate.value.trim();if(v){const n=Number(v);if(!Number.isInteger(n)||n<0||n>100){alert('请输入 0～100 的整数');return}localStorage.setItem(key,String(n))}else localStorage.removeItem(key);$('gateState').textContent=v?'当前阈值：'+v:'当前：未定义（不判定）'};
 })();</script></body></html>
