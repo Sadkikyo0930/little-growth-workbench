@@ -226,14 +226,22 @@
         const key = fid + '|' + (month || D.month || '2026-11');
         return {ok: true, records: (store.get(key) || []).map(x => JSON.parse(JSON.stringify(x)))};
       },
+      /**
+       * RESUME-09-A: 换设备恢复按记录 kind 分流到正确 key。
+       * R8 基线缺陷：所有记录都写进月测 key（-monthly-exam-v1），
+       * 导致 makeup-attempt 记录换设备后 readMakeupAttempts 读不到（串到月测）。
+       */
       restoreToStorage(storage, familyId, month) {
         const pulled = this.pull(familyId, month);
         if (!pulled.ok) return pulled;
         let restored = 0;
         for (const r of pulled.records) {
-          const key = KEY_PREFIX + r.subject + RECORD_SUFFIX + ':' + r.month + ':' + r.familyId;
+          const key = recordStorageKey(r);
           const rows = JSON.parse(storage.getItem(key) || '[]');
-          if (!rows.some(x => x.savedAt === r.savedAt)) { rows.push(r); storage.setItem(key, JSON.stringify(rows)); restored++; }
+          const sig = r.attemptId || r.savedAt;
+          if (!rows.some(x => (x.attemptId || x.savedAt) === sig)) {
+            rows.push(r); storage.setItem(key, JSON.stringify(rows)); restored++;
+          }
         }
         return {ok: true, restored, familyId, month};
       },
@@ -367,9 +375,10 @@
           let restored = 0;
           for (const r of pulled.records) {
             if (!r || r.familyId !== fid || r.month !== (month || D.month || '2026-11')) continue;
-            const key = KEY_PREFIX + r.subject + RECORD_SUFFIX + ':' + r.month + ':' + r.familyId;
+            const key = recordStorageKey(r); // RESUME-09-A: 按 kind 分流，补课记录不再串入月测 key。
             const rows = JSON.parse((storage && storage.getItem(key)) || '[]');
-            if (!rows.some(x => x.savedAt === r.savedAt)) { rows.push(r); storage.setItem(key, JSON.stringify(rows)); restored++; }
+            const sig = r.attemptId || r.savedAt;
+            if (!rows.some(x => (x.attemptId || x.savedAt) === sig)) { rows.push(r); storage.setItem(key, JSON.stringify(rows)); restored++; }
           }
           return {ok: true, restored, familyId: fid, month: month || D.month || '2026-11'};
         });
@@ -377,6 +386,13 @@
     };
   }
   const restoreCache = {};
+  /** RESUME-09-A: 记录→存储键分流（月测 vs 补课），避免换设备串档。 */
+  function recordStorageKey(r) {
+    if (r && r.kind === MAKEUP_KIND) {
+      return MAKEUP_KEY_PREFIX + r.month + ':' + r.familyId + ':' + r.day + ':' + r.subject;
+    }
+    return KEY_PREFIX + (r && r.subject) + RECORD_SUFFIX + ':' + (r && r.month) + ':' + (r && r.familyId);
+  }
 
   /**
    * REWORK-07 / P0-2: transport 实际接入页面「交卷提交」与「跨设备恢复」流程，非仅导出函数。

@@ -2,7 +2,7 @@
 <style>body{margin:0;background:#eff8ff;color:#204761;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:820px;margin:auto;padding:14px}header{background:linear-gradient(120deg,#2077b8,#4bb3a0);color:#fff;border-radius:22px;padding:20px}h1{margin:6px 0}.card{background:#fff;border-radius:18px;padding:16px;margin:13px 0;box-shadow:0 5px 16px #1c66821a}.q{font-weight:800;line-height:1.6}.meta{color:#64861b;font-size:13px;background:#f0fbef;border-radius:10px;padding:5px 9px;display:inline-block}.opt{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border:2px solid #c9e2ef;border-radius:12px;background:#f7fcff;font:inherit;cursor:pointer}.opt.sel{border-color:#2b8fd0;background:#e5f4ff}.primary{border:0;border-radius:14px;background:#187cb2;color:#fff;padding:13px 18px;font-weight:800;cursor:pointer}.muted{color:#5e7b8c;font-size:14px}a{color:#1677ad}.warn{background:#fff3e0;border-radius:12px;padding:12px;line-height:1.6}</style></head><body><main>
 <header><div>🏁 V6 · 跨月补课测评（隔离候选 · REWORK-08）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
-<script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script>
+<script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./english-day-bank.js"></script><script src="./monthly-assessment-core.js"></script>
 <script>(function(){'use strict';
 const q=new URLSearchParams(location.search);const day=Number(q.get('day')),subject=q.get('subject')||'cn';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,SCH=window.V6_NOV_SCHEDULE;
@@ -16,17 +16,27 @@ if(!cn){title.textContent='科目不存在';return;}
 const entry=(SCH.days||[]).find(x=>Number(x.day)===day);
 if(!entry||!(entry.subjects||[]).includes(cn)){title.textContent='该日无此排课科目';mode.textContent='拒绝回写：非排课日/科目。';return;}
 const lessonNo=(entry.lesson||{})[({cn:'chinese',ma:'math',en:'english',sc:'science'})[subject]];
-// REWORK-08 / P0-2：英语走 V6 真实原测评提交路径（带 learningDay 回写指定日），
-// 本隔离候选不复制英语题目、不做点击跳转月测卷。真实页面 finish() 会以
-// course-attempt.finish({subject:'英语',learningDay:day,assessmentOnly:true,...}) 回写指定日。
+// RESUME-09-A / P0-2：英语「指定日」必须有真实题目，不能仅把月测 URL 加 learningDay 参数冒充。
+// 英语按日题目来源：v6/english-daily-phonics.js lessons[lesson-1]（真实 17 课拼读），
+// 课次↔日映射：v6/november-subject-schedule.js 排课英语 lesson N 对应 day。逐题在 english-day-bank.js 标注 source。
+// 若该日题库缺失则拒绝，不跳月测卷、不虚构题目。
+let questions,entryDay=null;
 if(subject==='en'){
-  title.textContent='11月'+day+'日 · 英语 补课测评（原测评路径）';
-  mode.textContent='英语补课使用 V6 现有英语月测的真实提交路径，携带 learningDay='+day+' 回写指定日；本候选页不复制题目。';
-  host.innerHTML='<a class="primary" id="go-en" href="./english-monthly-assessment.html?learningDay='+day+'&subject=%E8%8B%B1%E8%AF%AD&lesson='+(lessonNo||1)+'">前往 V6 真实英语测评（第 '+day+' 日）</a>';
-  return;
+  const bank=window.V6_ENGLISH_DAY_BANK&&window.V6_ENGLISH_DAY_BANK.days;
+  entryDay=bank&&bank[String(day)];
+  questions=entryDay?entryDay.questions:[];
+  if(!questions.length){
+    title.textContent='该日暂无可核对的英语课程题';
+    mode.textContent='拒绝：english-day-bank 中无 11-'+day+' 的英语真实课程题，不使用月测卷加 learningDay 参数冒充、不虚构题目。';
+    host.textContent='未找到指定日英语课程题，请返回补课清单。';
+    return;
+  }
+  title.textContent='11月'+day+'日 · 英语 补课测评 · '+questions.length+'题（指定日真实课程）';
+  mode.textContent='题目来源：'+entryDay.source+'。真实作答并交卷；低分按既有规则单独记录但不标达标，达既有 80% 才回写指定日。';
+}else{
+  // 其它科：只取「指定日真实课程题」，不再用整月月测卷。
+  questions=C.makeupQuestionsForDay(subject,day,D);
 }
-// REWORK-08：只取「指定日真实课程题」，不再用整月月测卷。
-const questions=C.makeupQuestionsForDay(subject,day,D);
 if(!questions||!questions.length){
   title.textContent='该日暂无可比对的课程题';
   mode.textContent='拒绝：题库中无 11-'+day+' 的'+cn+'课程题，不使用整月月测卷替代、不虚构题目。';
@@ -51,6 +61,20 @@ const submit=document.createElement('button');submit.className='primary';submit.
  const submission={type:'assessment-submit',subject,answers,correct,total,score,submittedAt,familyId,day,sourceUrl:'makeup-assessment.html'};
  // (1) 低分/高分都先记独立补课 attempt（与月测记录分离）；低分 pass:false，不标达标。
  const attempt=C.recordMakeupAttempt(localStorage,familyId,day,subject,D.month||'2026-11',submission);
+ // (1b) RESUME-09-A：英语按指定日真实作答后，走 V6 原测评提交路径 course-attempt.finish
+ //      （learningDay=day, assessmentOnly=true 保持既有语义：只留本机测评、不进上传闸门），
+ //      并写回 V6 既有英语成绩键 v6-english-monthly-exam-v1；不是仅把月测 URL 加参数。
+ let englishFinish=null;
+ if(subject==='en'&&window.V6CourseAttempt&&typeof window.V6CourseAttempt.finish==='function'){
+   const trace=answers.map((a,i)=>({index:i,choice:picks[i],correct:!!a}));
+   const priorEn=JSON.parse(localStorage.getItem('v6-english-monthly-exam-v1')||'[]');
+   priorEn.push({date:submittedAt,month:D.month||'2026-11',score,total,correct,
+     learningDay:day,source:'english-day-bank-makeup',answers:trace});
+   localStorage.setItem('v6-english-monthly-exam-v1',JSON.stringify(priorEn));
+   try{englishFinish=window.V6CourseAttempt.finish({subject:'英语',lesson:lessonNo||entryDay.lesson,
+     learningDay:day,assessmentOnly:true,score,total,at:submittedAt,answers:trace,
+     source:'english-day-bank-makeup'});}catch(e){englishFinish={ok:false,error:String(e&&e.message||e)};}
+ }
  // (2) 仅高分回写 v6Course 指定日完成（幂等保留最佳）。
  const gate=C.recordMakeupCompletion(localStorage,familyId,day,subject,SCH,submission);
  out.hidden=false;out.replaceChildren();
