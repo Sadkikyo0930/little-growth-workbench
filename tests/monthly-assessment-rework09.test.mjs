@@ -62,12 +62,79 @@ test('R9V-2 英语按日课次与真实排课一一对应（day↔lesson）', ()
   assert.equal(eng.size, 17);
 });
 
-test('R9V-3 补课页真实调用 course-attempt.finish 且不再跳月测 URL 加参数', () => {
+test('R9V-3 补课页真实调用 finish、不写月测 key、不加参数冒充、有听音与恢复', () => {
   const html = readFileSync(CAND + '/makeup-assessment.html', 'utf8');
   assert.match(html, /V6CourseAttempt\.finish\(\{subject:'英语'[^}]*learningDay:day/);
-  assert.match(html, /v6-english-monthly-exam-v1/);
   assert.match(html, /english-day-bank\.js/);
   assert.doesNotMatch(html, /english-monthly-assessment\.html\?learningDay/); // 不再加参数冒充
+});
+
+// ---------- RESUME-09-C / P0-2 主管新增阻断 ----------
+test('R9C-1 英语指定日不再混写月测 key v6-english-monthly-exam-v1', () => {
+  const html = readFileSync(CAND + '/makeup-assessment.html', 'utf8');
+  assert.doesNotMatch(html, /localStorage\.setItem\('v6-english-monthly-exam-v1'/,
+    '补课页禁止写英语月测成绩键（与补课/月测分离冲突）');
+  // 补课结果只由独立 attempt 承载并只推送 kind=makeup-attempt
+  assert.match(html, /recordMakeupAttempt/);
+  assert.match(html, /classifySyncRecords\(\[attempt\.record\],'makeup-attempt'\)/);
+});
+
+test('R9C-2 assessmentOnly 真实语义：day=0、只留本机、不进上传闸门、不通知家长', () => {
+  const src = readFileSync(REAL + '/course-attempt.js', 'utf8');
+  assert.match(src, /var assessmentOnly = o\.assessmentOnly === true \|\| o\.learningDay === 0/);
+  assert.match(src, /var day = assessmentOnly \? 0 :/);
+  assert.match(src, /if \(assessmentOnly\) return true; \/\/ 测评只留本机，不进入每日成绩\/上传闸门/);
+  assert.match(src, /if \(!assessmentOnly\) notifyParent\(record\)/);
+  // 页面如实标注语义，且不带 learningDay=0 伪装成真上课
+  const html = readFileSync(CAND + '/makeup-assessment.html', 'utf8');
+  assert.match(html, /不进入每日成绩\/上传闸门/);
+});
+
+test('R9C-3 英语指定日为真实课程题型：听音辨块/听词/迁移，6题复用周测题量，答案位置不固定', () => {
+  const win = {}; vmRun(CAND + '/english-day-bank.js', win);
+  const bank = win.V6_ENGLISH_DAY_BANK;
+  const chunks = new Set();
+  for (const d of Object.keys(bank.days)) {
+    const qs = bank.days[d].questions;
+    assert.equal(qs.length, 6, '每天 6 题（复用周测每科 6 题题量，80% 需答对 5/6，不再 3 题全对）');
+    const types = new Set(qs.map(q => q.mode));
+    assert.ok(types.has('listen-chunk') && types.has('listen-word') && types.has('transfer'),
+      '真实课程三步题型齐全');
+    // 每题必须有听音（audioKey 或 listen），不得以纯大小写辨识
+    for (const q of qs) {
+      assert.ok(q.audioKey || q.listen, '题有听音字段');
+      assert.equal(new Set(q.choices).size, q.choices.length, '选项无重复');
+      assert.ok(q.answer >= 0 && q.answer < q.choices.length);
+      // 干扰项必须来自真实拼读块（不同字母组合），不是同一块大小写
+      const right = q.choices[q.answer];
+      for (const c of q.choices) if (c !== right) assert.notEqual(c.toLowerCase(), right.toLowerCase(),
+        '干扰项非大小写变体');
+    }
+    // 答案位置不是单一固定值（修复固定 2/0/1）
+    assert.ok(new Set(qs.map(q => q.answer)).size >= 2, '答案位置分布');
+    chunks.add(new Set(qs.map(q => q.answer)).size);
+  }
+  // 80% 阈值在月测 core 未改
+  const coreSrc = readFileSync(CAND + '/monthly-assessment-core.js', 'utf8');
+  assert.match(coreSrc, /const PASS_RATIO = 0\.8/);
+});
+
+test('R9C-4 英语交卷走独立补课记录真实隔离上传/恢复，换设备不串月测', async () => {
+  const C = loadCore(), st = memStorage();
+  const sub = {type:'assessment-submit',subject:'en',answers:[true,true,true,true,true,false],correct:5,total:6,score:25,submittedAt:'2026-12-03T01:00:00.000Z'};
+  const att = C.recordMakeupAttempt(st,FID,1,'en','2026-11',sub);
+  assert.equal(att.record.pass, true, '5/6 >= 80% 达标（非 3 题全对）');
+  assert.equal(att.record.kind, 'makeup-attempt');
+  const cls = C.classifySyncRecords([att.record, {subject:'en',month:'2026-11',familyId:FID}], 'makeup-attempt');
+  assert.equal(cls.accepted.length, 1); assert.equal(cls.rejected.length, 1, '月测记录被拒，不混装');
+  const cloud = C.createCloudSim();
+  assert.equal(cloud.push([att.record],FID,'2026-11').ok, true);
+  const st2 = memStorage();
+  assert.equal(cloud.restoreToStorage(st2,FID,'2026-11').restored, 1);
+  assert.equal(C.readMakeupAttempts(st2,FID,'2026-11',1,'en').records.length, 1);
+  // 恢复的补课记录不出现在月测 key
+  assert.equal(st2.getItem('v6-en-monthly-exam-v1:2026-11:'+FID), null);
+  assert.equal(st2.getItem('v6-english-monthly-exam-v1'), null, '从不创建英语月测混写键');
 });
 
 // ---------- (B) 端到端 core 流程 ----------

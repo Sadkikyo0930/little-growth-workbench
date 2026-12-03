@@ -11,6 +11,13 @@ const familyId=localStorage.getItem('v6-family-id')||null;
 // 未识别家庭身份 -> 拒绝读取/回写，绝不写生产数据。
 if(!familyId){title.textContent='未识别家庭身份';mode.textContent='拒绝：未识别家庭身份，本测评不加载、不回写。';host.textContent='请在 V6 正式入口登录后重试。';return;}
 localStorage.setItem('v6-family-scope:active',familyId);
+// RESUME-09-C：页面初始化时若隔离网关可用，先按 kind 分流恢复独立补课记录（换设备可恢复，
+// 不串入月测 key）。无网关 fail-closed，不影响本机记录；本函数不写生产。
+(async function restoreMakeup(){
+  const base=globalThis.__V6_TEST_BASE_URL__||'',allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
+  const t=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:D.month||'2026-11'});
+  if(t.available===true){try{await C.restoreAndRender(t,localStorage,familyId,D.month||'2026-11');}catch(e){/*fail-closed，本机记录不受影响*/}}
+})();
 const cn=C.SUBJECT_CN[subject];
 if(!cn){title.textContent='科目不存在';return;}
 const entry=(SCH.days||[]).find(x=>Number(x.day)===day);
@@ -46,9 +53,21 @@ if(!questions||!questions.length){
 title.textContent='11月'+day+'日 · '+cn+' 补课测评 · '+questions.length+'题';
 mode.textContent='真实作答并交卷。低分按既有规则单独记录但不标达标；达既有 80% 才回写指定日完成；点击/中途退出不写入。';
 let picks=questions.map(()=>-1),done=false;
+// RESUME-09-C / P0-2：真实课程题型必须有「听」。组合音优先用真实 english-phonics-audio.js 的
+// audioKey；无 audio key 的例词用语音朗读（speechSynthesis en-US）。无音频能力时如实提示，
+// 不以「仅看大小写」冒充听音题。
+function speakWord(text){try{const s=window.speechSynthesis;if(!s)return false;
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';s.cancel();s.speak(u);return true;}catch(e){return false;}}
+function playListen(item){
+  if(item.audioKey&&window.V6PhonicsAudio&&window.V6PhonicsAudio[item.audioKey]){
+    try{new Audio(window.V6PhonicsAudio[item.audioKey]).play();return;}catch(e){/*fallback*/}}
+  if(item.listen&&speakWord(item.listen))return;
+  window.alert('本设备暂不支持音频播放，请开启声音或改用支持语音的浏览器后重试。');
+}
 questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
-const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point;box.append(meta);
+const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point+' · '+String(item.source||'');box.append(meta);
 const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;box.append(p);
+if(item.listen){const play=document.createElement('button');play.className='opt';play.type='button';play.textContent='🔊 播放：'+(item.listen||item.point);play.onclick=()=>playListen(item);box.append(play);}
 item.choices.forEach((choice,j)=>{const b=document.createElement('button');b.className='opt';b.type='button';b.textContent=String.fromCharCode(65+j)+'．'+choice;b.onclick=()=>{if(done)return;picks[i]=j;box.querySelectorAll('.opt').forEach((x,k)=>x.classList.toggle('sel',k===j));};box.append(b);});host.append(box);});
 // 中途退出（beforeunload/pagehide 且未提交）不触发任何完成写入；本页从不在退出时写入。
 const submit=document.createElement('button');submit.className='primary';submit.textContent='交卷并提交补课结果';submit.onclick=async()=>{
@@ -61,16 +80,14 @@ const submit=document.createElement('button');submit.className='primary';submit.
  const submission={type:'assessment-submit',subject,answers,correct,total,score,submittedAt,familyId,day,sourceUrl:'makeup-assessment.html'};
  // (1) 低分/高分都先记独立补课 attempt（与月测记录分离）；低分 pass:false，不标达标。
  const attempt=C.recordMakeupAttempt(localStorage,familyId,day,subject,D.month||'2026-11',submission);
- // (1b) RESUME-09-A：英语按指定日真实作答后，走 V6 原测评提交路径 course-attempt.finish
- //      （learningDay=day, assessmentOnly=true 保持既有语义：只留本机测评、不进上传闸门），
- //      并写回 V6 既有英语成绩键 v6-english-monthly-exam-v1；不是仅把月测 URL 加参数。
+ // (1b) RESUME-09-C：英语按指定日真实作答后走 V6 原测评提交路径 course-attempt.finish。
+ //      真实语义（经 v6/course-attempt.js 源码核实）：assessmentOnly=true → day=0、只留本机、
+ //      不进入每日成绩/上传闸门、不 notifyParent。本页不再写 v6-english-monthly-exam-v1
+ //      （该键属月测，与补课/月测分离冲突已删除）；补课结果只由上面的 recordMakeupAttempt
+ //      独立记录承载，并只推送 kind=makeup-attempt 的隔离载荷。
  let englishFinish=null;
  if(subject==='en'&&window.V6CourseAttempt&&typeof window.V6CourseAttempt.finish==='function'){
    const trace=answers.map((a,i)=>({index:i,choice:picks[i],correct:!!a}));
-   const priorEn=JSON.parse(localStorage.getItem('v6-english-monthly-exam-v1')||'[]');
-   priorEn.push({date:submittedAt,month:D.month||'2026-11',score,total,correct,
-     learningDay:day,source:'english-day-bank-makeup',answers:trace});
-   localStorage.setItem('v6-english-monthly-exam-v1',JSON.stringify(priorEn));
    try{englishFinish=window.V6CourseAttempt.finish({subject:'英语',lesson:lessonNo||entryDay.lesson,
      learningDay:day,assessmentOnly:true,score,total,at:submittedAt,answers:trace,
      source:'english-day-bank-makeup'});}catch(e){englishFinish={ok:false,error:String(e&&e.message||e)};}
