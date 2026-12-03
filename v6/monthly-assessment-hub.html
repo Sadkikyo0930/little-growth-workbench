@@ -3,9 +3,10 @@
 <header><div>🏁 V6 成长工坊 · 隔离候选分支</div><h1>2026 年 11 月 · 四科月末测评</h1><p class="muted">周日四科周测独立保留，不因月课程未完成取消；月课程按真实排课逐课达标后开放月测，跨月补完立即开放原月份月测。月测按真实家庭与月份隔离，不改写 80% 闸门、周测取最佳或学习记录。</p></header>
 <section class="card"><h2>本科目试卷</h2><div class="grid" id="papers"></div></section>
 <section class="card"><h2>本机独立月测成绩</h2><div id="scores" class="muted">读取中…</div></section>
+<section class="card"><h2>逐日真实课程覆盖（语/数/科）</h2><div id="coverage" class="muted">读取中…</div><p class="muted" id="coverageGap"></p></section>
 <section class="card"><h2>跨月补课（可点击进入并回写既有学习记录）</h2><div id="makeup" class="muted">读取中…</div><p class="muted" id="makeupSummary"></p></section>
 <!-- REWORK-05: 家长阈值设置入口移除（V6 规范未定义阈值，保持 undefined）；不提供任何未认证输入。 -->
-</main><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script>
+</main><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./real-course-coverage.js"></script><script src="./monthly-assessment-core.js"></script>
 <script>(function(){'use strict';const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,$=id=>document.getElementById(id);
 const grid=$('papers');
 ['cn','ma','en','sc'].forEach(id=>{const s=D.subjects[id],card=document.createElement('div');card.className='card';
@@ -13,6 +14,12 @@ const h=document.createElement('h3');h.textContent=s.name;card.append(h);
 const meta=document.createElement('p');meta.className='muted';meta.textContent=s.status==='EXISTING_V6_PAPER'?'沿用 V6 现有 20 题英语月测':'按 11 月真实课程新创作 20 题 / 100 分';card.append(meta);
 const a=document.createElement('a');a.className='primary';a.href=s.paper||('./monthly-assessment.html?subject='+id);a.textContent='开始 / 查看月测';card.append(a);
 grid.append(card)});
+// RESUME-09-D / P0-2: 逐日真实课程覆盖与缺题清单（补齐后展示）
+const CV=window.V6_REAL_COVERAGE;
+if(CV){const cv=$('coverage');cv.replaceChildren();
+['cn','ma','sc'].forEach(id=>{const rows=CV.coverage.filter(x=>x.subject===id);
+const p=document.createElement('p');p.textContent=D.subjects[id].name+'：'+rows.length+' 个排课日，真实题 '+rows.filter(x=>x.status==='COVERED').length+' 日，补齐 '+rows.filter(x=>x.status==='FILLED').length+' 日，仍缺 '+rows.filter(x=>x.status==='GAP').length+' 日；来源按日逐条标注（语文缺口取 v6/chinese-daily-questions.js）。';cv.append(p);});
+$('coverageGap').textContent='未补齐缺口：'+(CV.remainingGaps||[]).length+' 条'+(CV.rule?'；规则：'+CV.rule:'');}
 const familyId=localStorage.getItem('v6-family-id')||null;
 if(!familyId){$('scores').textContent='未识别家庭身份：拒绝读取/保存月测成绩。';$('makeup').textContent='未识别家庭身份，补课记录不加载。';return;}
 // REWORK-06: 绑定本机家庭作用域，补课回写前由 core 校验，防止混入其他家庭记录。

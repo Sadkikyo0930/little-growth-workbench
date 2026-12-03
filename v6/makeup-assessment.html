@@ -2,7 +2,7 @@
 <style>body{margin:0;background:#eff8ff;color:#204761;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:820px;margin:auto;padding:14px}header{background:linear-gradient(120deg,#2077b8,#4bb3a0);color:#fff;border-radius:22px;padding:20px}h1{margin:6px 0}.card{background:#fff;border-radius:18px;padding:16px;margin:13px 0;box-shadow:0 5px 16px #1c66821a}.q{font-weight:800;line-height:1.6}.meta{color:#64861b;font-size:13px;background:#f0fbef;border-radius:10px;padding:5px 9px;display:inline-block}.opt{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border:2px solid #c9e2ef;border-radius:12px;background:#f7fcff;font:inherit;cursor:pointer}.opt.sel{border-color:#2b8fd0;background:#e5f4ff}.primary{border:0;border-radius:14px;background:#187cb2;color:#fff;padding:13px 18px;font-weight:800;cursor:pointer}.muted{color:#5e7b8c;font-size:14px}a{color:#1677ad}.warn{background:#fff3e0;border-radius:12px;padding:12px;line-height:1.6}</style></head><body><main>
 <header><div>🏁 V6 · 跨月补课测评（隔离候选 · REWORK-08）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
-<script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./english-day-bank.js"></script><script src="./monthly-assessment-core.js"></script>
+<script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./cn-daily-supplement.js"></script><script src="./english-day-bank.js"></script><script src="./monthly-assessment-core.js"></script>
 <script>(function(){'use strict';
 const q=new URLSearchParams(location.search);const day=Number(q.get('day')),subject=q.get('subject')||'cn';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,SCH=window.V6_NOV_SCHEDULE;
@@ -39,10 +39,17 @@ if(subject==='en'){
     return;
   }
   title.textContent='11月'+day+'日 · 英语 补课测评 · '+questions.length+'题（指定日真实课程）';
-  mode.textContent='题目来源：'+entryDay.source+'。真实作答并交卷；低分按既有规则单独记录但不标达标，达既有 80% 才回写指定日。';
+  mode.textContent='题目来源：'+entryDay.source+'。题干不含答案，音频需听后作答；真实作答并交卷；低分按既有规则单独记录但不标达标，达既有 80% 才回写指定日。';
 }else{
   // 其它科：只取「指定日真实课程题」，不再用整月月测卷。
-  questions=C.makeupQuestionsForDay(subject,day,D);
+  // RESUME-09-D / P0-2: 语文缺口日使用真实课程补充题（v6/chinese-daily-questions.js，带 evidence），
+  // 不改变主题库 20 题月测卷；仍按 day 精确筛选，无题则拒绝。
+  let dayData=D;
+  if(subject==='cn'&&window.V6_CN_DAILY_SUPPLEMENT&&window.V6_CN_DAILY_SUPPLEMENT.days[String(day)]){
+    const sup=window.V6_CN_DAILY_SUPPLEMENT.days[String(day)];
+    dayData=Object.assign({},D,{subjects:Object.assign({},D.subjects,{cn:{name:D.subjects.cn.name,id:'cn',questions:(D.subjects.cn.questions||[]).concat(sup.questions||[])}})});
+  }
+  questions=C.makeupQuestionsForDay(subject,day,dayData);
 }
 if(!questions||!questions.length){
   title.textContent='该日暂无可比对的课程题';
@@ -67,7 +74,7 @@ function playListen(item){
 questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
 const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point+' · '+String(item.source||'');box.append(meta);
 const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;box.append(p);
-if(item.listen){const play=document.createElement('button');play.className='opt';play.type='button';play.textContent='🔊 播放：'+(item.listen||item.point);play.onclick=()=>playListen(item);box.append(play);}
+if(item.listen){const play=document.createElement('button');play.className='opt';play.type='button';play.textContent='🔊 播放本题音频（听后作答）';play.onclick=()=>playListen(item);box.append(play);}
 item.choices.forEach((choice,j)=>{const b=document.createElement('button');b.className='opt';b.type='button';b.textContent=String.fromCharCode(65+j)+'．'+choice;b.onclick=()=>{if(done)return;picks[i]=j;box.querySelectorAll('.opt').forEach((x,k)=>x.classList.toggle('sel',k===j));};box.append(b);});host.append(box);});
 // 中途退出（beforeunload/pagehide 且未提交）不触发任何完成写入；本页从不在退出时写入。
 const submit=document.createElement('button');submit.className='primary';submit.textContent='交卷并提交补课结果';submit.onclick=async()=>{

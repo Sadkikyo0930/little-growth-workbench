@@ -1,4 +1,4 @@
-/* RESUME-09-C / P0-2 — 英语指定日真实课程题（隔离候选）
+/* RESUME-09-D / P0-2 — 英语指定日真实课程题（隔离候选，题干不泄答案）
  * 来源：v6/english-daily-phonics.js 真实 17 课（chunk/例词/迁移词/讲解）+ 真实排课 lesson↔day；
  * 组合音 audioKey 来自真实 v6/english-phonics-audio.js（engine 播放），无 key 时用语音朗读。
  * 题型为真实课程三步：听音辨块 / 听词辨块 / 迁移拼读；干扰项为其它真实拼读块（不同字母组合），
@@ -7,7 +7,7 @@
  * 不写 v6-english-monthly-exam-v1（与补课/月测分离冲突），交卷走独立补课记录。
  */
 window.V6_ENGLISH_DAY_BANK = {
-  version: 'resume09c-20261203', month: '2026-11',
+  version: 'resume09d-20261203', month: '2026-11',
   source: 'v6/english-daily-phonics.js + v6/november-subject-schedule.js + v6/english-phonics-audio.js',
   days: {
  "1": {
@@ -36,7 +36,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 1,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /at/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "cat",
     "audioKey": null,
     "choices": [
@@ -70,7 +70,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 1,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /at/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "hat",
     "audioKey": null,
     "choices": [
@@ -87,7 +87,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 1,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /at/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "bat",
     "audioKey": null,
     "choices": [
@@ -104,7 +104,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 1,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /at/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /at/",
     "audioKey": "at",
     "choices": [
@@ -144,7 +144,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 2,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /an/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "man",
     "audioKey": null,
     "choices": [
@@ -178,7 +178,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 2,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /an/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "fan",
     "audioKey": null,
     "choices": [
@@ -195,7 +195,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 2,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /an/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "pan",
     "audioKey": null,
     "choices": [
@@ -212,7 +212,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 2,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /an/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /an/",
     "audioKey": "an",
     "choices": [
@@ -252,7 +252,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 3,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ag/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "bag",
     "audioKey": null,
     "choices": [
@@ -286,7 +286,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 3,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ag/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "tag",
     "audioKey": null,
     "choices": [
@@ -303,7 +303,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 3,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ag/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "flag",
     "audioKey": null,
     "choices": [
@@ -320,7 +320,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 3,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ag/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ag/",
     "audioKey": "ag",
     "choices": [
@@ -360,7 +360,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 4,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "sing",
     "audioKey": null,
     "choices": [
@@ -394,7 +394,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 4,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "ring",
     "audioKey": null,
     "choices": [
@@ -411,7 +411,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 4,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "king",
     "audioKey": null,
     "choices": [
@@ -428,7 +428,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 4,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ing/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ing/",
     "audioKey": "ing",
     "choices": [
@@ -468,7 +468,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 5,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "king",
     "audioKey": null,
     "choices": [
@@ -502,7 +502,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 5,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "sing",
     "audioKey": null,
     "choices": [
@@ -519,7 +519,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 5,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "ring",
     "audioKey": null,
     "choices": [
@@ -536,7 +536,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 5,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ing/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ing/",
     "audioKey": "ing",
     "choices": [
@@ -576,7 +576,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 6,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "night",
     "audioKey": null,
     "choices": [
@@ -610,7 +610,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 6,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "light",
     "audioKey": null,
     "choices": [
@@ -627,7 +627,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 6,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "bright",
     "audioKey": null,
     "choices": [
@@ -644,7 +644,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 6,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ight/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ight/",
     "audioKey": "ight",
     "choices": [
@@ -684,7 +684,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 7,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "light",
     "audioKey": null,
     "choices": [
@@ -718,7 +718,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 7,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "night",
     "audioKey": null,
     "choices": [
@@ -735,7 +735,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 7,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "bright",
     "audioKey": null,
     "choices": [
@@ -752,7 +752,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 7,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ight/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ight/",
     "audioKey": "ight",
     "choices": [
@@ -792,7 +792,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 8,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ake/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "make",
     "audioKey": null,
     "choices": [
@@ -826,7 +826,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 8,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ake/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "cake",
     "audioKey": null,
     "choices": [
@@ -843,7 +843,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 8,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ake/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "lake",
     "audioKey": null,
     "choices": [
@@ -860,7 +860,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 8,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ake/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ake/",
     "audioKey": "ake",
     "choices": [
@@ -900,7 +900,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 9,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "ship",
     "audioKey": null,
     "choices": [
@@ -934,7 +934,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 9,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "shop",
     "audioKey": null,
     "choices": [
@@ -951,7 +951,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 9,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "fish",
     "audioKey": null,
     "choices": [
@@ -968,7 +968,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 9,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /sh/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /sh/",
     "audioKey": null,
     "choices": [
@@ -1008,7 +1008,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 10,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /th/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "thin",
     "audioKey": null,
     "choices": [
@@ -1042,7 +1042,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 10,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /th/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "three",
     "audioKey": null,
     "choices": [
@@ -1059,7 +1059,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 10,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /th/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "bath",
     "audioKey": null,
     "choices": [
@@ -1076,7 +1076,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 10,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /th/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /th/",
     "audioKey": null,
     "choices": [
@@ -1116,7 +1116,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 11,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "shell",
     "audioKey": null,
     "choices": [
@@ -1150,7 +1150,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 11,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "ship",
     "audioKey": null,
     "choices": [
@@ -1167,7 +1167,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 11,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "wish",
     "audioKey": null,
     "choices": [
@@ -1184,7 +1184,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 11,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /sh/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /sh/",
     "audioKey": null,
     "choices": [
@@ -1224,7 +1224,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 12,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "sing",
     "audioKey": null,
     "choices": [
@@ -1258,7 +1258,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 12,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "ring",
     "audioKey": null,
     "choices": [
@@ -1275,7 +1275,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 12,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ing/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "wing",
     "audioKey": null,
     "choices": [
@@ -1292,7 +1292,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 12,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ing/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ing/",
     "audioKey": "ing",
     "choices": [
@@ -1332,7 +1332,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 13,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ake/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "make",
     "audioKey": null,
     "choices": [
@@ -1366,7 +1366,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 13,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ake/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "cake",
     "audioKey": null,
     "choices": [
@@ -1383,7 +1383,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 13,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ake/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "lake",
     "audioKey": null,
     "choices": [
@@ -1400,7 +1400,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 13,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ake/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ake/",
     "audioKey": "ake",
     "choices": [
@@ -1440,7 +1440,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 14,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /at/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "cat",
     "audioKey": null,
     "choices": [
@@ -1474,7 +1474,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 14,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /at/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "hat",
     "audioKey": null,
     "choices": [
@@ -1491,7 +1491,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 14,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /at/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "bat",
     "audioKey": null,
     "choices": [
@@ -1508,7 +1508,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 14,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /at/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /at/",
     "audioKey": "at",
     "choices": [
@@ -1548,7 +1548,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 15,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /an/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "man",
     "audioKey": null,
     "choices": [
@@ -1582,7 +1582,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 15,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /an/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "fan",
     "audioKey": null,
     "choices": [
@@ -1599,7 +1599,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 15,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /an/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "pan",
     "audioKey": null,
     "choices": [
@@ -1616,7 +1616,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 15,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /an/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /an/",
     "audioKey": "an",
     "choices": [
@@ -1656,7 +1656,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 16,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "night",
     "audioKey": null,
     "choices": [
@@ -1690,7 +1690,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 16,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "light",
     "audioKey": null,
     "choices": [
@@ -1707,7 +1707,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 16,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /ight/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "bright",
     "audioKey": null,
     "choices": [
@@ -1724,7 +1724,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 16,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /ight/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /ight/",
     "audioKey": "ight",
     "choices": [
@@ -1764,7 +1764,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 17,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "ship",
     "audioKey": null,
     "choices": [
@@ -1798,7 +1798,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 17,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "shop",
     "audioKey": null,
     "choices": [
@@ -1815,7 +1815,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 17,
     "point": "听词辨块",
     "mode": "listen-word",
-    "q": "听单词发音，选出含有 /sh/ 组合的例词",
+    "q": "听单词发音，选出你听到的例词",
     "listen": "fish",
     "audioKey": null,
     "choices": [
@@ -1832,7 +1832,7 @@ window.V6_ENGLISH_DAY_BANK = {
     "lesson": 17,
     "point": "组合辨析",
     "mode": "listen-chunk",
-    "q": "哪一课学的拼读块读作 /sh/？",
+    "q": "听组合发音，选出你听到的拼读块",
     "listen": "组合音 /sh/",
     "audioKey": null,
     "choices": [
