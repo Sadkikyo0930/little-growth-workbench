@@ -26,8 +26,12 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
   const backing = new Map(Object.entries({ ...early, ...hydrate }));
   const writes = target.__v6IsoWrites || (target.__v6IsoWrites = []);
 
+  // REVIEW-E：写回失败不再静默吞掉。records 记录每次写回的结果（含失败），
+  // 顺序序号 seq 使调用方可发现乱序/丢失；失败时保留本地内存值但写入错误可断言。
+  const writeResults = target.__v6IsoWriteResults || (target.__v6IsoWriteResults = []);
+  let seq = 0;
   const writeThrough = (op, k, v) => {
-    const rec = { family: fam, op, key: String(k), value: v == null ? null : String(v), at: Date.now() };
+    const rec = { family: fam, op, key: String(k), value: v == null ? null : String(v), at: Date.now(), seq: ++seq };
     writes.push(rec);
     const gw = target.__v6IsolationGuard;
     // 只在隔离网关 arm 时回写 fixture；没有网关（纯单元测试）不影响本地语义。
@@ -40,7 +44,13 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
         Promise.resolve(target.fetch(base + '/storage/set', {
           method: 'POST', headers: { 'content-type': 'application/json', 'x-r5-device': device },
           body: JSON.stringify({ ...rec, family_id: fam }), redirect: 'error',
-        })).catch(() => {});
+        })).then((res) => {
+          writeResults.push({ seq: rec.seq, key: rec.key, op: rec.op, ok: !!(res && res.ok) });
+        }).catch((e) => {
+          // 不吞错：如实记录失败原因；内存值仍保留（fail-safe，不伪造成功）。
+          writeResults.push({ seq: rec.seq, key: rec.key, op: rec.op, ok: false,
+            error: String(e && e.code || e && e.message || e) });
+        });
       }
     }
   };

@@ -113,12 +113,20 @@ const BOOT = `<script type="module">
   var st;
   try {
     // 从 fixture 回读已持久化的隔离存储，再升级 classic scope 为持久 scope。
+    // REVIEW-E：hydrate 失败不再静默吞掉，如实记录；首次无快照允许启动，但结果可断言。
+    g.__v6IsoHydrateResults = g.__v6IsoHydrateResults || [];
     try {
       var hyd = await fetch(gw.base + '/storage/get', { method: 'POST',
         headers: { 'content-type': 'application/json', 'x-r5-device': p.device },
         body: JSON.stringify({ family_id: p.family }), redirect: 'error' });
-      if (hyd.ok) { var hj = await hyd.json(); g.__v6IsoHydrate = g.__v6IsoHydrate || {}; g.__v6IsoHydrate[p.family] = hj.storage || {}; }
-    } catch (e) { /* 首次启动无快照：不影响启动 */ }
+      if (!hyd.ok) throw new Error('HYDRATE_HTTP_' + hyd.status);
+      var hj = await hyd.json();
+      g.__v6IsoHydrate = g.__v6IsoHydrate || {}; g.__v6IsoHydrate[p.family] = hj.storage || {};
+      g.__v6IsoHydrateResults.push({ family: p.family, ok: true, keys: Object.keys(hj.storage || {}).length });
+    } catch (e) {
+      g.__v6IsoHydrateResults.push({ family: p.family, ok: false,
+        error: String(e && e.code || e && e.message || e) });
+    }
     var ps = await import('./r5/fragment-isolated-persistent-storage.mjs');
     st = ps.installPersistentScopedStorage(g, p.family);
   } catch (e) { gw.dispose(); block('SCOPED_STORAGE_FAILED:' + (e && e.message || '')); return; }
@@ -140,6 +148,21 @@ const BOOT = `<script type="module">
   });
 })();
 </script>`;
+
+// REVIEW-E：浏览器级网络闸门，覆盖 fetch/XHR/外部资源/表单/导航，而非仅入口页的 fetch guard。
+// 全部可达页面都注入；connect-src 'self' 阻止向任何生产 origin 发请求。
+const CSP_META = '<meta http-equiv="Content-Security-Policy" content="'
+  + 'default-src \'self\' data: blob:; script-src \'self\' \'unsafe-inline\'; '
+  + 'style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob:; media-src \'self\' data: blob:; '
+  + 'connect-src \'self\'; form-action \'self\'; base-uri \'none\'; object-src \'none\'">';
+
+function injectCsp(html) {
+  if (/http-equiv=["']Content-Security-Policy["']/i.test(html)) return html;
+  const m = html.search(/<head[^>]*>/i);
+  if (m < 0) return html;
+  const hc = html.indexOf('>', m) + 1;
+  return html.slice(0, hc) + '\n' + CSP_META + '\n' + html.slice(hc);
+}
 
 function inject(html) {
   if (/__v6IsolationGuard/.test(html)) return html;
@@ -177,10 +200,11 @@ const copyTree = (src, dst) => {
 };
 copyTree(SRC, WWW);
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const ENTRY_PAGES = ['index.html', 'assemble-center.html'];
 const manifest = [];
 for (const name of ['index.html', 'assemble-center.html']) {
   const original = fs.readFileSync(path.join(SRC, name));
-  const built = inject(original.toString('utf8'));
+  const built = injectCsp(inject(original.toString('utf8')));
   fs.writeFileSync(path.join(WWW, name), built, 'utf8');
   const i = built.indexOf('__v6IsolationGuard');
   const firstOrig = built.search(/<script\b[^>]*data-v6-iso-orig/i);
@@ -189,9 +213,27 @@ for (const name of ['index.html', 'assemble-center.html']) {
     source_bytes: original.length, built_bytes: Buffer.byteLength(built, 'utf8'),
     guard_before_original_scripts: i > 0 && (firstOrig < 0 || i < firstOrig),
     original_scripts_inert_until_gate: (built.match(/data-v6-iso-orig="1"/g) || []).length > 0,
+    csp_network_gate: /http-equiv=["']Content-Security-Policy["']/i.test(built),
     note: 'generated artifact, NOT committed; requires ?isolated=1&gw=loopback&family=test&d=device',
   });
 }
+// REVIEW-E：全部可达课程/页面都套浏览器级 CSP（connect-src 'self'），
+// 覆盖 XHR/外部资源/导航，不再有「原样页面」可直连生产网络。仅记 manifest，不改原脚本。
+const cspPages = [];
+const walkHtml = (dir, rel = '') => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const s = path.join(dir, e.name), r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) walkHtml(s, r);
+    else if (e.isFile() && e.name.toLowerCase().endsWith('.html') && !ENTRY_PAGES.includes(r)) {
+      const original = fs.readFileSync(s);
+      const built = injectCsp(original.toString('utf8'));
+      if (built !== original.toString('utf8')) fs.writeFileSync(s, built, 'utf8');
+      cspPages.push({ file: r, csp_network_gate: /http-equiv=["']Content-Security-Policy["']/i.test(built),
+        sha256: sha(Buffer.from(built, 'utf8')) });
+    }
+  }
+};
+walkHtml(WWW);
 const deps = [];
 const walk = (dir, rel = '') => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -203,6 +245,7 @@ const walk = (dir, rel = '') => {
 walk(WWW);
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
   generated_at: new Date().toISOString(), source: SRC, pages: manifest,
+  csp_gated_pages: cspPages.length, csp_gated: cspPages,
   full_dependency_count: deps.length, full_dependency_sha256: sha(JSON.stringify(deps)),
 }, null, 2), 'utf8');
-console.log(JSON.stringify({ pages: manifest, full_dependency_count: deps.length }, null, 2));
+console.log(JSON.stringify({ pages: manifest, csp_gated_pages: cspPages.length, full_dependency_count: deps.length }, null, 2));
