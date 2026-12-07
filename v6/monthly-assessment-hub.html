@@ -37,4 +37,8 @@ const link=document.createElement('a');link.className='primary';link.href=row.ma
 // 完成记录只能由补课测评页真实作答、交卷达既有 80% 后回写；点击/退出均零完成写入。
 line.append(label,link);box.append(line)});
 $('makeupSummary').textContent='完成来源：'+remaining.source+'；'+remaining.month+' 共 '+remaining.remainingCount+' 个课次未完成；周测（周日）'+(lock.weeklyAvailable?'已独立开放':'未到开放日')+'；月测'+(lock.locked?'未解锁（'+(lock.reason==='COURSE_NOT_COMPLETE'?'逐课未达标':'非测评日')+'）':'已解锁');
-})();</script></body></html>
+})();</script><script type="module">
+// REVIEW-G / P0-2: 浏览器纯模块接线（隔离候选，不写生产）。把真实流程入口挂到 window 供页面/测试调用。
+import * as V6Flow from './monthly-flow-browser.mjs';
+window.V6MonthlyFlow = V6Flow;
+</script></body></html>

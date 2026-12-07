@@ -59,4 +59,8 @@ const submit=document.createElement('button');submit.className='primary';submit.
  if(window.parent!==window)window.parent.postMessage({type:'v6-monthly-assessment-complete',version:1,subject,record:saved.record||null,preview},location.origin);
  out.scrollIntoView({behavior:'smooth'});
  });host.append(submit);
-})();</script><script src="./course-attempt.js?v=20261127-four-score-v1"></script></body></html>
+})();</script><script src="./course-attempt.js?v=20261127-four-score-v1"></script><script type="module">
+// REVIEW-G / P0-2: 浏览器纯模块接线（隔离候选，不写生产）。把真实流程入口挂到 window 供页面/测试调用。
+import * as V6Flow from './monthly-flow-browser.mjs';
+window.V6MonthlyFlow = V6Flow;
+</script></body></html>
