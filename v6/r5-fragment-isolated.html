@@ -1,46 +1,89 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>V6 碎片对账 · 隔离试玩（默认拒绝生产网关）</title>
-<style>body{font:15px/1.6 system-ui,sans-serif;margin:16px;color:#153957}button{padding:10px 14px;margin:6px 4px;border-radius:10px;border:1px solid #6aa;background:#fff}pre{background:#f3f7fa;padding:10px;border-radius:8px;overflow:auto}#garage{font-size:20px;font-weight:800}</style>
+<!-- REVIEW-B：classic inline script 在任何 module import 之前安装默认拒绝 fetch。
+     模块 import 是 defer/hoisted，若不在此时装守门，导入阶段的副作用可能触生产网关。 -->
+<script>
+(function () {
+  var g = globalThis, native = g.fetch;
+  var state = { armed: false, allowedBase: '', native: native, denied: [] };
+  function err(d) { var e = new Error('ISOLATED_GATEWAY_DENIED' + (d ? ':' + d : '')); e.code = 'ISOLATED_GATEWAY_DENIED'; return e; }
+  var guard = {
+    state: state,
+    isArmed: function () { return state.armed === true; },
+    assertArmed: function () { if (state.armed !== true) throw err('NOT_ARMED'); },
+    arm: function (b) { state.allowedBase = String(b || ''); state.armed = true; },
+    disarm: function () { state.armed = false; state.allowedBase = ''; },
+    defaultFetch: function (input, init) {
+      if (state.armed !== true) { state.denied.push(String((input && input.url) || input || '')); return Promise.reject(err('NOT_ARMED')); }
+      return native.call(g, input, init);
+    }
+  };
+  g.fetch = guard.defaultFetch;
+  g.__v6IsolationGuard = guard;
+})();
+</script>
+<style>body{font:15px/1.6 system-ui,sans-serif;margin:16px;color:#153957}button{padding:10px 14px;margin:6px 4px;border-radius:10px;border:1px solid #6aa;background:#fff}pre{background:#f3f7fa;padding:10px;border-radius:8px;overflow:auto}#garage{font-size:20px;font-weight:800}#armState{font-weight:800}</style>
 </head><body>
 <h2>V6「我的车库」碎片对账 · 隔离试玩</h2>
-<p>仅在 <code>?isolated=1&amp;gw=http://127.0.0.1:&lt;port&gt;/isolated-r5/&amp;family=&lt;id&gt;</code> 下启用；其它请求在 fetch 层默认拒绝，不触生产网关。</p>
-<p>云端真实余额（隔离服务）：<span id="garage">读取中…</span></p>
+<p>仅在 <code>?isolated=1&amp;gw=http://127.0.0.1:&lt;port&gt;/isolated-r5/&amp;family=&lt;test-family&gt;&amp;d=&lt;virtual-device&gt;</code> 下启用；其它情况 fetch 默认拒绝，不触生产网关、不读正式凭证。</p>
+<p>隔离状态：<span id="armState">DISARMED</span> ｜ 云端真实余额（隔离服务）：<span id="garage">未启用</span></p>
 <button id="study">模拟一次真实学习完成入队（调用真实 enqueuePending）</button>
 <button id="run">运行对账+结算（真实 reward-hook）</button>
 <button id="refresh">刷新车库（真实 loadState/buildProgress）</button>
+<button id="stop">停止隔离（恢复 fetch 与 R5_CONFIG）</button>
 <pre id="log">等待操作…</pre>
 <script type="module">
 import { startIsolatedFragmentBootstrap } from './r5/fragment-isolated-entry.mjs';
+import { assertIsolatedArmed } from './r5/fragment-isolated-gateway.mjs';
 import { enqueuePending } from './r5/reward-hook.mjs';
 import { loadState, buildProgress } from './r5/fragment-client.mjs';
 
 const $ = id => document.getElementById(id);
 const log = (x) => { $('log').textContent = JSON.stringify(x, null, 2); };
+const paintArm = () => { $('armState').textContent = globalThis.__v6IsolationGuard && globalThis.__v6IsolationGuard.isArmed() ? 'ARMED' : 'DISARMED'; };
 let api = null;
 
 async function refreshGarage() {
+  assertIsolatedArmed();                       // 任何模块副作用/请求前默认拒绝
   try {
-    const state = await loadState();             // 真实云端读取（隔离网关）
-    const progress = buildProgress(state);       // 真实车库进度计算
+    const state = await loadState();
+    const progress = buildProgress(state);
     const commonId = state.program && state.program.common_fragment_id || 'frag_common';
     $('garage').textContent = String(Number(state.fragments[commonId] || 0)) + ' 片 · 云端真值';
     return { fragments: state.fragments, counts: progress.map(p => ({ id: p.vehicle_id, rows: p.rows.map(r => ({ id: r.fragment_id, have: r.have, need: r.need })) })) };
   } catch (e) { $('garage').textContent = '读取失败：' + (e && e.code || e && e.message); return null; }
 }
 
-document.addEventListener('v6-fragment-reconciled', () => { refreshGarage().then(log); });
+document.addEventListener('v6-fragment-reconciled', () => {
+  if (!globalThis.__v6IsolationGuard || !globalThis.__v6IsolationGuard.isArmed()) return;
+  refreshGarage().then(log).catch(log);
+});
 $('study').onclick = async () => {
+  assertIsolatedArmed();
   const d = new Date().toISOString();
   const id = 'v6c-isolated-complete-语文-d9-' + d.replace(/\D/g, '').slice(0, 17);
-  const added = enqueuePending(id);               // 真实入队入口（family-auto-sync 同款）
-  log({ studyCompleteEnqueued: added, record_id: id, note: '真实学习完成页的内联 v6MarkSubject 在无浏览器环境不可执行；此处调用其真实同步落库后的同一入队入口' });
+  const added = enqueuePending(id);
+  log({ studyCompleteEnqueued: added, record_id: id,
+    note: '真实学习完成落库后调用同一入队入口 enqueuePending（family-auto-sync.js 使用 enqueueVerifiedCourse，同函数）' });
 };
-$('run').onclick = async () => { if (!api) return log({ status: 'ISOLATION_DISABLED' }); log(await api.run({ reason: 'manual' })); };
-$('refresh').onclick = async () => log(await refreshGarage());
+$('run').onclick = async () => { assertIsolatedArmed(); if (!api) return log({ status: 'ISOLATION_DISABLED' }); log(await api.run({ reason: 'manual' })); };
+$('refresh').onclick = async () => { assertIsolatedArmed(); log(await refreshGarage()); };
+$('stop').onclick = () => {
+  if (api) api.stop();
+  api = null;
+  $('garage').textContent = '已停止（默认拒绝）';
+  log({ status: 'ISOLATION_STOPPED', armed: false });
+  paintArm();
+};
 
 const r = await startIsolatedFragmentBootstrap();
 log(r);
-if (r.status !== 'DISABLED') api = globalThis.window.__v6FragmentIsolation;
-await refreshGarage();
+if (r.status !== 'DISABLED') {
+  api = globalThis.window && globalThis.window.__v6FragmentIsolation;
+  await refreshGarage();
+} else {
+  $('garage').textContent = '未启用（默认拒绝）';
+}
+paintArm();
 </script></body></html>

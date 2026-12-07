@@ -13,8 +13,10 @@ import { R5_CONFIG } from './config.mjs';
 import {memberClaim} from './member-fragments.mjs';
 import {normalizeClaimResponse,validateFragmentSnapshot} from './fragment-contract.mjs';
 
-const BASE = String(R5_CONFIG.base || '').replace(/\/$/, '');
-const FAMILY = R5_CONFIG.familyId;
+// RESUME-11 REVIEW-B：配置改为调用时读取。隔离页在模块 import 之后才 arm 网关，
+// 若在模块顶部捕获 BASE/FAMILY，隔离页会沿用import时的正式网关地址而无法被隔离放行。
+const baseOf = () => String(R5_CONFIG.base || '').replace(/\/$/, '');
+const familyOf = () => R5_CONFIG.familyId;
 const TIMEOUT = R5_CONFIG.timeoutMs || 15000;
 
 export class FragmentError extends Error {
@@ -59,10 +61,10 @@ async function post(path, body) {
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT);
   let res;
   try {
-    res = await fetch(BASE + path, {
+    res = await fetch(baseOf() + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-r5-device': device },
-      body: JSON.stringify(Object.assign({ family_id: FAMILY }, body || {})),
+      body: JSON.stringify(Object.assign({ family_id: familyOf() }, body || {})),
       signal: ctrl.signal,
     });
   } catch (e) {
