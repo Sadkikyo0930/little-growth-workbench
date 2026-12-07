@@ -1,19 +1,35 @@
 /**
- * v6/r5/fragment-isolated-entry.mjs — RESUME-11 REVIEW-B 候选（隔离，未合并）
+ * v6/r5/fragment-isolated-entry.mjs — REVIEW-C 返工候选（隔离，未合并）
  *
  * 只在 ?isolated=1&gw=http://127.0.0.1:<port>/isolated-r5[/...]&family=<显式测试家庭>&d=<虚拟设备>
- * 时启用。默认拒绝；stop() 后回到默认拒绝并恢复 R5_CONFIG。
- * 任何非法/缺参/stop 后调用：零网络、零正式存储写入、不派发车库刷新事件。
+ * 时启用。默认拒绝；stop() 后回到默认拒绝并恢复 R5_CONFIG 与正式 localStorage。
+ *
+ * REVIEW-C 新增：
+ *   - start 时安装独立存储命名空间（iso:<family>:），隔离页所有队列/seen/凭证读写
+ *     落在独立 backing，**绝不触碰正式 localStorage**（正式队列哨兵/r5_family/r5_device）；
+ *   - 每次 run/stop 记录 generation，迟到结果（stop 或切换家庭后返回）不派发车库刷新事件；
+ *   - stop 取消在途请求并恢复 localStorage/fetch/R5_CONFIG；再 start 新家庭为全新命名空间。
  */
-import { parseIsolatedParams, enableIsolatedGateway, isIsolatedArmed, assertIsolatedArmed } from './fragment-isolated-gateway.mjs';
+import { parseIsolatedParams, enableIsolatedGateway, isIsolatedArmed, assertIsolatedArmed, currentGeneration } from './fragment-isolated-gateway.mjs';
 import { bootstrapWithReconcile, attachRetryHooks } from './fragment-reconcile-bootstrap.mjs';
+import { installScopedStorage } from './fragment-isolated-storage.mjs';
 
 let disposeGateway = null;
 let disposeHooks = null;
+let disposeStorage = null;
 let lastResult = null;
 
 export function isolationStatus() {
-  return { armed: isIsolatedArmed(), started: !!disposeGateway, lastResult };
+  return { armed: isIsolatedArmed(), started: !!disposeGateway,
+    generation: currentGeneration(), lastResult };
+}
+
+function teardown() {
+  if (disposeHooks) disposeHooks();
+  if (disposeGateway) disposeGateway.dispose();
+  if (disposeStorage) disposeStorage.restore();
+  disposeHooks = null; disposeGateway = null; disposeStorage = null;
+  lastResult = null;
 }
 
 export async function startIsolatedFragmentBootstrap(opts = {}) {
@@ -29,17 +45,26 @@ export async function startIsolatedFragmentBootstrap(opts = {}) {
     return { status: 'DISABLED', reason: String(e && e.code || e.message || 'ISOLATED_GATEWAY_DENIED'),
              detail: String(e && e.message || '') };
   }
+  // 网关成功后才安装独立存储命名空间；异常则回滚网关，绝不半装。
+  try {
+    disposeStorage = installScopedStorage(globalThis, p.family);
+  } catch (e) {
+    teardown();
+    return { status: 'DISABLED', reason: 'SCOPED_STORAGE_FAILED', detail: String(e && e.message || '') };
+  }
   const family = disposeGateway.family;
+  const myGen = disposeGateway.generation;
   const run = async (meta = {}) => {
     assertIsolatedArmed();
     const r = await bootstrapWithReconcile({ identityKey: family, familyId: family,
       reason: meta.reason || 'startup' });
+    // 世代校验：stop/切换家庭后返回的迟到结果不得成为 lastResult、不得派发 UI 更新。
+    if (!isIsolatedArmed() || currentGeneration() !== myGen) return { ...r, status: 'STOPPED' };
     lastResult = r;
-    if (!isIsolatedArmed()) return { ...r, status: 'STOPPED' };
     try {
       const target = globalThis.document || globalThis;
       if (target.dispatchEvent) target.dispatchEvent(new CustomEvent('v6-fragment-reconciled',
-        { detail: { family, result: r } }));
+        { detail: { family, generation: myGen, result: r } }));
     } catch { /* 无 DOM 环境：结果仍可由 window hook 读取 */ }
     return r;
   };
@@ -50,12 +75,8 @@ export async function startIsolatedFragmentBootstrap(opts = {}) {
       run,
       get lastResult() { return lastResult; },
       get armed() { return isIsolatedArmed(); },
-      stop() {
-        if (disposeHooks) disposeHooks();
-        if (disposeGateway) disposeGateway.dispose();
-        disposeHooks = null; disposeGateway = null;
-        lastResult = null;
-      },
+      get generation() { return currentGeneration(); },
+      stop() { teardown(); },
     };
   }
   return result;

@@ -1,14 +1,14 @@
 /**
- * v6/r5/fragment-isolated-gateway.mjs — RESUME-11 REVIEW-B 返工候选（隔离，未合并）
+ * v6/r5/fragment-isolated-gateway.mjs — REVIEW-C 返工候选（隔离，未合并）
  *
- * 相对 REVIEW 版修复：
- *   1. 严格 origin + 路径边界：仅 http://127.0.0.1(:port)/isolated-r5[/...]，
- *      startsWith 前缀混淆（/isolated-r5-evil/）一律拒绝；拒 userinfo/query/hash/编码穿越；
- *   2. 请求前强制 init.redirect='error'（新对象，不改写调用方 init），
- *      响应 redirected / 3xx 再拒一次；本地双端点 302 目标端点零请求；
- *   3. dispose 同时恢复 fetch 与 R5_CONFIG.base/familyId，并 disarm 默认拒绝总开关；
- *   4. family 必须显式给出且不是正式家庭，不读取正式凭证/本地保存的家庭；
- *   5. 暴露 isIsolatedArmed() 供页面在任何副作用前自检。
+ * 相对 REVIEW-B 版新增：
+ *   1. in-flight 取消：enable 期间每个请求登记 AbortController，dispose/stop 时统一 abort；
+ *      迟到响应（dispose 后返回）一律丢弃，不更新 R5_CONFIG、不派发车库刷新、不结算队列。
+ *   2. 世代隔离（generation）：每次 enable 递增；请求发起时记录 gen，返回时若 gen 已变
+ *      或已 dispose，则抛 ISOLATED_GATEWAY_DENIED:STALE_GENERATION，杜绝跨家庭迟到 UI 串档。
+ *   3. 保留 REVIEW-B 全部安全约束：严格 origin+路径边界、拒前缀混淆/userinfo/query/hash/
+ *      编码穿越、强制 redirect:error（不突变调用方 init）、响应 3xx 再拒、dispose 恢复
+ *      fetch + R5_CONFIG + disarm 默认拒绝总开关、正式家庭拒绝。
  */
 import { R5_CONFIG } from './config.mjs';
 import { installDefaultDeny, deniedError, ISOLATION_DENIED, PRODUCTION_FAMILY_ID } from './fragment-isolation-guard.mjs';
@@ -53,7 +53,11 @@ function isAllowedUrl(value, base, baseUrl) {
 }
 
 let armed = false;
+let generation = 0;                 // 每次 enable 递增，用于识别过期在途结果
+const inflight = new Set();         // 活跃 AbortController 集合
 export function isIsolatedArmed() { return armed === true; }
+export function currentGeneration() { return generation; }
+export function inflightCount() { return inflight.size; }
 
 /**
  * 打开隔离网关。返回 dispose；仅在执行期间改写 fetch 与 R5_CONFIG。
@@ -70,23 +74,36 @@ export function enableIsolatedGateway(opts = {}) {
   const guardFetch = target.fetch;
   const baseUrl = new URL(base + '/');
   const originalConfig = { base: R5_CONFIG.base, familyId: R5_CONFIG.familyId };
+  const myGen = ++generation;
+  const controllers = new Set();
 
   const guarded = async (input, init) => {
+    if (!armed || generation !== myGen) throw deniedError('STALE_GENERATION');
     const rawUrl = String((input && input.url) || input || '');
     if (!isAllowedUrl(rawUrl, base, baseUrl)) throw deniedError('URL_NOT_ALLOWED:' + rawUrl);
-    // 不可被调用方覆盖的传输层拒绝跳转；init 复制，绝不突变调用方对象。
-    const nextInit = Object.assign({}, init || {}, { redirect: 'error' });
+    // 调用方可传 signal；与隔离控制器合并，任一 abort 即取消（不突变调用方对象）。
+    const ctrl = new AbortController();
+    const callerSignal = init && init.signal;
+    if (callerSignal) {
+      if (callerSignal.aborted) ctrl.abort(callerSignal.reason);
+      else callerSignal.addEventListener('abort', () => ctrl.abort(callerSignal.reason), { once: true });
+    }
+    controllers.add(ctrl); inflight.add(ctrl);
+    const nextInit = Object.assign({}, init || {}, { redirect: 'error', signal: ctrl.signal });
     let res;
     try {
       res = await guardFetch(input, nextInit);
     } catch (e) {
-      // 传输层 redirect:error 会让底层 fetch 抛 TypeError: unexpected redirect；
-      // 归一为隔离拒绝码，避免调用方误判为普通网络故障。
+      if (ctrl.signal.aborted || generation !== myGen || !armed) throw deniedError('ABORTED_BY_STOP');
       if (/redirect/i.test(String(e && e.message || '') + String(e && e.cause && e.cause.message || ''))) {
         throw deniedError('REDIRECT_FORBIDDEN');
       }
       throw e;
+    } finally {
+      controllers.delete(ctrl); inflight.delete(ctrl);
     }
+    // 世代/停止后返回的迟到响应：丢弃，绝不交给调用方更新 UI/结算。
+    if (!armed || generation !== myGen || ctrl.signal.aborted) throw deniedError('STALE_RESPONSE_DISCARDED');
     if (res && (res.redirected || (res.status >= 300 && res.status < 400))) {
       throw deniedError('REDIRECT_FORBIDDEN');
     }
@@ -101,11 +118,14 @@ export function enableIsolatedGateway(opts = {}) {
 
   let disposed = false;
   return {
-    base, family,
+    base, family, generation: myGen,
     dispose() {
       if (disposed) return;
       disposed = true;
       armed = false;
+      generation++;                                   // 使在途请求/迟到响应全部过期
+      for (const c of controllers) { try { c.abort(new Error('ISOLATION_STOPPED')); } catch { /* noop */ } }
+      controllers.clear(); inflight.clear();
       if (target.fetch === guarded) target.fetch = guardFetch;
       guard.disarm();
       R5_CONFIG.base = originalConfig.base;

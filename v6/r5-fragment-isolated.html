@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>V6 碎片对账 · 隔离试玩（默认拒绝生产网关）</title>
-<!-- REVIEW-B：classic inline script 在任何 module import 之前安装默认拒绝 fetch。
-     模块 import 是 defer/hoisted，若不在此时装守门，导入阶段的副作用可能触生产网关。 -->
+<!-- REVIEW-C：classic inline script 在任何 module import 之前同时安装：
+     (1) 默认拒绝 fetch（网关守门）；(2) 独立存储命名空间（隔离页不读写正式 localStorage）。
+     模块 import 是 defer/hoisted，config.mjs 在导入期就会写 r5_family，
+     必须在此之前把 localStorage 换成隔离 scope，否则正式存储被污染。 -->
 <script>
 (function () {
   var g = globalThis, native = g.fetch;
@@ -21,6 +23,30 @@
   };
   g.fetch = guard.defaultFetch;
   g.__v6IsolationGuard = guard;
+
+  // REVIEW-C：独立存储命名空间。仅当 URL 显式 isolated=1&family=<测试家庭> 时安装，
+  // backing 用独立 Map，键前缀 iso:<family>:；正式 localStorage 引用保存到 __v6FormalLocalStorage，
+  // stop 恢复。非隔离页面此段完全 inert，不触碰正式存储。
+  try {
+    var p = new URLSearchParams(g.location && g.location.search || '');
+    if (p.get('isolated') === '1' && p.get('family')) {
+      var fam = p.get('family');
+      var store = new Map();
+      var prefix = 'iso:' + fam + ':';
+      var scoped = {
+        _family: fam, _prefix: prefix,
+        get length() { return store.size; },
+        key: function (i) { var ks = Array.from(store.keys()); return ks[Number(i)] || null; },
+        getItem: function (k) { var f = prefix + String(k); return store.has(f) ? store.get(f) : null; },
+        setItem: function (k, v) { store.set(prefix + String(k), String(v)); },
+        removeItem: function (k) { store.delete(prefix + String(k)); },
+        clear: function () { store.clear(); }
+      };
+      // 正式存储引用只记录一次：A→B 直接切换时不能把 A 的隔离 store 误当「正式」。
+      if (!g.__v6FormalLocalStorage) g.__v6FormalLocalStorage = g.localStorage;
+      g.localStorage = scoped;
+    }
+  } catch (e) { /* 隔离参数解析失败：保持正式存储引用不变，后续 start 会 DISABLED */ }
 })();
 </script>
 <style>body{font:15px/1.6 system-ui,sans-serif;margin:16px;color:#153957}button{padding:10px 14px;margin:6px 4px;border-radius:10px;border:1px solid #6aa;background:#fff}pre{background:#f3f7fa;padding:10px;border-radius:8px;overflow:auto}#garage{font-size:20px;font-weight:800}#armState{font-weight:800}</style>

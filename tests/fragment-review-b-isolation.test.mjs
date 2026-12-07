@@ -148,6 +148,8 @@ async function loadPage(base, family, device) {
   guardMod.uninstallDefaultDeny(globalThis);
   globalThis.fetch = nativeFetch;
   delete globalThis.__v6FragmentIsolation;
+  delete globalThis.__v6FormalLocalStorage;
+  globalThis.localStorage = ls;   // 每场景复位到正式存储；classic guard 按 URL 决定是否换隔离 scope
   docHandlers.clear();
   const q = base ? `?isolated=1&gw=${encodeURIComponent(base)}&family=${family}&d=${device}` : '';
   globalThis.location.search = q;
@@ -233,7 +235,7 @@ await T('real lifecycle: enqueueVerifiedCourse -> HTML run button -> reconcile -
   const before = A.state.fragments.frag_common;
   const added = hook.enqueueVerifiedCourse('v6c-iso-dev-a-complete-数学-d9-20261207123456');
   assert.equal(added, true, 'real enqueue entry used by family-auto-sync.js');
-  assert.ok(ls.getItem(hook.QUEUE_KEY).includes('v6c-iso-dev-a-complete-数学-d9-20261207123456'));
+  assert.ok(globalThis.localStorage.getItem(hook.QUEUE_KEY).includes('v6c-iso-dev-a-complete-数学-d9-20261207123456'));
   await click('run');
   await new Promise(r => setTimeout(r, 20));
   assert.equal(A.state.fragments.frag_common, before + 1, 'stub grants 数学 record once');
