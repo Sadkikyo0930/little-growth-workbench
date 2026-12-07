@@ -347,9 +347,12 @@ await T('C6: real server drop rules are obtainable from repo SQL; stub is NOT 60
 
 /* ---------- C7：可运行隔离交付（真实页面注入适配器） ---------- */
 await T('C7: runnable isolated build injects default-deny into REAL index/assemble-center before any script', () => {
+  // REVIEW-D 构建布局升级：产物从 .isolated-build/r5-isolated-*.html 改为 .isolated-build/www/*.html，
+  // 同目录提供完整真实依赖；断言保持等价（guard 在原脚本之前、真实回调/import 保留）。
   const buildDir = path.join(ROOT, '.isolated-build');
-  const idx = fs.readFileSync(path.join(buildDir, 'r5-isolated-index.html'), 'utf8');
-  const asm = fs.readFileSync(path.join(buildDir, 'r5-isolated-assemble-center.html'), 'utf8');
+  const www = path.join(buildDir, 'www');
+  const idx = fs.readFileSync(path.join(www, 'index.html'), 'utf8');
+  const asm = fs.readFileSync(path.join(www, 'assemble-center.html'), 'utf8');
   // 真实页面原文保留：未删改回调与模块 import
   assert.match(idx, /family-auto-sync\.js/, 'real index still loads family-auto-sync.js');
   assert.match(asm, /from '\.\/r5\/fragment-client\.mjs'/, 'real assemble-center still imports real fragment-client');
@@ -361,9 +364,11 @@ await T('C7: runnable isolated build injects default-deny into REAL index/assemb
     assert.ok(gi < firstScript + 2000, name + ': guard injected near head, before page scripts');
   }
   const man = JSON.parse(fs.readFileSync(path.join(buildDir, 'manifest.json'), 'utf8'));
-  assert.equal(man.length, 2, 'manifest has both real pages');
-  for (const e of man) {
-    assert.equal(e.guard_injected_before_first_script, true);
+  assert.equal(man.pages.length, 2, 'manifest has both real pages');
+  assert.ok(man.full_dependency_count >= 200, 'full dependency tree delivered');
+  for (const e of man.pages) {
+    assert.equal(e.guard_before_original_scripts, true);
+    assert.equal(e.original_scripts_inert_until_gate, true);
     assert.match(e.built_sha256, /^[0-9a-f]{64}$/);
     assert.ok(e.built_bytes > e.source_bytes, 'built page larger (guard injected)');
   }

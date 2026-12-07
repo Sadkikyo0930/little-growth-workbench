@@ -11,10 +11,12 @@
  *      fetch + R5_CONFIG + disarm 默认拒绝总开关、正式家庭拒绝。
  */
 import { R5_CONFIG } from './config.mjs';
-import { installDefaultDeny, deniedError, ISOLATION_DENIED, PRODUCTION_FAMILY_ID } from './fragment-isolation-guard.mjs';
-
-export const ISOLATED_PATH_PREFIX = '/isolated-r5';
-const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+// REVIEW-D：URL 白名单规则下沉到 guard 单一来源，生成器 classic guard 与本网关共用。
+import {
+  installDefaultDeny, deniedError,
+  validateIsolatedBase, isAllowedIsolatedUrl,
+  ISOLATED_PATH_PREFIX, PRODUCTION_FAMILY_ID,
+} from './fragment-isolation-guard.mjs';
 
 export function parseIsolatedParams(search = (globalThis.location && globalThis.location.search) || '') {
   const p = new URLSearchParams(search);
@@ -26,31 +28,8 @@ export function parseIsolatedParams(search = (globalThis.location && globalThis.
   };
 }
 
-function strictlyIsolatedPath(u) {
-  let path = u.pathname;
-  try { path = decodeURIComponent(path); } catch { return false; }
-  if (path.includes('..') || path.includes('\\') || path.includes('\0')) return false;
-  return path === ISOLATED_PATH_PREFIX || path.startsWith(ISOLATED_PATH_PREFIX + '/');
-}
-
-export function validateIsolatedBase(raw) {
-  let u;
-  try { u = new URL(String(raw || '')); } catch { throw deniedError('BAD_URL'); }
-  if (u.protocol !== 'http:') throw deniedError('PROTOCOL');
-  if (!LOOPBACK.has(u.hostname)) throw deniedError('HOST');
-  if (u.username || u.password || u.search || u.hash) throw deniedError('CREDENTIAL_OR_QUERY');
-  if (!strictlyIsolatedPath(u)) throw deniedError('PATH_BOUNDARY');
-  return u.origin + u.pathname.replace(/\/$/, '');
-}
-
-function isAllowedUrl(value, base, baseUrl) {
-  try {
-    const u = value instanceof URL ? value : new URL(String(value && value.url || value), baseUrl);
-    if (u.username || u.password || u.protocol !== 'http:' || !LOOPBACK.has(u.hostname)) return false;
-    if (!strictlyIsolatedPath(u)) return false;
-    return (u.origin + u.pathname.replace(/\/$/, '')) === base || u.href.startsWith(base + '/');
-  } catch { return false; }
-}
+// 兼容既有 REVIEW-C/REAL-MODULES 回归测试的公开入口（规则本身来自 guard 单一来源）。
+export { validateIsolatedBase } from './fragment-isolation-guard.mjs';
 
 let armed = false;
 let generation = 0;                 // 每次 enable 递增，用于识别过期在途结果
@@ -80,7 +59,7 @@ export function enableIsolatedGateway(opts = {}) {
   const guarded = async (input, init) => {
     if (!armed || generation !== myGen) throw deniedError('STALE_GENERATION');
     const rawUrl = String((input && input.url) || input || '');
-    if (!isAllowedUrl(rawUrl, base, baseUrl)) throw deniedError('URL_NOT_ALLOWED:' + rawUrl);
+    if (!isAllowedIsolatedUrl(rawUrl, base, baseUrl)) throw deniedError('URL_NOT_ALLOWED:' + rawUrl);
     // 调用方可传 signal；与隔离控制器合并，任一 abort 即取消（不突变调用方对象）。
     const ctrl = new AbortController();
     const callerSignal = init && init.signal;

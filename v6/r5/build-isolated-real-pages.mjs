@@ -1,20 +1,17 @@
 /**
- * v6/r5/build-isolated-real-pages.mjs — REVIEW-C 候选（隔离，未合并）
+ * v6/r5/build-isolated-real-pages.mjs — REVIEW-D 候选（隔离，未合并）
  *
- * 用途：从「真实」v6/index.html 与 v6/assemble-center.html 生成隔离试玩副本。
- * REVIEW-C 要求不要只做独立按钮页，必须在真实页面上注入隔离网络/存储适配器。
- *
- * 做法（最小增量，不改任何真实源文件）：
- *   1. 读取真实页面原文（--src 指向真实 main 检出的 v6 目录）；
- *   2. 在 <head> 之后、任何 <script> 之前注入 classic 默认拒绝 guard + 独立存储命名空间
- *      （与 r5-fragment-isolated.html 同款，参数由 URL 显式给出）；
- *   3. 生成文件写到 --out（默认 .isolated-build/，不入 git），并输出 manifest（SHA256 + 字节数）。
- *   4. 仅当 URL 显式 isolated=1&gw=http://127.0.0.1.../isolated-r5&family=<测试家庭>&d=<虚拟设备>
- *      时才放行隔离回环网关；其余一切网络默认拒绝，绝不触生产网关/正式 localStorage。
- *
- * 注意：生成物是大文件，不入库；仓库只保留本构建脚本与 manifest。真实 family-auto-sync 的
- * 学习完成上传成功回调（enqueueVerifiedCourse+resumeRewardQueue）与 assemble-center 的
- * 车库 refresh（loadState/buildProgress）都调用同一批真实模块函数，注入不改变这些调用。
+ * 相对 REVIEW-C 的关键修复：
+ *   1. classic guard 的 arm(base) 之后不再裸 native.call —— 与 fragment-isolation-guard.mjs
+ *      同规则：逐条 URL 白名单（http + loopback + /isolated-r5 路径边界 + 无 userinfo/query/
+ *      编码穿越）+ 强制 redirect:'error' + 响应 3xx/redirected 再拒；
+ *   2. 原页面所有 <script> 先变成 inert text/plain，只有参数齐全、网关 arm 成功、
+ *      隔离持久存储安装成功后才按原顺序重新注入执行 —— 缺参/异常绝不启动原脚本；
+ *   3. 交付完整依赖：把真实 v6 目录（--src 指向真实仓库检出）整份复制到 --out/www，
+ *      再用生成页覆盖 index/assemble-center；配套 isolated-fixture-server.mjs 在独立回环
+ *      origin 提供可运行 fixture（静态依赖 + 隔离网关 + 持久存储），默认拒绝非隔离路径；
+ *   4. 页面跳转保身份：goGarage/backLink/内部锚点自动带上 isolated/gw/family/d；
+ *   5. 不入库大文件：只保留本脚本 + manifest，www/ 由构建产物提供。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,72 +21,188 @@ const args = process.argv.slice(2);
 const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const SRC = path.resolve(arg('--src', '.real-pages'));
 const OUT = path.resolve(arg('--out', '.isolated-build'));
+const WWW = path.join(OUT, 'www');
 
 const GUARD = `<script>
-/* REVIEW-C isolated adapter: default-deny network + scoped storage, installed BEFORE all page scripts. */
+/* REVIEW-D isolated adapter: default-deny fetch; arm 后仍严格白名单，禁止生产访问。 */
 (function () {
   var g = globalThis, native = g.fetch;
-  var state = { armed: false, native: native, denied: [] };
+  var state = { armed: false, allowedBase: '', native: native, denied: [] };
+  var LOOPBACK = { '127.0.0.1': 1, 'localhost': 1, '[::1]': 1 };
   function err(d) { var e = new Error('ISOLATED_GATEWAY_DENIED' + (d ? ':' + d : '')); e.code = 'ISOLATED_GATEWAY_DENIED'; return e; }
+  function strictPath(u) {
+    var p = u.pathname;
+    try { p = decodeURIComponent(p); } catch (e) { return false; }
+    if (p.indexOf('..') >= 0 || p.indexOf('\\\\') >= 0 || p.indexOf('\\0') >= 0) return false;
+    return p === '/isolated-r5' || p.indexOf('/isolated-r5/') === 0;
+  }
+  function baseOf(raw) {
+    var u; try { u = new URL(String(raw || '')); } catch (e) { throw err('BAD_URL'); }
+    if (u.protocol !== 'http:' || !LOOPBACK[u.hostname] || u.username || u.password || u.search || u.hash || !strictPath(u)) throw err('BAD_BASE');
+    return u.origin + u.pathname.replace(/\\/$/, '');
+  }
+  function allowed(value, base, here) {
+    try {
+      if (!base) return false;
+      var u = (value instanceof URL) ? value : new URL(String(value && value.url || value), here);
+      if (u.protocol !== 'http:' || !LOOPBACK[u.hostname] || u.username || u.password || u.search || u.hash || !strictPath(u)) return false;
+      return (u.origin + u.pathname.replace(/\\/$/, '')) === base || u.href.indexOf(base + '/') === 0;
+    } catch (e) { return false; }
+  }
+  var here = 'http://127.0.0.1/';
+  try { here = g.location && g.location.href || here; } catch (e) {}
   var guard = {
     state: state,
     isArmed: function () { return state.armed === true; },
+    allowedBase: function () { return state.allowedBase; },
     assertArmed: function () { if (state.armed !== true) throw err('NOT_ARMED'); },
-    arm: function () { state.armed = true; },
-    disarm: function () { state.armed = false; },
+    arm: function (b) { state.allowedBase = baseOf(b); state.armed = true; },
+    disarm: function () { state.armed = false; state.allowedBase = ''; },
     defaultFetch: function (input, init) {
-      if (state.armed !== true) { state.denied.push(String((input && input.url) || input || '')); return Promise.reject(err('NOT_ARMED')); }
-      return native.call(g, input, init);
+      var raw = String((input && input.url) || input || '');
+      if (state.armed !== true) { state.denied.push(raw); return Promise.reject(err('NOT_ARMED')); }
+      if (!allowed(raw, state.allowedBase, here)) { state.denied.push(raw); return Promise.reject(err('URL_NOT_ALLOWED:' + raw)); }
+      var next = Object.assign({}, init || {}, { redirect: 'error' });
+      return native.call(g, input, next).then(function (res) {
+        if (res && (res.redirected || (res.status >= 300 && res.status < 400))) throw err('REDIRECT_FORBIDDEN');
+        return res;
+      });
     }
   };
   g.fetch = guard.defaultFetch; g.__v6IsolationGuard = guard;
   try {
     var p = new URLSearchParams(g.location && g.location.search || '');
-    if (p.get('isolated') === '1' && p.get('family')) {
-      var fam = p.get('family'), store = new Map(), prefix = 'iso:' + fam + ':';
+    g.__v6IsoParams = { isolated: p.get('isolated') || '', gw: p.get('gw') || '',
+      family: p.get('family') || '', device: p.get('d') || '' };
+    g.__v6IsoNavParams = new URLSearchParams({ isolated: '1', gw: g.__v6IsoParams.gw,
+      family: g.__v6IsoParams.family, d: g.__v6IsoParams.device }).toString();
+    // 关键（REVIEW-D）：在任何 module import 之前，参数齐全才替换 localStorage。
+    // config.mjs 在导入期就会写 r5_family；缺参时原脚本保持 inert，正式存储零触碰。
+    if (p.get('isolated') === '1' && p.get('family') && p.get('gw') && p.get('d')) {
+      var fam = p.get('family');
+      if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(fam) || fam === 'little-growth-family-001') throw err('FAMILY_FORBIDDEN');
+      var store = new Map(), prefix = 'iso:' + fam + ':';
       var scoped = {
         _family: fam, _prefix: prefix,
         get length() { return store.size; },
-        key: function (i) { var ks = Array.from(store.keys()); return ks[Number(i)] || null; },
+        key: function (i) { return Array.from(store.keys())[Number(i)] || null; },
         getItem: function (k) { var f = prefix + String(k); return store.has(f) ? store.get(f) : null; },
         setItem: function (k, v) { store.set(prefix + String(k), String(v)); },
         removeItem: function (k) { store.delete(prefix + String(k)); },
-        clear: function () { store.clear(); }
+        clear: function () { for (var k of Array.from(store.keys())) if (k.indexOf(prefix) === 0) store.delete(k); },
+        _snapshot: function () { return Object.fromEntries(Array.from(store.entries())); }
       };
       if (!g.__v6FormalLocalStorage) g.__v6FormalLocalStorage = g.localStorage;
       g.localStorage = scoped;
     }
-  } catch (e) {}
+  } catch (e) { g.__v6IsoParams = null; g.__v6IsoParamError = String(e && e.code || e.message || e); }
 })();
 </script>`;
 
-const inject = (html) => {
-  if (/ISOLATED_GATEWAY_DENIED/.test(html)) return html; // 幂等：已注入
-  const i = html.search(/<head[^>]*>/i);
-  if (i < 0) throw new Error('NO_HEAD');
-  const close = html.indexOf('>', i) + 1;
-  return html.slice(0, close) + '\n' + GUARD + '\n' + html.slice(close);
-};
+const BOOT = `<script type="module">
+(async function () {
+  function block(reason) { globalThis.__v6IsoBlocked = String(reason || 'ISOLATION_BLOCKED'); }
+  var g = globalThis, p = g.__v6IsoParams;
+  if (!p || p.isolated !== '1' || !p.gw || !p.family || !p.device) { block('ISOLATED_PARAMS_REQUIRED'); return; }
+  if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(p.family) || p.family === 'little-growth-family-001') { block('FAMILY_FORBIDDEN'); return; }
+  var gw;
+  try {
+    var m = await import('./r5/fragment-isolated-gateway.mjs');
+    gw = m.enableIsolatedGateway({ gateway: p.gw, family: p.family });
+  } catch (e) { block((e && e.code) || (e && e.message) || 'ISOLATED_GATEWAY_DENIED'); return; }
+  var st;
+  try {
+    // 从 fixture 回读已持久化的隔离存储，再升级 classic scope 为持久 scope。
+    try {
+      var hyd = await fetch(gw.base + '/storage/get', { method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-r5-device': p.device },
+        body: JSON.stringify({ family_id: p.family }), redirect: 'error' });
+      if (hyd.ok) { var hj = await hyd.json(); g.__v6IsoHydrate = g.__v6IsoHydrate || {}; g.__v6IsoHydrate[p.family] = hj.storage || {}; }
+    } catch (e) { /* 首次启动无快照：不影响启动 */ }
+    var ps = await import('./r5/fragment-isolated-persistent-storage.mjs');
+    st = ps.installPersistentScopedStorage(g, p.family);
+  } catch (e) { gw.dispose(); block('SCOPED_STORAGE_FAILED:' + (e && e.message || '')); return; }
+  g.__v6IsoFixture = { gateway: gw, storage: st, navParams: g.__v6IsoNavParams };
+  var scripts = Array.from(document.querySelectorAll('script[data-v6-iso-orig]'));
+  for (var s of scripts) {
+    var real = document.createElement('script');
+    var t = s.getAttribute('data-v6-iso-type');
+    var src = s.getAttribute('data-v6-iso-src');
+    if (t) real.type = t;
+    if (src) real.src = src; else real.textContent = s.textContent;
+    real.async = false;
+    s.parentNode.replaceChild(real, s);
+  }
+  document.querySelectorAll('a[href^="./"]').forEach(function (a) {
+    var u = new URL(a.getAttribute('href'), location.href);
+    if (u.origin === location.origin) u.search = (u.search ? u.search + '&' : '') + g.__v6IsoNavParams;
+    a.href = u.href;
+  });
+})();
+</script>`;
 
-fs.mkdirSync(OUT, { recursive: true });
+function inject(html) {
+  if (/__v6IsolationGuard/.test(html)) return html;
+  let out = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (_, attrs, body) => {
+    const tm = attrs.match(/type\s*=\s*["']?([^"'\s>]+)/i);
+    const sm = attrs.match(/\bsrc\s*=\s*["']([^"']+)/i);
+    const typ = tm ? tm[1] : '';
+    // 关键：保留外部脚本 src，否则闸门放行后无法加载真实依赖（REVIEW-D 完整依赖要求）。
+    return '<script type="text/plain" data-v6-iso-orig="1"'
+      + (typ ? ' data-v6-iso-type="' + typ + '"' : '')
+      + (sm ? ' data-v6-iso-src="' + sm[1] + '"' : '')
+      + '>' + body.replace(/<\/script/gi, '<\\/script') + '</script>';
+  });
+  out = out.replace(/const p=new URLSearchParams\(\);const d=new URLSearchParams\(location\.search\)\.get\('d'\)/,
+    "const p=new URLSearchParams(globalThis.__v6IsoNavParams||'');const d=new URLSearchParams(location.search).get('d')");
+  out = out.replace(/\$\('backLink'\)\.href\s*=\s*'\.\/index\.html\?d='\s*\+\s*encodeURIComponent\(d\);/,
+    "$('backLink').href='./index.html?d='+encodeURIComponent(d)+(globalThis.__v6IsoNavParams?'&'+globalThis.__v6IsoNavParams:'');");
+  const hi = out.search(/<head[^>]*>/i);
+  if (hi < 0) throw new Error('NO_HEAD');
+  const hc = out.indexOf('>', hi) + 1;
+  out = out.slice(0, hc) + '\n' + GUARD + '\n' + out.slice(hc);
+  const bi = out.lastIndexOf('</body>');
+  if (bi < 0) throw new Error('NO_BODY');
+  out = out.slice(0, bi) + '\n' + BOOT + '\n' + out.slice(bi);
+  return out;
+}
+
+fs.mkdirSync(WWW, { recursive: true });
+const copyTree = (src, dst) => {
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, e.name), d = path.join(dst, e.name);
+    if (e.isDirectory()) { fs.mkdirSync(d, { recursive: true }); copyTree(s, d); }
+    else if (e.isFile()) fs.copyFileSync(s, d);
+  }
+};
+copyTree(SRC, WWW);
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const manifest = [];
 for (const name of ['index.html', 'assemble-center.html']) {
-  const src = path.join(SRC, name);
-  const original = fs.readFileSync(src);
+  const original = fs.readFileSync(path.join(SRC, name));
   const built = inject(original.toString('utf8'));
-  const out = path.join(OUT, 'r5-isolated-' + name);
-  fs.writeFileSync(out, built, 'utf8');
-  const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+  fs.writeFileSync(path.join(WWW, name), built, 'utf8');
+  const i = built.indexOf('__v6IsolationGuard');
+  const firstOrig = built.search(/<script\b[^>]*data-v6-iso-orig/i);
   manifest.push({
-    file: path.basename(out),
-    source: name,
-    source_sha256: sha(original),
-    built_sha256: sha(Buffer.from(built, 'utf8')),
-    source_bytes: original.length,
-    built_bytes: Buffer.byteLength(built, 'utf8'),
-    guard_injected_before_first_script: built.indexOf('ISOLATED_GATEWAY_DENIED') < built.search(/<script\b(?!>)/i) + built.indexOf('ISOLATED_GATEWAY_DENIED') + 1,
-    note: 'generated artifact, NOT committed; default-deny unless ?isolated=1&gw=loopback&family=test&d=device',
+    file: name, source_sha256: sha(original), built_sha256: sha(Buffer.from(built, 'utf8')),
+    source_bytes: original.length, built_bytes: Buffer.byteLength(built, 'utf8'),
+    guard_before_original_scripts: i > 0 && (firstOrig < 0 || i < firstOrig),
+    original_scripts_inert_until_gate: (built.match(/data-v6-iso-orig="1"/g) || []).length > 0,
+    note: 'generated artifact, NOT committed; requires ?isolated=1&gw=loopback&family=test&d=device',
   });
 }
-fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
-console.log(JSON.stringify(manifest, null, 2));
+const deps = [];
+const walk = (dir, rel = '') => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const s = path.join(dir, e.name), r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) walk(s, r);
+    else if (e.isFile()) deps.push({ path: r, bytes: fs.statSync(s).size, sha256: sha(fs.readFileSync(s)) });
+  }
+};
+walk(WWW);
+fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
+  generated_at: new Date().toISOString(), source: SRC, pages: manifest,
+  full_dependency_count: deps.length, full_dependency_sha256: sha(JSON.stringify(deps)),
+}, null, 2), 'utf8');
+console.log(JSON.stringify({ pages: manifest, full_dependency_count: deps.length }, null, 2));
