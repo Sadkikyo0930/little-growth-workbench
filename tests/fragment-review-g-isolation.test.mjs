@@ -53,9 +53,10 @@ try {
       fetch: async (url, init) => {
         const body = JSON.parse(init.body);
         // 自包含 mock：第二个 key（ok-key）永久失败，其余成功。
+        // REVIEW-H: 成功响应必须携带真实确认体（confirmedSeq/status），否则按响应丢失重试。
         await new Promise(r => setTimeout(r, 2));
         if (String(body.key).includes('ok-key')) return { ok: false, status: 500 };
-        return { ok: true, status: 200 };
+        return { ok: true, status: 200, json: async () => ({ status: 'OK', confirmedSeq: body.seq }) };
       } };
     const inst = persistMod.installPersistentScopedStorage(target, FAM);
     inst.storage.setItem('retry-key', 'a');

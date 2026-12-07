@@ -115,20 +115,33 @@ export function createFixture({ www = '.', port = 0, host = '127.0.0.1', delayMs
         return finish(() => {
           const injectFail = json.fail_write === true || req.headers['x-inject-write-fail'] === '1';
           if (injectFail) { hits.writeFailures++; return send({ status: 'ERROR', error: 'INJECTED_STORAGE_WRITE_FAILURE' }, 500); }
-          // REVIEW-G: seq 单调确认屏障——服务端拒绝乱序写入，防止迟到覆盖新值。
+          // REVIEW-H: seq 按 device 隔离（家庭内不同设备各自单调，互不因时间戳互相拒绝）。
+          if (!st.confirmedSeqByDevice) st.confirmedSeqByDevice = {};
+          if (!st.confirmedIds) st.confirmedIds = new Set();
+          const seqDevice = String(json.device || dev);
+          const curSeq = st.confirmedSeqByDevice[seqDevice] || 0;
           const seq = Number(json.seq || 0);
+          // REVIEW-H: 幂等确认——同一 id 已确认过（响应丢失后重试）直接返回 OK/duplicate，不重复入账。
+          const id = String(json.id || '');
+          if (id && st.confirmedIds.has(id)) {
+            hits.idempotentConfirms = (hits.idempotentConfirms || 0) + 1;
+            return send({ status: 'OK', duplicate: true, id, confirmedSeq: curSeq });
+          }
+          // REVIEW-G: seq 单调确认屏障——按 device 拒绝乱序写入，防止迟到覆盖新值。
           if (Number.isInteger(seq) && seq > 0) {
-            if (seq <= (st.confirmedSeq || 0)) {
+            if (seq <= curSeq) {
               hits.outOfOrderRejected = (hits.outOfOrderRejected || 0) + 1;
-              return send({ status: 'ERROR', error: 'STALE_SEQ_REJECTED', confirmedSeq: st.confirmedSeq || 0, seq }, 409);
+              return send({ status: 'ERROR', error: 'STALE_SEQ_REJECTED', confirmedSeq: curSeq, seq }, 409);
             }
-            st.confirmedSeq = seq;
+            st.confirmedSeqByDevice[seqDevice] = seq;
+            st.confirmedSeq = Math.max(st.confirmedSeq || 0, seq);
           }
           const key = String(json.key || '');
           if (json.op === 'remove') delete st.storage[key];
           else if (json.op === 'clear') { for (const k of Object.keys(st.storage)) if (k.indexOf('iso:' + fam + ':') === 0) delete st.storage[k]; }
           else st.storage[key] = String(json.value || '');
-          return send({ status: 'OK', confirmedSeq: st.confirmedSeq || 0 });
+          if (id) st.confirmedIds.add(id);
+          return send({ status: 'OK', id, confirmedSeq: st.confirmedSeqByDevice[seqDevice] || 0 });
         });
       }
       if (p === 'storage/get') {
