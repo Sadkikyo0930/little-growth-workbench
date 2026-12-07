@@ -57,3 +57,46 @@ pity_target=5、eligible_record_types=['course-complete']、rare_daily_cap=1—�
 ## 安全边界
 仅隔离研发；未合并 main、未部署、未写生产数据、未补发碎片、未改概率/闸门/覆盖规则、未扩权付费、未碰 Issue26/29、未关机。
 月测阈值仍待老板裁决，未擅定。
+
+---
+
+## RESUME-11 REVIEW 返工（指令 7470013459，领取回执 7470392358）
+
+### 相对上一候选的实际源码差异（仅候选分支，未合并）
+1. `v6/r5/fragment-reconcile-bootstrap.mjs`（重写）：
+   - 删除「请求前置 `started=true` 永久锁」；改为按家庭身份 `Map` 的**并发 single-flight**，
+     同身份并发只跑一次并回 `IN_FLIGHT`，失败后同页可再次调用/在线重试。
+   - **先无条件 drain 本机已有队列**，再调用真实 `reconcileToday()`；`added=0`、对账失败、
+     离线重试均不再阻断原有安全消费。有新入队再 drain，逐条结算并带上限 24 防死锁。
+   - 按真实返回结构聚合 `before/after`：reconcile `{status,added,unclaimed,weekly,error}`、
+     resume `{status,recordId}`；`CLAIMED/ALREADY_CLAIMED/EXPIRED_OR_INVALID` 分别计数，
+     `RETRY_LATER/OFFLINE_OR_BUSY/RESUME_ERROR/NOT_CONFIRMED` 标 `retryable`。
+     跨日 `EXPIRED_OR_INVALID` 只计数，历史补偿 `TODAY_ONLY_READONLY_HISTORY`，不补发。
+   - `attachRetryHooks()` 注册 online / visibilitychange 重试，可 dispose。
+2. 新增 `v6/r5/fragment-isolated-gateway.mjs`：默认拒绝；只允许
+   `http://127.0.0.1|localhost(:port)/isolated-r5/...`，其余 URL（含正式 r5 网关与 RDB）
+   在 fetch 入口抛 `ISOLATED_GATEWAY_DENIED`，不改安全配置。
+3. 新增 `v6/r5/fragment-isolated-entry.mjs`：无 `?isolated=1` 或网关非法时直接 `DISABLED`
+   且零请求；合法时打开隔离网关、调真实 bootstrap、注册重试，并派发
+   `v6-fragment-reconciled` 让车库重新 `loadState` 刷新；暴露 `window.__v6FragmentIsolation` 供复核。
+4. 新增 `v6/r5-fragment-isolated.html`：隔离试玩页，按钮走**真实** `enqueuePending`
+   （`family-auto-sync` 落库后同一入队入口）与 `loadState`/`buildProgress` 车库读取。
+   真实 `v6MarkSubject` 是 index.html 内联函数，无浏览器环境不可直接执行 → 记录为 `null`。
+
+### 测试（本机 node v22.23.4；仅隔离，无生产写入）
+- `tests/fragment-reconcile-bootstrap.test.mjs`：**12/12 PASS**（编排层：已有队列先消费、
+  对账失败仍消费、多条排空、single-flight、可恢复重试、家庭身份隔离、离线、跨日、上限、钩子、规则未改）。
+- `tests/fragment-real-modules-isolated.test.mjs`：**11/11 PASS**（真实 reward-hook /
+  fragment-client / fragment-contract / gateway / entry + 127.0.0.1 隔离 HTTP 服务；
+  覆盖四科真实 pending→claim→云端余额→车库读取、重复运行幂等、真实 `reconcileToday` 返回结构、
+  并发去重、离线保留队列、认证未就绪保留队列、换账号独立、默认拒绝、零生产请求）。
+- 既有 `tests/fragment-study-to-garage-e2e.test.mjs` 10/10 PASS（桩级，保留作历史基线）。
+- `tests/v6-reward-event.test.mjs` 在 main 全树上同样失败（过时文本断言），非本轮回归。
+
+### 限制与未证实项（如实）
+- 根因**仍为假设**：生产侧真实 pending_list / 是否内部已消费 / 历史两周漏领量均无法在本机独立核验；
+  本轮只证明「入队缺口路径可复现且候选在隔离环境闭环」，不宣称已证实生产根因。
+- 真实浏览器渲染/截图/录屏/真机 = **null**：本机无可用浏览器与录屏工具，未安装、未扩权。
+- 队列键仍是现有 `v6-fragment-pending-v2`（设备本地），未擅自改存储结构；
+  single-flight 与重试状态按家庭身份隔离，跨设备旧档保护仍由服务端权威余额负责。
+- 生产网关零请求已由 fetch 守门 + 请求日志双重断言；候选未合并、未部署、未写生产数据。
