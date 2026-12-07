@@ -115,15 +115,24 @@ export function createFixture({ www = '.', port = 0, host = '127.0.0.1', delayMs
         return finish(() => {
           const injectFail = json.fail_write === true || req.headers['x-inject-write-fail'] === '1';
           if (injectFail) { hits.writeFailures++; return send({ status: 'ERROR', error: 'INJECTED_STORAGE_WRITE_FAILURE' }, 500); }
+          // REVIEW-G: seq 单调确认屏障——服务端拒绝乱序写入，防止迟到覆盖新值。
+          const seq = Number(json.seq || 0);
+          if (Number.isInteger(seq) && seq > 0) {
+            if (seq <= (st.confirmedSeq || 0)) {
+              hits.outOfOrderRejected = (hits.outOfOrderRejected || 0) + 1;
+              return send({ status: 'ERROR', error: 'STALE_SEQ_REJECTED', confirmedSeq: st.confirmedSeq || 0, seq }, 409);
+            }
+            st.confirmedSeq = seq;
+          }
           const key = String(json.key || '');
           if (json.op === 'remove') delete st.storage[key];
           else if (json.op === 'clear') { for (const k of Object.keys(st.storage)) if (k.indexOf('iso:' + fam + ':') === 0) delete st.storage[k]; }
           else st.storage[key] = String(json.value || '');
-          return send({ status: 'OK' });
+          return send({ status: 'OK', confirmedSeq: st.confirmedSeq || 0 });
         });
       }
       if (p === 'storage/get') {
-        return finish(() => send({ status: 'OK', family_id: fam, storage: { ...st.storage } }));
+        return finish(() => send({ status: 'OK', family_id: fam, storage: { ...st.storage }, confirmedSeq: st.confirmedSeq || 0 }));
       }
       if (p.startsWith('v1/racing/save/get')) {
         return finish(() => send({ status: 'OK', api: 'r5_racing_save',

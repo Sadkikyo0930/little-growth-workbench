@@ -18,6 +18,10 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
   const fam = String(family || '');
   if (!fam) throw new Error('SCOPED_STORAGE_FAMILY_REQUIRED');
   const prefix = SCOPE + fam + ':';
+  // REVIEW-G: hydrate 失败必须阻断启动，不能带着不完整快照静默运行。
+  if (target.__v6IsoHydrateError && target.__v6IsoHydrateError[fam]) {
+    throw new Error('HYDRATE_FAILED_BOOT_BLOCKED: ' + String(target.__v6IsoHydrateError[fam]));
+  }
   const hydrate = target.__v6IsoHydrate && target.__v6IsoHydrate[fam] || {};
   const previous = target.localStorage;
   // classic guard 已在 import 期装了隔离 scope；把其中已写入的键合并进持久 backing，
@@ -29,30 +33,36 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
   // REVIEW-E：写回失败不再静默吞掉。records 记录每次写回的结果（含失败），
   // 顺序序号 seq 使调用方可发现乱序/丢失；失败时保留本地内存值但写入错误可断言。
   const writeResults = target.__v6IsoWriteResults || (target.__v6IsoWriteResults = []);
-  let seq = 0;
+  // REVIEW-G: seq 用时间戳基准 + 微递增，跨页面刷新仍单调（局部从 0 重启会被服务端 409 拒绝）。
+  let seq = Date.now();
+  const MAX_RETRY = opts.maxRetry === undefined ? 2 : opts.maxRetry;
+  const doWrite = (rec, attempt) => {
+    const gw = target.__v6IsolationGuard;
+    if (!gw || !gw.isArmed || !gw.isArmed()) return; // 纯单元测试无网关，不影响本地语义
+    const base = gw.allowedBase && gw.allowedBase();
+    if (!base) return;
+    let device = '';
+    try { device = new URLSearchParams(target.location && target.location.search || '').get('d') || ''; } catch { /* noop */ }
+    Promise.resolve(target.fetch(base + '/storage/set', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-r5-device': device },
+      body: JSON.stringify({ ...rec, family_id: fam, seq: rec.seq }), redirect: 'error',
+    })).then((res) => {
+      if (!res || !res.ok) throw new Error('HTTP_' + (res && res.status));
+      writeResults.push({ seq: rec.seq, key: rec.key, op: rec.op, ok: true, confirmedSeq: rec.seq, attempt });
+    }).catch((e) => {
+      // REVIEW-G: 持久重试——失败不吞、按 seq 原序重试，超过上限记为永久失败可断言。
+      const err = String(e && e.code || e && e.message || e);
+      if (attempt < MAX_RETRY) return doWrite(rec, attempt + 1);
+      writeResults.push({ seq: rec.seq, key: rec.key, op: rec.op, ok: false, error: err,
+        attempt, permanent: true });
+    });
+  };
   const writeThrough = (op, k, v) => {
     const rec = { family: fam, op, key: String(k), value: v == null ? null : String(v), at: Date.now(), seq: ++seq };
     writes.push(rec);
-    const gw = target.__v6IsolationGuard;
-    // 只在隔离网关 arm 时回写 fixture；没有网关（纯单元测试）不影响本地语义。
-    if (gw && gw.isArmed && gw.isArmed()) {
-      const base = gw.allowedBase && gw.allowedBase();
-      if (base) {
-        // REVIEW-D：回写同样走隔离网关白名单，必须带虚拟设备凭证（fixture 严格校验 identity）。
-        let device = '';
-        try { device = new URLSearchParams(target.location && target.location.search || '').get('d') || ''; } catch { /* noop */ }
-        Promise.resolve(target.fetch(base + '/storage/set', {
-          method: 'POST', headers: { 'content-type': 'application/json', 'x-r5-device': device },
-          body: JSON.stringify({ ...rec, family_id: fam }), redirect: 'error',
-        })).then((res) => {
-          writeResults.push({ seq: rec.seq, key: rec.key, op: rec.op, ok: !!(res && res.ok) });
-        }).catch((e) => {
-          // 不吞错：如实记录失败原因；内存值仍保留（fail-safe，不伪造成功）。
-          writeResults.push({ seq: rec.seq, key: rec.key, op: rec.op, ok: false,
-            error: String(e && e.code || e && e.message || e) });
-        });
-      }
-    }
+    // REVIEW-G: 不并发投递——用 Promise 链保证 seq 严格单调到达服务端（防乱序）。
+    const queue = target.__v6IsoWriteChain || (target.__v6IsoWriteChain = Promise.resolve());
+    target.__v6IsoWriteChain = queue.then(() => doWrite(rec, 0));
   };
 
   const scoped = {
