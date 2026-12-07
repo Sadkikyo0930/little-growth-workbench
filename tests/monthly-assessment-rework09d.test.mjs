@@ -3,10 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
-const TMP = 'E:/塔防/.workbuddy/tmp';
-const CAND = TMP + '/r9d/v6work/v6';
-const REAL = TMP + '/r9d/v6/v6__chinese-daily-questions.js';
+// RESUME-10: repo-relative paths; no machine-specific absolute path.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CAND = path.join(ROOT, 'v6');
+const REAL = path.join(ROOT, 'v6', 'chinese-daily-questions.js');
 function vmRun(file, sandbox) {
   const src = readFileSync(file, 'utf8');
   const fn = new Function('window', 'localStorage', 'globalThis', src + '\n;return window;');

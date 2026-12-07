@@ -7,11 +7,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
-const TMP = 'E:/塔防/.workbuddy/tmp';
-const REAL = TMP + '/v6full/Sadkikyo0930-little-growth-workbench-f6981b0/v6';
-const BASE = TMP + '/r8work/v6';   // R9 候选基于 R8 基线（1c110928）
-const CAND = TMP + '/r9work/v6';   // R9 增量文件
+// RESUME-10: repo-relative paths; the candidate branch is self-contained.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REAL = path.join(ROOT, 'v6');
+const BASE = path.join(ROOT, 'v6');
+const CAND = path.join(ROOT, 'v6');
 
 function vmRun(file, sandbox) {
   const src = readFileSync(file, 'utf8');

@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>RESUME-10 V6 isolated browser harness</title>
+<body><pre id="result">PENDING</pre>
+<script>
+// RESUME-10 P0-2: drive the REAL isolated core in a real browser context (no Node shim).
+const q = new URLSearchParams(location.search);
+const scenario = q.get('scenario') || 'smoke';
+const r = {scenario, ok:false, steps:[]};
+const done = (extra={}) => { Object.assign(r,extra); document.getElementById('result').textContent='RESULT='+JSON.stringify(r); document.title='DONE'; };
+(async () => {
+ try {
+  for (const f of ['november-subject-schedule.js','monthly-assessment-data.js','real-course-coverage.js',
+      'cn-daily-supplement.js','english-day-bank.js','monthly-assessment-core.js']) {
+    await new Promise((ok,fail)=>{const s=document.createElement('script');s.src='../v6/'+f;s.onload=ok;s.onerror=()=>fail(new Error('LOAD_'+f));document.head.append(s);});
+  }
+  const C=window.V6MonthlyAssessment, D=window.V6_MONTHLY_DATA, SCH=window.V6_NOV_SCHEDULE;
+  r.steps.push({name:'loaded', core:typeof C, subjects:Object.keys(D.subjects)});
+  const st=localStorage; st.setItem('v6-family-id','iso-family-browser-r10');
+  const fam='iso-family-browser-r10';
+  const submit=(ans,at)=>({type:'assessment-submit',subject:'cn',answers:ans,correct:ans.filter(Boolean).length,
+    total:ans.length,score:ans.filter(Boolean).length*5,submittedAt:at});
+  if (scenario==='ratio') {
+    const low=C.recordMakeupAttempt(st,fam,14,'cn','2026-11',submit([true,false,false,false,false,false],'2026-12-04T09:00:00Z'));
+    const high=C.recordMakeupAttempt(st,fam,14,'cn','2026-11',submit([true,true,true,true,true,false],'2026-12-04T10:00:00Z'));
+    r.steps.push({name:'ratio', low:low.record.pass, high:high.record.pass, pct:(5/6*100).toFixed(2)});
+    done({ok:low.record.pass===false && high.record.pass===true && (5/6*100).toFixed(2)==='83.33'});
+  } else {
+    const state={v6Course:{subjects:{}}};
+    for (const d of SCH.days) { const iso='2026-11-'+String(d.day).padStart(2,'0'); state.v6Course.subjects[iso]={};
+      for (const cn of d.subjects) state.v6Course.subjects[iso][cn]='2026-12-01T09:00:00Z'; }
+    const lock=C.assessmentDayLocked(new Date('2026-12-05T02:00:00Z'),{schedule:SCH,state});
+    const sunday=new Date('2026-11-22T02:00:00Z');
+    const weekly=C.weeklyExamAvailable(sunday);
+    const low=C.recordMakeupAttempt(st,fam,14,'cn','2026-11',submit([true,false,false,false,false,false],'2026-12-04T07:00:00Z'));
+    r.steps.push({name:'crossmonth', locked:lock.locked, complete:lock.crossMonthMakeupComplete, weekly, lowPass:low.record.pass});
+    const coreSrc = await (await fetch('../v6/monthly-assessment-core.js')).text();
+    done({ok: lock.locked===false && lock.crossMonthMakeupComplete===true && weekly===true &&
+      low.record.pass===false && /PASS_RATIO\s*=\s*0\.8/.test(coreSrc)});
+  }
+ } catch(e) { done({ok:false,error:String(e&&e.stack||e)}); }
+})();
+</script>
