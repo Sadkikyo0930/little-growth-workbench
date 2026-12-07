@@ -38,7 +38,20 @@ const link=document.createElement('a');link.className='primary';link.href=row.ma
 line.append(label,link);box.append(line)});
 $('makeupSummary').textContent='完成来源：'+remaining.source+'；'+remaining.month+' 共 '+remaining.remainingCount+' 个课次未完成；周测（周日）'+(lock.weeklyAvailable?'已独立开放':'未到开放日')+'；月测'+(lock.locked?'未解锁（'+(lock.reason==='COURSE_NOT_COMPLETE'?'逐课未达标':'非测评日')+'）':'已解锁');
 })();</script><script type="module">
-// REVIEW-G / P0-2: 浏览器纯模块接线（隔离候选，不写生产）。把真实流程入口挂到 window 供页面/测试调用。
+// REVIEW-H / P0-2: 真实接线（隔离候选，不写生产）。不仅挂载入口，还【实际调用】流程函数：
+// 交卷走 V6Flow.submitCourseAttempt、hub 先跨月恢复再判锁、全月逐日题量/科学指定日非空/英语跳转。
 import * as V6Flow from './monthly-flow-browser.mjs';
+import { installWiring } from './monthly-flow-wiring.mjs';
 window.V6MonthlyFlow = V6Flow;
+const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
+const fid = localStorage.getItem('v6-family-id') || null;
+const base = globalThis.__V6_TEST_BASE_URL__ || '';
+const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
+const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
+const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
+wiring.coverage = wiring.fullMonthQuestionCounts();
+if (fid && transport && transport.available === true) {
+  wiring.hubInit = wiring.initHub().catch(e => ({ ok: false, reason: String(e && e.message || e) }));
+}
+if (window.__V6_SUBMIT_HOOK__) window.__V6_SUBMIT_HOOK__(wiring);
 </script></body></html>

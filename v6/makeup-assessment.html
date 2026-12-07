@@ -86,7 +86,20 @@ const submit=document.createElement('button');submit.className='primary';submit.
  const submittedAt=new Date().toISOString();
  const submission={type:'assessment-submit',subject,answers,correct,total,score,submittedAt,familyId,day,sourceUrl:'makeup-assessment.html'};
  // (1) 低分/高分都先记独立补课 attempt（与月测记录分离）；低分 pass:false，不标达标。
- const attempt=C.recordMakeupAttempt(localStorage,familyId,day,subject,D.month||'2026-11',submission);
+ // REVIEW-H: 真实交卷接线——非英语科目且模块已挂载时，走 V6Flow.submitCourseAttempt
+ // （内部调用同一 recordMakeupAttempt/recordMakeupCompletion，80% 闸门/最佳覆盖不变）；
+ // 英语仍走下方原测评路径，不复制题目；模块未挂载时回退原逻辑，保证独立性。
+ const flow = window.__V6_FLOW_WIRING__;
+ const useFlow = flow && subject!=='en';
+ let attempt, gate;
+ if(useFlow){
+   const fr = flow.submitMakeupAttempt({subject,day,month:D.month||'2026-11',submission});
+   if(!fr.ok){out.hidden=false;out.textContent='真实交卷被拒（'+fr.reason+'），学习记录不变。';return;}
+   attempt = {attemptId: fr.attemptId, record: fr.recorded};
+   gate = fr.completion;
+ } else {
+   attempt=C.recordMakeupAttempt(localStorage,familyId,day,subject,D.month||'2026-11',submission);
+ }
  // (1b) RESUME-09-C：英语按指定日真实作答后走 V6 原测评提交路径 course-attempt.finish。
  //      真实语义（经 v6/course-attempt.js 源码核实）：assessmentOnly=true → day=0、只留本机、
  //      不进入每日成绩/上传闸门、不 notifyParent。本页不再写 v6-english-monthly-exam-v1
@@ -99,8 +112,8 @@ const submit=document.createElement('button');submit.className='primary';submit.
      learningDay:day,assessmentOnly:true,score,total,at:submittedAt,answers:trace,
      source:'english-day-bank-makeup'});}catch(e){englishFinish={ok:false,error:String(e&&e.message||e)};}
  }
- // (2) 仅高分回写 v6Course 指定日完成（幂等保留最佳）。
- const gate=C.recordMakeupCompletion(localStorage,familyId,day,subject,SCH,submission);
+ // (2) 仅高分回写 v6Course 指定日完成（幂等保留最佳）。useFlow 时已由 submitCourseAttempt 完成回写。
+ if(!useFlow) gate=C.recordMakeupCompletion(localStorage,familyId,day,subject,SCH,submission);
  out.hidden=false;out.replaceChildren();
  const h=document.createElement('h2');h.textContent=score+' / '+(total*(D.pointsPerQuestion||5))+' 分 · 答对 '+correct+' / '+total;out.append(h);
  const note=document.createElement('p');note.className=gate.ok?'muted':'warn';
@@ -122,7 +135,20 @@ const submit=document.createElement('button');submit.className='primary';submit.
 };host.append(submit);
 })();</script>
 <script src="./course-attempt.js?v=20261127-four-score-v1"></script><script type="module">
-// REVIEW-G / P0-2: 浏览器纯模块接线（隔离候选，不写生产）。把真实流程入口挂到 window 供页面/测试调用。
+// REVIEW-H / P0-2: 真实接线（隔离候选，不写生产）。不仅挂载入口，还【实际调用】流程函数：
+// 交卷走 V6Flow.submitCourseAttempt、hub 先跨月恢复再判锁、全月逐日题量/科学指定日非空/英语跳转。
 import * as V6Flow from './monthly-flow-browser.mjs';
+import { installWiring } from './monthly-flow-wiring.mjs';
 window.V6MonthlyFlow = V6Flow;
+const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
+const fid = localStorage.getItem('v6-family-id') || null;
+const base = globalThis.__V6_TEST_BASE_URL__ || '';
+const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
+const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
+const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
+wiring.coverage = wiring.fullMonthQuestionCounts();
+if (fid && transport && transport.available === true) {
+  wiring.hubInit = wiring.initHub().catch(e => ({ ok: false, reason: String(e && e.message || e) }));
+}
+if (window.__V6_SUBMIT_HOOK__) window.__V6_SUBMIT_HOOK__(wiring);
 </script></body></html>
