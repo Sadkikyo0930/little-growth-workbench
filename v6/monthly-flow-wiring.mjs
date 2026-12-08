@@ -61,6 +61,16 @@ export function submitMakeupAttempt(C, { storage, familyId, month, day, subject,
   if (subject === 'en') return { ok: false, reason: 'ENGLISH_EXISTING_PAPER', note: '英语走原测评路径，不复制题目。' };
   const gate = V6Flow.requireSubjectQuestions(C, subject, day, D);
   if (!gate.ok) return { ok: false, stage: 'questions', reason: gate.reason, count: gate.count };
+  // REVIEW-J-ADDENDUM 7504488197：严格校验真实题数/答案与计分来源。
+  // 原缺陷：core 只校验 answers.length===submission.total（调用方自报，二者可同时伪造为 6），
+  // 而指定日真实题数只有 2 → 6 答案/2 题仍按 5/6=83% 达标，属伪造分数。
+  // 本闸要求 answers 与 total 都严格等于真实题库题数 gate.count，否则拒绝、零写入。
+  const answers = submission && submission.answers;
+  const total = submission && Number(submission.total);
+  if (!Array.isArray(answers) || answers.length !== gate.count || total !== gate.count) {
+    return { ok: false, stage: 'answer-integrity', reason: 'ANSWER_COUNT_MISMATCH',
+      expected: gate.count, answers: Array.isArray(answers) ? answers.length : null, total };
+  }
   const r = V6Flow.submitCourseAttempt(C, { storage, familyId, month, day, subject, submission, schedule });
   return { ...r, questionCount: gate.count };
 }

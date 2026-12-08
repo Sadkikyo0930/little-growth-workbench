@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadMonthlyCore } from '../v6/monthly-flow-reviewf.mjs';
+import { loadMonthlyCore, requireSubjectQuestions } from '../v6/monthly-flow-reviewf.mjs';
 import { fullMonthQuestionCounts, initHub, submitMakeupAttempt, installWiring } from '../v6/monthly-flow-wiring.mjs';
 
 const { C, D, S } = loadMonthlyCore();
@@ -17,6 +17,13 @@ const FAMILY = 'iso-family-reviewh';
 const MONTH = '2026-11';
 function mem() { const m = new Map(); return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null,
   setItem: (k, v) => m.set(String(k), String(v)), removeItem: k => m.delete(String(k)), _map: m }; }
+const submitReal = (subject, day, correctCount) => {
+  const count = requireSubjectQuestions(C, subject, day, D).count;
+  assert.ok(count > 0, '真实题数非空');
+  const ans = Array.from({ length: count }, (_, i) => i < correctCount);
+  return { type: 'assessment-submit', subject, answers: ans, correct: ans.filter(Boolean).length,
+    total: ans.length, score: ans.filter(Boolean).length * 5, submittedAt: '2026-12-05T02:00:00Z' };
+};
 const submit = (ans) => ({ type: 'assessment-submit', subject: 'sc', answers: ans,
   correct: ans.filter(Boolean).length, total: ans.length, score: ans.filter(Boolean).length * 5,
   submittedAt: '2026-12-05T02:00:00Z' });
@@ -35,11 +42,12 @@ test('RH-1 全月逐日题量：cn/ma/sc 排课日逐日有真实题，英语走
 
 test('RH-2 真实交卷接线：科学指定日走 submitCourseAttempt，80% 闸门/最佳覆盖不变', () => {
   const st = mem();
+  const scCount = requireSubjectQuestions(C, 'sc', 1, D).count;
   const r = submitMakeupAttempt(C, { storage: st, familyId: FAMILY, month: MONTH, day: 1,
-    subject: 'sc', submission: submit([true, true, true, true, true, false]), schedule: S, D });
+    subject: 'sc', submission: submitReal('sc', 1, scCount), schedule: S, D });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.passGate, 0.8, '80% 闸门未改');
-  assert.equal(r.recorded.pass, true, '5/6=83.33% >= 80% 达标（非 80% 误报）');
+  assert.equal(r.recorded.pass, true, '真实题数全对 >= 80% 达标');
   assert.equal(r.completion.ok, true, '高分回写完成');
   assert.ok(r.questionCount > 0, '题目非空才允许交卷');
   // 英语交卷拒绝复制题目

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadMonthlyCore } from '../v6/monthly-flow-reviewf.mjs';
+import { loadMonthlyCore, requireSubjectQuestions } from '../v6/monthly-flow-reviewf.mjs';
 import { fullMonthQuestionCounts, initHub, submitMakeupAttempt, installWiring } from '../v6/monthly-flow-wiring.mjs';
 import { renderHubAfterInit, guardedSubmit, installRenderGate } from '../v6/monthly-flow-render.mjs';
 
@@ -21,6 +21,14 @@ function mem() { const m = new Map(); return { getItem: k => m.has(String(k)) ? 
 const submit = (ans) => ({ type: 'assessment-submit', subject: 'sc', answers: ans,
   correct: ans.filter(Boolean).length, total: ans.length, score: ans.filter(Boolean).length * 5,
   submittedAt: '2026-12-05T02:00:00Z' });
+// REVIEW-J-ADDENDUM: 按真实题库题数构造答案（禁止自报题数/伪造成绩）。
+const submitReal = (subject, day, correctCount, data = D) => {
+  const count = requireSubjectQuestions(C, subject, day, data).count;
+  assert.ok(count > 0, '真实题数非空');
+  const ans = Array.from({ length: count }, (_, i) => i < correctCount);
+  return { type: 'assessment-submit', subject, answers: ans, correct: ans.filter(Boolean).length,
+    total: ans.length, score: ans.filter(Boolean).length * 5, submittedAt: '2026-12-05T02:00:00Z' };
+};
 const V6 = path.resolve('v6');
 
 // 最小 DOM：支持 getElementById / querySelectorAll('a.primary,button.primary') / createElement / append / replaceChildren。
@@ -92,15 +100,16 @@ test('RI-3 交卷闸门：未就绪拒绝；就绪后补课科目走 submitMakeu
     doc: null, now: new Date(), transport: null, realCoverage: REAL_COVERAGE });
   // 未就绪
   const notReady = await guardedSubmit({ wiring, initPromise: Promise.resolve({ ok: false, reason: 'NO_FAMILY' }),
-    args: { day: 1, subject: 'sc', submission: submit([true, true, true, true, true, false]) } });
+    args: { day: 1, subject: 'sc', submission: submitReal('sc', 1, 2) } });
   assert.equal(notReady.ok, false);
   assert.equal(notReady.stage, 'init');
   // 就绪 + 科学指定日真实题 + 80% 闸门
+  const scCount = requireSubjectQuestions(C, 'sc', 1, D).count;
   const ok = await guardedSubmit({ wiring, initPromise: Promise.resolve({ ok: true }),
-    args: { day: 1, subject: 'sc', submission: submit([true, true, true, true, true, false]), schedule: S } });
+    args: { day: 1, subject: 'sc', submission: submitReal('sc', 1, scCount), schedule: S } });
   assert.equal(ok.ok, true, JSON.stringify(ok));
   assert.equal(ok.passGate, 0.8, '80% 闸门未改');
-  assert.equal(ok.recorded.pass, true, '5/6=83.33% 达标');
+  assert.equal(ok.recorded.pass, true, '真实题数全对达标');
   // 英语：原卷路径，不复制题目
   const en = await guardedSubmit({ wiring, initPromise: Promise.resolve({ ok: true }),
     args: { day: 1, subject: 'en', submission: submit([true]) } });
@@ -120,15 +129,22 @@ test('RI-4 跨月未完成/完成 + 低分最佳覆盖：真实 core 结果，80
     now: new Date('2026-12-05T00:00:00Z'), transport: adapter, D, realCoverage: REAL_COVERAGE });
   assert.equal(partial.ok, true);
   assert.equal(partial.enterNextMonthAllowed, false, '有剩余不开放下月');
-  // 低分：5/6=83.33% 达标（非 80% 误报）；4/6=66.67% 仅记录不回写完成
-  const low = submitMakeupAttempt(C, { storage: st, familyId: FAMILY, month: MONTH, day: 2,
-    subject: 'ma', submission: submit([true, true, true, true, false, false]), schedule: S, D });
+  // 低分/高分按真实题库题数：全对达标覆盖；仅 1 题正确（count>=2 时 <80%）不达标仅记录。
+  // 找一个真实题数>=2 的数学日，否则 1/1=100% 无法构造低分反例。
+  let maDay = null, maCount = 0;
+  for (let d = 1; d <= 30; d++) {
+    const c = requireSubjectQuestions(C, 'ma', d, D).count;
+    if (c >= 2) { maDay = d; maCount = c; break; }
+  }
+  assert.ok(maDay !== null, '存在真实题数>=2 的数学日');
+  const low = submitMakeupAttempt(C, { storage: st, familyId: FAMILY, month: MONTH, day: maDay,
+    subject: 'ma', submission: submitReal('ma', maDay, 1), schedule: S, D });
   assert.equal(low.ok, true);
-  assert.equal(low.recorded.pass, false, '4/6 < 80% 仅记录');
-  const high = submitMakeupAttempt(C, { storage: st, familyId: FAMILY, month: MONTH, day: 2,
-    subject: 'ma', submission: submit([true, true, true, true, true, false]), schedule: S, D });
+  assert.equal(low.recorded.pass, false, '1/' + maCount + ' < 80% 仅记录');
+  const high = submitMakeupAttempt(C, { storage: st, familyId: FAMILY, month: MONTH, day: maDay,
+    subject: 'ma', submission: submitReal('ma', maDay, maCount), schedule: S, D });
   assert.equal(high.ok, true);
-  assert.equal(high.recorded.pass, true, '5/6 >= 80% 达标覆盖');
+  assert.equal(high.recorded.pass, true, maCount + '/' + maCount + ' >= 80% 达标覆盖');
   assert.equal(high.passGate, 0.8);
   // 逐日题源：科学/语文指定日非空，走真实课程题库
   const counts = fullMonthQuestionCounts(C, S, D, REAL_COVERAGE);

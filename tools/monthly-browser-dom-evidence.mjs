@@ -146,12 +146,19 @@ async function run() {
     const b2 = await page.evaluate(() => ({
       summary: document.getElementById('makeupSummary').textContent,
       coverage: document.getElementById('coverage').textContent,
-      makeupLinks: Array.from(document.querySelectorAll('#makeup a.primary')).map(a => ({ href: a.getAttribute('href'), family: a.dataset.family, key: a.dataset.key })),
-      primary: Array.from(document.querySelectorAll('a.primary,button.primary')).map(a => ({ disabled: a.disabled, gate: a.getAttribute && a.getAttribute('data-v6-render-gate') })),
+      makeupLinks: Array.from(document.querySelectorAll('#makeup a.primary')).map(a => ({ href: a.getAttribute('href'), family: a.dataset.family, key: a.dataset.key, navAllowed: a.getAttribute('data-v6-nav-allowed') })),
+      primary: Array.from(document.querySelectorAll('a.primary,button.primary')).map(a => ({ disabled: a.disabled, gate: a.getAttribute && a.getAttribute('data-v6-render-gate'), nav: a.getAttribute && a.getAttribute('data-v6-nav'), navAllowed: a.getAttribute && a.getAttribute('data-v6-nav-allowed') })),
       renderResult: window.__V6_RENDER_HOOK__ ? 'hook-defined' : 'none',
     }));
     check('B2-RENDERED-AFTER-INIT', /页面模式=/.test(b2.summary), b2.summary);
-    check('B2-NAV-RELEASED', b2.primary.length > 0 && b2.primary.every(p => !p.disabled && (p.gate === null || p.gate === undefined)), JSON.stringify(b2.primary));
+    // REVIEW-J: release≠业务解锁。渲染闸门解除（gate 清空）后，逐链接按业务授权：
+    // 补课链接(nav=makeup)必须允许；月测链接(nav=monthly)在 LEARNING_DAY 必须业务禁用。
+    const makeupNav = b2.primary.filter(p => p.nav === 'makeup');
+    const monthlyNav = b2.primary.filter(p => p.nav === 'monthly');
+    check('B2-NAV-GATE-RELEASED', b2.primary.every(p => p.gate === null || p.gate === undefined), JSON.stringify(b2.primary.map(p => p.gate)));
+    check('B2-PER-LINK-AUTH', makeupNav.length > 0 && makeupNav.every(p => p.navAllowed === '1') &&
+      monthlyNav.length > 0 && monthlyNav.every(p => p.navAllowed === '0'),
+      JSON.stringify({ makeup: makeupNav.map(p => p.navAllowed), monthly: monthlyNav.map(p => p.navAllowed) }));
     check('B2-REMAKEUP-REAL-LINKS', b2.makeupLinks.length > 0 && b2.makeupLinks.every(l => /makeup-assessment\.html\?day=/.test(l.href || '') && l.family === FAMILY), JSON.stringify(b2.makeupLinks.slice(0, 3)));
     check('B2-REAL-COVERAGE', /真实课程题库/.test(b2.coverage) && /(全部覆盖|缺 \d+ 题)/.test(b2.coverage), b2.coverage);
     check('B2-GATEWAY-USED', gw.state.pushCount >= 1 && gw.state.pullCount >= 1, `push=${gw.state.pushCount} pull=${gw.state.pullCount}`);
@@ -195,25 +202,36 @@ async function run() {
     // 等就绪后科学 5/6 + 英语 + 低分
     await page.waitForFunction(() => window.__V6_INIT_READY__ === true, { timeout: 15000 }).catch(() => {});
     const b4b = await page.evaluate(async () => {
+      const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA;
+      // REVIEW-J-ADDENDUM: 用真实题库题数构造答案，禁止自报题数/伪造成绩。
       const mk = (ans) => ({ type: 'assessment-submit', subject: 'sc', answers: ans,
         correct: ans.filter(Boolean).length, total: ans.length, score: ans.filter(Boolean).length * 5,
         submittedAt: '2026-12-05T02:00:00Z' });
-      const ok = await window.__V6_GUARDED_SUBMIT__({ day: 1, subject: 'sc', submission: mk([true, true, true, true, true, false]) });
-      // 找一个真实有 sc 课程题的日期（day=1 已用于高分），避免 NO_QUESTIONS 掩盖低分断言
-      let lowDay = null;
+      const realCount = window.V6MonthlyFlow.requireSubjectQuestions(C, 'sc', 1, D).count;
+      // 高分：按真实题数全对（count/count >= 80%）
+      const ok = await window.__V6_GUARDED_SUBMIT__({ day: 1, subject: 'sc', submission: mk(Array.from({length: realCount}, () => true)) });
+      // 低分：按真实题数 1/count（count>=2 时 <80%），否则全错
+      let lowDay = null, lowCount = 0;
       for (let d = 1; d <= 30; d++) {
-        const probe = await window.__V6_GUARDED_SUBMIT__({ day: d, subject: 'sc', submission: mk([false]) });
-        if (probe.ok === true && probe.questionCount > 0) { lowDay = d; break; }
+        const c = window.V6MonthlyFlow.requireSubjectQuestions(C, 'sc', d, D).count;
+        if (c >= 2) { lowDay = d; lowCount = c; break; }
       }
-      const low = lowDay === null ? { ok: false, reason: 'NO_SC_DAY' } : await window.__V6_GUARDED_SUBMIT__({ day: lowDay, subject: 'sc', submission: mk([true, false, false, false, false, false]) });
-      low.lowDay = lowDay;
+      const low = lowDay === null ? { ok: false, reason: 'NO_SC_DAY' }
+        : await window.__V6_GUARDED_SUBMIT__({ day: lowDay, subject: 'sc',
+            submission: mk([true, ...Array.from({length: lowCount - 1}, () => false)]) });
+      low.lowDay = lowDay; low.lowCount = lowCount;
+      // 反例：答案数≠真实题数（伪造 6 答案 / 2 题）必须被拒，零写入
+      const forged = await window.__V6_GUARDED_SUBMIT__({ day: 1, subject: 'sc',
+        submission: mk([true, true, true, true, true, false]) });
       const en = await window.__V6_GUARDED_SUBMIT__({ day: 1, subject: 'en', submission: mk([true]) });
-      return { ready: window.__V6_INIT_READY__,
+      return { ready: window.__V6_INIT_READY__, realCount,
         ok: { ok: ok.ok, passGate: ok.passGate, pass: ok.recorded && ok.recorded.pass, count: ok.questionCount },
-        low: { ok: low.ok, pass: low.recorded && low.recorded.pass, passGate: low.passGate, lowDay: low.lowDay, reason: low.reason },
+        low: { ok: low.ok, pass: low.recorded && low.recorded.pass, passGate: low.passGate, lowDay: low.lowDay, lowCount: low.lowCount, reason: low.reason },
+        forged: { ok: forged.ok, reason: forged.reason, stage: forged.stage },
         en: { ok: en.ok, reason: en.reason } };
     });
-    check('B4-READY-SCI-5OF6', b4b.ready === true && b4b.ok.ok === true && b4b.ok.passGate === 0.8 && b4b.ok.pass === true && b4b.ok.count > 0, JSON.stringify(b4b.ok));
+    check('B4-READY-SCI-REAL-COUNT', b4b.ready === true && b4b.ok.ok === true && b4b.ok.count === b4b.realCount && b4b.ok.passGate === 0.8 && b4b.ok.pass === true, JSON.stringify({ ok: b4b.ok, realCount: b4b.realCount }));
+    check('B4-FORGED-ANSWER-COUNT-REJECT', b4b.forged.ok === false && b4b.forged.reason === 'ANSWER_COUNT_MISMATCH', JSON.stringify(b4b.forged));
     check('B4-LOW-SCORE-NO-PASS', b4b.low.ok === true && b4b.low.pass === false && b4b.low.passGate === 0.8, JSON.stringify(b4b.low));
     check('B4-ENGLISH-EXISTING-PAPER', b4b.en.ok === false && b4b.en.reason === 'ENGLISH_EXISTING_PAPER', JSON.stringify(b4b.en));
     const s3 = path.join(EVID, 'v6-monthly-dom-B4-guarded-submit.png');
