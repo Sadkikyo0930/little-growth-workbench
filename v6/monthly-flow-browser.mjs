@@ -35,7 +35,15 @@ export function submitCourseAttempt(C, { storage, familyId, month, day, subject,
     ok: true,
     attemptId: attempt.attemptId,
     recorded: attempt.record,
-    completion: { ok: completion.ok, reason: completion.reason || null, saved: !!completion.saved },
+    // REVIEW-L 7510791476 第1项：原实现只回传 {ok,reason,saved}，丢掉真实 core 的完成标识
+    // key/already/iso/completedAt，页面渲染成「已回写指定日完成：undefined。」且永不显示
+    // 「该课次已完成，保留最佳成绩」。此处按 real core 原样透传，不自造标识、不改闸门。
+    completion: { ok: completion.ok, reason: completion.reason || null, saved: !!completion.saved,
+      already: completion.already === true,
+      key: typeof completion.key === 'string' ? completion.key : null,
+      iso: typeof completion.iso === 'string' ? completion.iso : null,
+      completedAt: typeof completion.completedAt === 'string' ? completion.completedAt : null,
+      best: completion.best || null },
     passGate: attempt.record.passGate,
     note: '低分仅记录；高分回写完成；成绩覆盖仍取最佳；月测阈值未定不参与',
   };

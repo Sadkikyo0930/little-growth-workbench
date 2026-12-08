@@ -1,0 +1,591 @@
+{
+  "script": "monthly-reviewl-acceptance.mjs",
+  "startedAt": "2026-12-08T09:29:45.660Z",
+  "checks": [
+    {
+      "name": "L1-COMPLETION-KEY-NOT-UNDEFINED",
+      "pass": true,
+      "detail": "20 / 20 分 · 答对 4 / 4真实测评达 80%，已回写指定日完成：2026-11-02-cn。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "name": "L2-ALREADY-COMPLETE-BRANCH",
+      "pass": true,
+      "detail": "{\"first5of6\":\"25 / 30 分 · 答对 5 / 6真实测评达 80%，已回写指定日完成：2026-11-23-cn。隔离网关同步：\",\"redo\":\"30 / 30 分 · 答对 6 / 6该课次已完成，保留最佳成绩（2026-11-23-cn）。隔离网关同步：已提交 \",\"before\":\"2026-12-08T09:29:47.778Z\",\"after\":\"2026-12-08T09:29:47.778Z\",\"best\":{\"correct\":6,\"total\":6,\"score\":30,\"submittedAt\":\"2026-12-08T09:29:49.020Z\",\"source\":\"assessment-submit\",\"familyId\":\"iso-family-reviewl-acceptance\"}}"
+    },
+    {
+      "name": "L3-LOW-SCORE-NO-COMPLETION",
+      "pass": true,
+      "detail": "5 / 20 分 · 答对 1 / 4未达既有 80%：已按既有规则单独记录本次（iso-family-reviewl-acceptance|2026-11|4|cn|2026-12-08T09:29:49.131Z），但不标达标、学习记录不变。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kin"
+    },
+    {
+      "name": "L4-MAKEUP-60-SESSIONS",
+      "pass": true,
+      "detail": "pass=60 total=60"
+    },
+    {
+      "name": "L4c-NO-UNDEFINED-MARKER-IN-SESSIONS",
+      "pass": true,
+      "detail": "sessions=60"
+    },
+    {
+      "name": "L5-FOUR-SUBJECT-PAPERS-CLICKED",
+      "pass": true,
+      "detail": "[{\"s\":\"cn\",\"cards\":20,\"saved\":1,\"ok\":true,\"text\":\"100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-cn-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance，不覆盖学习记录或周测。隔离网关同步：已提交 1\"},{\"s\":\"ma\",\"cards\":20,\"saved\":1,\"ok\":true,\"text\":\"100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-ma-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance，不覆盖学习记录或周测。隔离网关同步：已提交 1\"},{\"s\":\"sc\",\"cards\":20,\"saved\":1,\"ok\":true,\"text\":\"100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-sc-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance，不覆盖学习记录或周测。隔离网关同步：已提交 1\"},{\"s\":\"en\",\"cards\":20,\"saved\":1,\"ok\":true,\"text\":\"100 / 100 分 · 答对 20 / 20 题\"}]"
+    },
+    {
+      "name": "L5b-SEPARATE-RECORD-CLASSES",
+      "pass": true,
+      "detail": "{\"makeupAttempts\":62,\"monthlyKeys\":[\"v6-cn-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance\",\"v6-sc-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance\",\"v6-ma-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance\"],\"enMonthly\":1,\"v6CourseDone\":60}"
+    },
+    {
+      "name": "L6-NEXT-MONTH-UNLOCK",
+      "pass": true,
+      "detail": "{\"ok\":true,\"enter\":true,\"remaining\":0,\"locked\":false,\"mode\":\"LEARNING_DAY\"}"
+    },
+    {
+      "name": "L8-PASS-GATE-UNDEFINED-SINGLE-DECISION",
+      "pass": true,
+      "detail": "{\"conflict\":\"PASS_GATE_UNDEFINED_IN_V6\",\"hasGateKey\":false}"
+    },
+    {
+      "name": "L7-80PCT-BOUNDARY-4OF6-REJECTED",
+      "pass": true,
+      "detail": "{\"text\":\"20 / 30 分 · 答对 4 / 6未达既有 80%：已按既有规则单独记录本次（iso-family-reviewl-gate|2026-11|25|cn|2026-12-08T09:29:57.\",\"completed\":null,\"paperScore\":{\"score\":100,\"total\":20}}"
+    },
+    {
+      "name": "L9-NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "sessions": [
+    {
+      "day": 1,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:49.263Z",
+      "via": "click"
+    },
+    {
+      "day": 1,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:49.340Z",
+      "via": "click"
+    },
+    {
+      "day": 2,
+      "subject": "cn",
+      "ok": true,
+      "via": "L1"
+    },
+    {
+      "day": 2,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:49.402Z",
+      "via": "click"
+    },
+    {
+      "day": 3,
+      "subject": "ma",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:49.478Z",
+      "via": "click"
+    },
+    {
+      "day": 3,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:49.611Z",
+      "via": "click"
+    },
+    {
+      "day": 4,
+      "subject": "cn",
+      "ok": true,
+      "questions": 4,
+      "completedAt": "2026-12-08T09:29:49.714Z",
+      "via": "click"
+    },
+    {
+      "day": 4,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:49.847Z",
+      "via": "click"
+    },
+    {
+      "day": 5,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:49.909Z",
+      "via": "click"
+    },
+    {
+      "day": 5,
+      "subject": "sc",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T09:29:49.992Z",
+      "via": "click"
+    },
+    {
+      "day": 6,
+      "subject": "cn",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T09:29:50.083Z",
+      "via": "click"
+    },
+    {
+      "day": 6,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:50.146Z",
+      "via": "click"
+    },
+    {
+      "day": 7,
+      "subject": "cn",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:50.230Z",
+      "via": "click"
+    },
+    {
+      "day": 7,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:50.367Z",
+      "via": "click"
+    },
+    {
+      "day": 8,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:50.499Z",
+      "via": "click"
+    },
+    {
+      "day": 8,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:50.576Z",
+      "via": "click"
+    },
+    {
+      "day": 9,
+      "subject": "cn",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:50.652Z",
+      "via": "click"
+    },
+    {
+      "day": 9,
+      "subject": "ma",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:50.729Z",
+      "via": "click"
+    },
+    {
+      "day": 10,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:50.799Z",
+      "via": "click"
+    },
+    {
+      "day": 10,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:50.930Z",
+      "via": "click"
+    },
+    {
+      "day": 11,
+      "subject": "cn",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T09:29:51.037Z",
+      "via": "click"
+    },
+    {
+      "day": 11,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:51.230Z",
+      "via": "click"
+    },
+    {
+      "day": 12,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:51.293Z",
+      "via": "click"
+    },
+    {
+      "day": 12,
+      "subject": "sc",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T09:29:51.396Z",
+      "via": "click"
+    },
+    {
+      "day": 13,
+      "subject": "cn",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:51.472Z",
+      "via": "click"
+    },
+    {
+      "day": 13,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:51.535Z",
+      "via": "click"
+    },
+    {
+      "day": 14,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T09:29:51.687Z",
+      "via": "click"
+    },
+    {
+      "day": 14,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:51.819Z",
+      "via": "click"
+    },
+    {
+      "day": 15,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:51.950Z",
+      "via": "click"
+    },
+    {
+      "day": 15,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:52.027Z",
+      "via": "click"
+    },
+    {
+      "day": 16,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T09:29:52.173Z",
+      "via": "click"
+    },
+    {
+      "day": 16,
+      "subject": "ma",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:52.249Z",
+      "via": "click"
+    },
+    {
+      "day": 17,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:52.320Z",
+      "via": "click"
+    },
+    {
+      "day": 17,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:52.458Z",
+      "via": "click"
+    },
+    {
+      "day": 18,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T09:29:52.603Z",
+      "via": "click"
+    },
+    {
+      "day": 18,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:52.736Z",
+      "via": "click"
+    },
+    {
+      "day": 19,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:52.799Z",
+      "via": "click"
+    },
+    {
+      "day": 19,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:52.874Z",
+      "via": "click"
+    },
+    {
+      "day": 20,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T09:29:53.013Z",
+      "via": "click"
+    },
+    {
+      "day": 20,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:53.076Z",
+      "via": "click"
+    },
+    {
+      "day": 21,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T09:29:53.221Z",
+      "via": "click"
+    },
+    {
+      "day": 21,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:53.347Z",
+      "via": "click"
+    },
+    {
+      "day": 22,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:53.479Z",
+      "via": "click"
+    },
+    {
+      "day": 22,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:53.555Z",
+      "via": "click"
+    },
+    {
+      "day": 23,
+      "subject": "cn",
+      "ok": true,
+      "via": "L2"
+    },
+    {
+      "day": 23,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:53.618Z",
+      "via": "click"
+    },
+    {
+      "day": 24,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:53.694Z",
+      "via": "click"
+    },
+    {
+      "day": 24,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:53.827Z",
+      "via": "click"
+    },
+    {
+      "day": 25,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:53.965Z",
+      "via": "click"
+    },
+    {
+      "day": 25,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:54.097Z",
+      "via": "click"
+    },
+    {
+      "day": 26,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:54.159Z",
+      "via": "click"
+    },
+    {
+      "day": 26,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:54.236Z",
+      "via": "click"
+    },
+    {
+      "day": 27,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:54.374Z",
+      "via": "click"
+    },
+    {
+      "day": 27,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:54.438Z",
+      "via": "click"
+    },
+    {
+      "day": 28,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:54.605Z",
+      "via": "click"
+    },
+    {
+      "day": 28,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:54.756Z",
+      "via": "click"
+    },
+    {
+      "day": 29,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:54.889Z",
+      "via": "click"
+    },
+    {
+      "day": 29,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T09:29:54.964Z",
+      "via": "click"
+    },
+    {
+      "day": 30,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T09:29:55.111Z",
+      "via": "click"
+    },
+    {
+      "day": 30,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T09:29:55.173Z",
+      "via": "click"
+    }
+  ],
+  "papers": [
+    {
+      "subject": "cn",
+      "cards": 20,
+      "text": "100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-cn-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance，不覆盖学习记录或周测。隔离网关同步：已提交 1",
+      "saved": 1,
+      "ok": true
+    },
+    {
+      "subject": "ma",
+      "cards": 20,
+      "text": "100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-ma-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance，不覆盖学习记录或周测。隔离网关同步：已提交 1",
+      "saved": 1,
+      "ok": true
+    },
+    {
+      "subject": "sc",
+      "cards": 20,
+      "text": "100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-sc-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance，不覆盖学习记录或周测。隔离网关同步：已提交 1",
+      "saved": 1,
+      "ok": true
+    },
+    {
+      "subject": "en",
+      "cards": 20,
+      "text": "100 / 100 分 · 答对 20 / 20 题",
+      "saved": 1,
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r26_v6\\evidence\\reviewl-hub-unlocked.png"
+  ],
+  "errors": [],
+  "summary": {
+    "total": 11,
+    "pass": 11,
+    "fail": 0,
+    "allPass": true,
+    "fatal": null
+  },
+  "counts": {
+    "makeupAttempts": 62,
+    "monthlyKeys": [
+      "v6-cn-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance",
+      "v6-sc-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance",
+      "v6-ma-monthly-exam-v1:2026-11:iso-family-reviewl-acceptance"
+    ],
+    "enMonthly": 1,
+    "v6CourseDone": 60
+  },
+  "finishedAt": "2026-12-08T09:29:57.830Z"
+}

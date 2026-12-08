@@ -117,8 +117,8 @@ const submit=document.createElement('button');submit.className='primary';submit.
  out.hidden=false;out.replaceChildren();
  const h=document.createElement('h2');h.textContent=score+' / '+(total*(D.pointsPerQuestion||5))+' 分 · 答对 '+correct+' / '+total;out.append(h);
  const note=document.createElement('p');note.className=gate.ok?'muted':'warn';
- if(gate.ok)note.textContent=(gate.already?'该课次已完成，保留最佳成绩。':'真实测评达 80%，已回写指定日完成：'+gate.key+'。');
- else note.textContent=(gate.reason==='ASSESSMENT_NOT_PASSED'?'未达既有 80%：已按既有规则单独记录本次（'+attempt.attemptId+'），但不标达标、学习记录不变。':'未回写（'+gate.reason+'）：学习记录保持不变。');
+ if(gate.ok)note.textContent=(gate.already?'该课次已完成，保留最佳成绩（'+(gate.key||'')+'）。':'真实测评达 80%，已回写指定日完成'+(gate.key?'：'+gate.key:'')+'。');
+ else note.textContent=(gate.reason==='ASSESSMENT_NOT_PASSED'?'未达既有 80%：已按既有规则单独记录本次（'+attempt.attemptId+'），但不标达标、学习记录不变。':'未回写（'+(gate.reason||'UNKNOWN')+'）：学习记录保持不变。');
  out.append(note);
  // transport：仅推送 kind=makeup-attempt 的独立记录，携带 day/attemptId，绝不混入月测载荷。
  const base=globalThis.__V6_TEST_BASE_URL__||'';

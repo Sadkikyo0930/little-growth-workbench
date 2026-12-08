@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V6 月测隔离验收入口 · REVIEW-L</title>
+<style>body{margin:0;background:#eef7ff;color:#204761;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:760px;margin:auto;padding:16px}header{background:linear-gradient(120deg,#176fa9,#4bb59b);color:#fff;border-radius:20px;padding:20px}h1{margin:6px 0;font-size:22px}.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 4px 14px #1d62801a}.row{display:flex;flex-wrap:wrap;gap:10px}.btn{display:inline-block;border:0;border-radius:12px;background:#187cb2;color:#fff;padding:12px 14px;font-weight:800;text-decoration:none;font-size:15px}.btn.alt{background:#4b8f6a}.btn.warn{background:#b5654f}.muted{color:#5f7d8e;font-size:14px;line-height:1.65}code{background:#eef4f9;border-radius:6px;padding:1px 5px;font-size:13px}.ok{color:#1f7a4d;font-weight:700}.no{color:#b5654f;font-weight:700}</style></head><body><main>
+<header><div>🧪 隔离验收 · 不写生产</div><h1>V6 四科月末测评 · 跨月补测验收入口</h1><p class="muted">本页由隔离夹具服务器提供：仅 127.0.0.1 静态页 + 本地夹具网关，浏览器 localStorage 独立命名空间；不连生产数据库、不写正式存档/权威 ledger。</p></header>
+<section class="card"><h2>1. 本机隔离状态</h2><div id="status" class="muted">读取中…</div><p class="muted">家庭身份与网关地址由夹具服务器注入；换家庭请用 <code>?family=</code> 参数打开本页。</p></section>
+<section class="card"><h2>2. 验收入口（按顺序点）</h2><div class="row">
+<a class="btn" href="./monthly-assessment-hub.html">① 月测中心（看锁态/覆盖/补课清单）</a>
+<a class="btn alt" href="./makeup-assessment.html?day=1&subject=cn">② 补课测评（11-01 语文）</a>
+</div><p class="muted">补课全 60 课次清单在月测中心「跨月补课」区，逐条点击进入即真实作答；达既有 80% 才回写完成，点击/中途退出零写入。</p></section>
+<section class="card"><h2>3. 四科月底卷（全部课程完成后才解锁）</h2><div class="row">
+<a class="btn" href="./monthly-assessment.html?subject=cn">语文 20 题</a>
+<a class="btn" href="./monthly-assessment.html?subject=ma">数学 20 题</a>
+<a class="btn" href="./monthly-assessment.html?subject=sc">科学 20 题</a>
+<a class="btn" href="./english-monthly-assessment.html">英语 20 题（沿用 V6 原卷）</a>
+</div><p class="muted">月底卷与补课是两条记录：补课写 <code>v6Course</code> 课次完成 + <code>v6-makeup-attempt-v1:*</code>；月底卷写 <code>v6-&lt;科&gt;-monthly-exam-v1:*</code>（英语 <code>v6-english-monthly-exam-v1</code>）。互不覆盖。</p></section>
+<section class="card"><h2>4. 重置本机隔离状态</h2><div class="row"><a class="btn warn" href="./reviewl-acceptance-entry.html?reset=1">清空本机 v6 记录并重新开始</a></div><p class="muted">只清浏览器 localStorage 中 <code>v6-*</code> 与本机 v6Course，不影响任何服务器数据。</p></section>
+<section class="card"><h2>5. 月测通过阈值（唯一待老板决策点）</h2><p class="muted">V6 规范未定义月测通过阈值：当前 <code>passGate=undefined</code>，成绩记录带 <code>conflict=PASS_GATE_UNDEFINED_IN_V6</code>，页面只显示分数不判定通过/不通过。<b>此项不得由研发擅自设定</b>；既有 80% 日闸门与最佳成绩覆盖规则保持不变。</p></section>
+</main><script>(function(){'use strict';
+const $=id=>document.getElementById(id),P=new URLSearchParams(location.search);
+if(P.get('reset')==='1'){try{Object.keys(localStorage).filter(k=>/^(v6-|growth-workbench-v6)/.test(k)).forEach(k=>localStorage.removeItem(k));localStorage.setItem('growth-workbench-v6-adaptive-2',JSON.stringify({v6Course:{}}));}catch(e){}}
+const fid=localStorage.getItem('v6-family-id')||null;
+const st=(function(){try{return JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2')||'{}');}catch(e){return {};}})();
+const subs=(st.v6Course&&st.v6Course.subjects)||{};
+const done=Object.keys(subs).reduce((n,d)=>n+Object.keys(subs[d]||{}).length,0);
+const attempts=Object.keys(localStorage).filter(k=>k.indexOf('v6-makeup-attempt-v1:')===0).reduce((n,k)=>{try{return n+JSON.parse(localStorage.getItem(k)||'[]').length;}catch(e){return n;}},0);
+const monthly=Object.keys(localStorage).filter(k=>/^v6-[a-z]+-monthly-exam-v1:/.test(k)).map(k=>k);
+const enMonthly=(function(){try{return JSON.parse(localStorage.getItem('v6-english-monthly-exam-v1')||'[]').length;}catch(e){return 0;}})();
+$('status').innerHTML='家庭身份：<code>'+(fid||'未注入')+'</code><br>网关：<code>'+(globalThis.__V6_TEST_BASE_URL__||'未注入')+'</code><br>已完成课次：<b>'+done+'</b> / 60　补课 attempt：<b>'+attempts+'</b> 条<br>四科月底卷记录：<b>'+(monthly.length+(enMonthly?1:0))+'</b> / 4'+(monthly.length?('（'+monthly.map(k=>k.split(':')[0].replace('v6-','').replace('-monthly-exam-v1','')).join('、')+(enMonthly?'、en':'')+'）'):'')+'<br>月测阈值：<span class="no">未定义（待老板裁决）</span>';
+})();</script></body></html>
