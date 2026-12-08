@@ -1,0 +1,113 @@
+{
+  "script": "monthly-addendum-physical-evidence.mjs",
+  "tool": "playwright (本机既有) + chromium-1148 (本机既有), paths configurable via env",
+  "startedAt": "2026-12-08T04:07:53.423Z",
+  "checks": [
+    {
+      "name": "A-PAGE-UNLOCKED-AND-READY",
+      "pass": true,
+      "detail": "questions=20"
+    },
+    {
+      "name": "A-PHYSICAL-CLICK-OPTIONS",
+      "pass": true,
+      "detail": "selected=20/20"
+    },
+    {
+      "name": "A-PHYSICAL-SUBMIT-SCORED",
+      "pass": true,
+      "detail": "100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical，不覆盖学习记录或周测。隔离网关同步：已提交 1 条（mode=isolated）。1. 《水的旅行》中，湿衣服晒干后水主要去了哪里？✅ 答对 · 正确答案：变成水蒸气进入空气解析（蒸发）：水蒸发成为通常看不见的水蒸气进入空气。2. 冷杯子外壁的小水珠主要来自哪里？✅ 答对 · 正确答案：空气中的水蒸气遇冷解析（凝结）：空气中的"
+    },
+    {
+      "name": "A-REAL-COURSE-ATTEMPT-204-GONE",
+      "pass": true,
+      "detail": "no 204 placeholder in result"
+    },
+    {
+      "name": "A-LOCAL-RECORD-SAVED",
+      "pass": true,
+      "detail": "[\"v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical:family\",\"v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical:month\",\"v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical\"]"
+    },
+    {
+      "name": "FIXTURE-PERSIST-REAL-RECORDS",
+      "pass": true,
+      "detail": "push=2 stored=1"
+    },
+    {
+      "name": "FIXTURE-RECORD-HAS-FAMILY-AND-MONTH",
+      "pass": true,
+      "detail": "[{\"f\":\"iso-family-addendum-physical\",\"m\":\"2026-11\"}]"
+    },
+    {
+      "name": "B-CROSS-DEVICE-RESTORED",
+      "pass": true,
+      "detail": "count=1 keys=[\"v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical\"]"
+    },
+    {
+      "name": "B-RESTORED-RECORD-SCOPED",
+      "pass": true,
+      "detail": "[{\"f\":\"iso-family-addendum-physical\",\"m\":\"2026-11\"}]"
+    },
+    {
+      "name": "FIXTURE-PULL-OCCURRED",
+      "pass": true,
+      "detail": "pull=4"
+    },
+    {
+      "name": "SAME-DAY-HIGH-THEN-LOW-BEST-KEPT",
+      "pass": true,
+      "detail": "high=true/true low=true/false/ASSESSMENT_NOT_PASSED best=10"
+    }
+  ],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r23_v6\\evidence\\v6-addendum-A-physical-submit.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r23_v6\\evidence\\v6-addendum-B-cross-device-restore.png"
+  ],
+  "errors": [],
+  "pages": [
+    {
+      "device": "A",
+      "family": "iso-family-addendum-physical",
+      "result": "100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical，不覆盖学习记录或周测。隔离网关同步：已提交 1 条（mode=isolated）。1. 《水的旅行》中，湿衣服晒干后水主要去了哪里？✅ 答对 · 正确答案：变成水蒸气进入空气解析（蒸发）：水蒸发成为通常看不见的水蒸气进入空气。2. 冷杯子外壁的小水珠主要来自哪里？✅ 答对 · 正确答案：空气中的水蒸气遇冷解析（凝结）：空气中的",
+      "storedKeys": [
+        "v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical:family",
+        "v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical:month",
+        "v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical"
+      ]
+    },
+    {
+      "device": "B",
+      "family": "iso-family-addendum-physical",
+      "restored": 1,
+      "keys": [
+        "v6-sc-monthly-exam-v1:2026-11:iso-family-addendum-physical"
+      ]
+    }
+  ],
+  "summary": {
+    "total": 11,
+    "pass": 11,
+    "fail": 0,
+    "allPass": true
+  },
+  "sameDay": {
+    "high": {
+      "ok": true,
+      "completion": {
+        "ok": true,
+        "reason": null,
+        "saved": true
+      }
+    },
+    "low": {
+      "ok": true,
+      "completion": {
+        "ok": false,
+        "reason": "ASSESSMENT_NOT_PASSED",
+        "saved": false
+      }
+    },
+    "bestScore": 10
+  },
+  "finishedAt": "2026-12-08T04:07:55.380Z"
+}
