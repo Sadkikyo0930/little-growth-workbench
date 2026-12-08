@@ -39,6 +39,17 @@ function familyState(family) {
   };
 }
 
+// REVIEW-J: 服务端自行计算规范化指纹，绝不信任客户端传入的 fingerprint。
+// 与隔离存储客户端的 stable() 算法一致：op/key/value/family 规范化排序序列化。
+// 这样即使客户端篡改 payload 却沿用旧 fingerprint，服务端重算后仍判 ID_PAYLOAD_CONFLICT。
+const stableNorm = (x) => (x && typeof x === 'object' && !Array.isArray(x))
+  ? '{' + Object.keys(x).sort().map(k => JSON.stringify(k) + ':' + stableNorm(x[k])).join(',') + '}'
+  : JSON.stringify(x);
+function serverFingerprint(json, fam) {
+  return stableNorm({ op: String(json.op || ''), key: String(json.key || ''),
+    value: json.value == null ? null : String(json.value), family: String(fam) });
+}
+
 const CSP = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; "
   + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; "
   + "connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
@@ -100,7 +111,12 @@ export function createFixture({ www = '.', port = 0, host = '127.0.0.1', delayMs
         return send({ status: 'DENIED', error: 'ISOLATED_IDENTITY_REQUIRED' }, 403);
       }
       // REVIEW-E #1：family/device 必须显式绑定，禁止跨家庭设备凭证。
-      if (bindings[fam] !== dev) {
+      // REVIEW-J: 支持一家庭多设备（值为字符串或设备数组/Set）。同家庭双设备共享同一
+      // familyState（getState(fam)），写同键落到同一 st.storage → 合并而非丢碎片；
+      // 跨家庭凭证仍一律 403。
+      const bound = bindings[fam];
+      const boundDevs = Array.isArray(bound) ? bound : (bound instanceof Set ? [...bound] : [bound]);
+      if (!boundDevs.includes(dev)) {
         hits.bindingDenied++;
         return send({ status: 'DENIED', error: 'ISOLATED_DEVICE_BINDING_MISMATCH', family_id: fam }, 403);
       }
@@ -126,9 +142,11 @@ export function createFixture({ www = '.', port = 0, host = '127.0.0.1', delayMs
           if (id && st.confirmedIds.has(id)) {
             // REVIEW-I: 同 id 必须 payload 一致才算幂等重复；同 id 不同 payload 拒（ID_PAYLOAD_CONFLICT），
             // 防止确认丢失重试/重启续跑时被篡改 payload 借旧 id 二次入账。
-            const fp = String(json.fingerprint || '');
+            // REVIEW-J: 指纹由服务端按请求体自算（serverFingerprint），不信任客户端 json.fingerprint——
+            // 客户端即便沿用旧 fingerprint 同时篡改 op/key/value，服务端重算仍不一致 → 拒绝。
+            const fp = serverFingerprint(json, fam);
             const priorFp = st.confirmedFingerprints && st.confirmedFingerprints[id];
-            if (fp && priorFp && priorFp !== fp) {
+            if (priorFp && priorFp !== fp) {
               hits.idPayloadConflicts = (hits.idPayloadConflicts || 0) + 1;
               return send({ status: 'ERROR', error: 'ID_PAYLOAD_CONFLICT', id }, 409);
             }
@@ -150,10 +168,9 @@ export function createFixture({ www = '.', port = 0, host = '127.0.0.1', delayMs
           else st.storage[key] = String(json.value || '');
           if (id) {
             st.confirmedIds.add(id);
-            if (json.fingerprint) {
-              if (!st.confirmedFingerprints) st.confirmedFingerprints = {};
-              st.confirmedFingerprints[id] = String(json.fingerprint);
-            }
+            // REVIEW-J: 落库指纹同样服务端自算，拒收客户端传入值。
+            if (!st.confirmedFingerprints) st.confirmedFingerprints = {};
+            st.confirmedFingerprints[id] = serverFingerprint(json, fam);
           }
           return send({ status: 'OK', id, confirmedSeq: st.confirmedSeqByDevice[seqDevice] || 0 });
         });

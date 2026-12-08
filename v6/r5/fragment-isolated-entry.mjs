@@ -13,6 +13,8 @@
 import { parseIsolatedParams, enableIsolatedGateway, isIsolatedArmed, assertIsolatedArmed, currentGeneration } from './fragment-isolated-gateway.mjs';
 import { bootstrapWithReconcile, attachRetryHooks } from './fragment-reconcile-bootstrap.mjs';
 import { installScopedStorage } from './fragment-isolated-storage.mjs';
+// REVIEW-J: 真实隔离启动入口强制接入持久介质（outbox/碎片记录刷新后不丢），缺 durable 失败关闭。
+import { installPersistentScopedStorage } from './fragment-isolated-persistent-storage.mjs';
 
 let disposeGateway = null;
 let disposeHooks = null;
@@ -46,11 +48,20 @@ export async function startIsolatedFragmentBootstrap(opts = {}) {
              detail: String(e && e.message || '') };
   }
   // 网关成功后才安装独立存储命名空间；异常则回滚网关，绝不半装。
+  // REVIEW-J: 优先持久存储（requireDurable）——真实启动入口必须注入 durable
+  // （opts.durable 或 globalThis.__v6IsoDurable）；缺失则 DURABLE_REQUIRED_BOOT_BLOCKED 失败关闭，
+  // 不再静默退回内存 Map（刷新后丢碎片的根因）。仅在显式 opts.allowMemoryFallback 时允许内存版（纯单测）。
   try {
-    disposeStorage = installScopedStorage(globalThis, p.family);
+    const durable = opts.durable || globalThis.__v6IsoDurable || null;
+    if (opts.allowMemoryFallback !== true) {
+      disposeStorage = installPersistentScopedStorage(globalThis, p.family, { durable, requireDurable: true });
+    } else {
+      disposeStorage = installScopedStorage(globalThis, p.family);
+    }
   } catch (e) {
     teardown();
-    return { status: 'DISABLED', reason: 'SCOPED_STORAGE_FAILED', detail: String(e && e.message || '') };
+    return { status: 'DISABLED', reason: 'DURABLE_REQUIRED_BOOT_BLOCKED',
+      detail: String(e && e.message || '') };
   }
   const family = disposeGateway.family;
   const myGen = disposeGateway.generation;

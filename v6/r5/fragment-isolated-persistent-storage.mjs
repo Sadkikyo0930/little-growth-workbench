@@ -54,7 +54,12 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
   const MAX_RETRY = opts.maxRetry === undefined ? 2 : opts.maxRetry;
 
   // REVIEW-I: 隔离专属持久介质（按家庭+设备隔离），写前落盘；无 durable 时退回内存 backing（仅纯单测）。
+  // REVIEW-J: requireDurable=true（真实隔离启动入口强制）时，缺 durable 立即抛错阻断启动——
+  // 不再静默退回内存：没有持久介质的隔离运行会让 outbox/碎片记录在刷新后丢失，必须失败关闭。
+  const requireDurable = opts.requireDurable === true;
   const durable = opts.durable || null;
+  if (requireDurable && !(durable && typeof durable.getItem === 'function' && typeof durable.setItem === 'function'))
+    throw new Error('DURABLE_REQUIRED_BOOT_BLOCKED: 隔离持久介质缺失，拒绝以内存模式启动');
   const durableKey = SCOPE + fam + ':' + (device || 'nodev') + ':' + OUTBOX;
   const durableGet = durable && typeof durable.getItem === 'function'
     ? (k) => durable.getItem(k) : null;
