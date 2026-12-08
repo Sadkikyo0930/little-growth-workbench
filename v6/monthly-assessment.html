@@ -6,18 +6,24 @@
 <script>(function(){'use strict';
 const q=new URLSearchParams(location.search),subject=q.get('subject')||'cn',preview=q.get('preview')==='1';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment;
-if(subject==='en'){location.replace(D.subjects.en.paper);return}
-const paper=D.subjects[subject];if(!paper||!Array.isArray(paper.questions)){document.getElementById('title').textContent='科目不存在';return}
-document.getElementById('title').textContent=paper.name+'月末测评 · 20题 / 100分';
-// REWORK-04: 真实完成记录驱动解锁 —— 四科未全部完成 / 非测评日则继续学习，不进入测评。
+const paper=D.subjects[subject];if(!paper){document.getElementById('title').textContent='科目不存在';return}
+const isEnPaper=subject==='en';
+// REVIEW-M 7513762717（2026-12-08）：英语原卷此前在锁判定【之前】直接 location.replace 跳走，
+// 直接输入 monthly-assessment.html?subject=en 或直接打开英语试卷页都能绕过「课程全部完成」限制，
+// 与 Issue30 规则冲突。现改为：四科（含英语）一律先过真实 assessmentDayLocked 再决定能否进卷；
+// 英语解锁后仍跳转原卷页（不复制题目、不改英语卷内容）。不涉任何新阈值。
 const lock=C.assessmentDayLocked(new Date(),{schedule:window.V6_NOV_SCHEDULE});
 if(!preview && lock.locked){
+  document.getElementById('title').textContent=paper.name+'月末测评 · 已锁定';
   document.getElementById('mode').textContent=lock.reason==='COURSE_NOT_COMPLETE'
-    ?'四科课程尚未全部完成，请继续学习；完成后于月末测评日再来。'
-    :'当前不是月末测评日，请继续学习。';
-  document.getElementById('paper').textContent='月测尚未解锁。';
+    ?'四科课程尚未全部完成，月测未解锁；请继续学习，完成后于月末测评日再来。'
+    :'当前不是月末测评日，月测未解锁；请继续学习。';
+  document.getElementById('paper').textContent='月测尚未解锁（'+(lock.reason||'LOCKED')+'）。';
   return;
 }
+if(isEnPaper){location.replace(paper.paper||'./english-monthly-assessment.html');return}
+if(!Array.isArray(paper.questions)){document.getElementById('title').textContent='科目题目缺失';return}
+document.getElementById('title').textContent=paper.name+'月末测评 · 20题 / 100分';
 document.getElementById('mode').textContent=(preview?'家长预览：不保存成绩':'正式测评：独立保存本科月测成绩')+'；通过阈值未在 V6 规范中定义，暂不判定。';
 // REWORK-07: 页面初始化时接入隔离恢复流程（跨设备）；无网关 fail-closed，只读本机。
 (function(){if(preview)return;const fid=localStorage.getItem('v6-family-id')||null;if(!fid)return;

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REVIEW-M 隔离验收入口 · V6 月测入口统一</title>
+<style>
+body{margin:0;background:#f2f8ff;color:#22405c;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+main{max-width:860px;margin:auto;padding:16px 14px 48px}
+header{background:linear-gradient(120deg,#1b6fa8,#4fb59c);color:#fff;border-radius:20px;padding:18px}
+h1{margin:6px 0;font-size:22px} h2{font-size:17px;margin:0 0 8px}
+.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 4px 14px #1b5f8014}
+.pill{display:inline-block;background:#e6f4ff;color:#1a6098;border-radius:20px;padding:5px 11px;font-size:13px;font-weight:700}
+ol{line-height:1.85;padding-left:22px} li{margin:4px 0}
+a.btn{display:inline-block;background:#187cb2;color:#fff;border-radius:12px;padding:10px 14px;font-weight:800;text-decoration:none;margin:4px 6px 4px 0}
+.muted{color:#5d7b8d;font-size:14px;line-height:1.7}
+code{background:#eef6fc;border-radius:6px;padding:2px 6px;font-size:13px}
+.flag{background:#fff7e2;border-left:4px solid #f0b53d;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.7}
+</style></head><body><main>
+<header>
+  <div>🏁 AGO-WB-REAL-002 · REVIEW-M 7513762717 · 隔离候选</div>
+  <h1>V6 四科月测：统一入口 + 直接 URL 锁定 + 四科交卷后开下月</h1>
+  <p class="muted" style="color:#e8f7ff">仅 127.0.0.1 本机回环 + 隔离 localStorage + 隔离夹具网关；不写生产库、不改 main、不设任何月测阈值。</p>
+</header>
+
+<section class="card"><h2>可操作入口（本页由 <code>--serve</code> 启动）</h2>
+<p class="muted">下列链接均在隔离服务器内，注入家庭身份与夹具网关地址；页面源码本身不含任何测试配置。</p>
+<a class="btn" href="./english-monthly-assessment.html" target="_blank" rel="noopener">① 英语原卷（直接 URL）</a>
+<a class="btn" href="./monthly-assessment.html?subject=en" target="_blank" rel="noopener">② 英语月测跳转入口</a>
+<a class="btn" href="./monthly-assessment.html?subject=cn" target="_blank" rel="noopener">③ 语文月底卷</a>
+<a class="btn" href="./monthly-assessment-hub.html" target="_blank" rel="noopener">④ 月测中心 Hub</a>
+<a class="btn" href="./english-monthly-assessment.html?preview=1" target="_blank" rel="noopener">⑤ 家长预览（不保存）</a>
+<p class="muted" id="stateLine">当前本机状态：读取中…</p>
+</section>
+
+<section class="card"><h2>人工验收步骤（每步都能在页面上看到结果）</h2>
+<ol>
+  <li><b>锁定态</b>：先点 ①（课程未完成）→ 页面顶部应显示「月测未解锁 · 已锁定」，开始按钮灰色不可点；点 ② 应停在本页并提示「月测尚未解锁」，<b>不得</b>跳到英语卷。</li>
+  <li><b>解锁态</b>：在 ④ Hub 里完成本月全部课次（或直接用已授权的隔离种子），再回 ① → 应可正常开始作答。</li>
+  <li><b>四科交卷</b>：语/数/科/英各交一次卷后回 ④ → 应显示「四科月底卷已交卷 4/4」且「可进入下月」；只交三科时应显示「未交卷：en」且<b>不给</b>进入下月。</li>
+  <li><b>预览</b>：点 ⑤ → 可看卷、不计分、不写成绩（提示「家长预览，不保存成绩」）。</li>
+</ol>
+<div class="flag">月测通过阈值 V6 规范未定义 → 本候选<b>不自定任何阈值</b>，只核验「是否已交卷（有记录）」。交卷 ≠ 达标。</div>
+</section>
+
+<section class="card"><h2>闭环证据</h2>
+<p class="muted">自动版（无参数运行）用真实 Chromium 物理点击产出 B1–B6 结果与截图：<br>
+<code>node tools/monthly-reviewm-entry-acceptance.mjs</code>　　人工版：<code>node tools/monthly-reviewm-entry-acceptance.mjs --serve</code></p>
+<p class="muted">测试侧：<code>node --test tests/monthly-reviewm-entry-gate.test.mjs</code>（M1–M8）。</p>
+</section>
+
+<script>
+(function(){'use strict';
+ // 只读展示本机隔离状态，不做任何写入。
+ try{
+   var fid=localStorage.getItem('v6-family-id');
+   var raw=localStorage.getItem('growth-workbench-v6-adaptive-2')||'null';
+   var st=JSON.parse(raw); var days=st&&st.v6Course&&st.v6Course.subjects?Object.keys(st.v6Course.subjects).length:0;
+   document.getElementById('stateLine').textContent='当前本机状态：家庭='+(fid||'未设置')+'；已完成课程日='+days+'/'+30+'；base='+(globalThis.__V6_TEST_BASE_URL__||'未注入')+'。';
+ }catch(e){document.getElementById('stateLine').textContent='当前本机状态：读取失败（'+e+'）。';}
+})();
+</script>
+</main></body></html>

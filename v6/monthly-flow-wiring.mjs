@@ -12,6 +12,7 @@
  * 不变量：80% 日闸门、成绩取最佳覆盖、月测阈值未定（不擅定），全部沿用真实 core。
  */
 import * as V6Flow from './monthly-flow-browser.mjs';
+import { monthlyPapersGate, nextMonthDecision } from './monthly-entry-gate.mjs';
 
 /**
  * 全月逐日题量：以真实逐日覆盖清单 V6_REAL_COVERAGE（由真实课程题库程序化生成）为准，
@@ -47,10 +48,20 @@ export async function initHub(C, { storage, familyId, prevMonth, prevSchedule, n
   const state = C.readV6State(storage);
   const mode = V6Flow.pageMode(C, { now, schedule: prevSchedule, state, familyId });
   const lock = C.assessmentDayLocked(now, { schedule: prevSchedule, state, storage });
+  // REVIEW-M 7513762717：下月准入在「上月课次全部完成」之上，再叠加「四科月底卷全部已交卷」。
+  // 只判是否已有本科月测记录（交卷），不判分数是否达标 —— 月测通过阈值 V6 未定义，不擅设。
+  const papers = monthlyPapersGate(C, { storage, familyId, month: prevMonth });
+  const nextGate = nextMonthDecision({
+    courseComplete: reconcile.ok === true && reconcile.prevComplete === true,
+    nextMonth: reconcile.ok === true ? reconcile.nextMonth : null,
+    papers,
+  });
   return {
     ok: true, coverage, reconcile, mode, lock,
-    // 补测完成后才开放下月：以真实 reconcile 的 enterNextMonthAllowed 为唯一来源。
-    enterNextMonthAllowed: reconcile.ok ? reconcile.enterNextMonthAllowed === true : false,
+    // 补测完成后才开放下月：课程完成 + 四科月底卷全部交卷 + 存在下月，三者同时成立。
+    enterNextMonthAllowed: nextGate.allowed,
+    nextMonth: nextGate,
+    papers,
     nextMonthOpenOnlyAfterMakeup: true,
     note: '等待跨月恢复完成后再判锁；80% 闸门/最佳覆盖/阈值未定均不变。',
   };

@@ -1,0 +1,149 @@
+{
+  "instruction": 7513762717,
+  "family": "iso-family-reviewm-accept",
+  "month": "2026-11",
+  "nowUsed": "2026-12-08T12:00:00Z",
+  "generatedAt": "2026-12-08T11:07:05.632Z",
+  "checks": [
+    {
+      "id": "B1 直接URL课程未完成→锁定且不可开始",
+      "ok": true,
+      "detail": {
+        "state": "LOCKED:COURSE_NOT_COMPLETE",
+        "reason": "COURSE_NOT_COMPLETE",
+        "blocks": true,
+        "startDisabled": true,
+        "saveAllowed": false,
+        "keys": [],
+        "clickStart": {
+          "quizHidden": true,
+          "keys": []
+        }
+      }
+    },
+    {
+      "id": "B2 英语跳转入口未解锁不外跳",
+      "ok": true,
+      "detail": {
+        "path": "/monthly-assessment.html",
+        "title": "英语月末测评 · 已锁定",
+        "paper": "月测尚未解锁（COURSE_NOT_COMPLETE）。"
+      }
+    },
+    {
+      "id": "B3 完成后解锁并统一写入 core 月测记录",
+      "ok": true,
+      "detail": {
+        "seededDays": 30,
+        "entry": {
+          "state": "ALLOWED",
+          "startDisabled": false,
+          "save": true
+        },
+        "store": {
+          "fid": "iso-family-reviewm-accept",
+          "coreRecords": 1,
+          "coreScore": 100,
+          "legacyRecords": 1,
+          "saveStatus": "成绩已保存在此设备的英语月测专用记录中（不改写原有学习记录）。 已写入四科统一月测记录 v6-en-monthly-exam-v1:2026-11:iso-family-reviewm-accept。"
+        }
+      }
+    },
+    {
+      "id": "B4 仅英语交卷→下月仍锁、月测链接已可点",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "enter": false,
+        "papers": {
+          "submitted": [
+            "en"
+          ],
+          "missing": [
+            "cn",
+            "ma",
+            "sc"
+          ]
+        },
+        "nextReason": "MONTHLY_PAPERS_NOT_ALL_SUBMITTED",
+        "mode": "MONTHLY_ASSESSMENT",
+        "nav": [
+          {
+            "nav": "monthly",
+            "allowed": "1"
+          },
+          {
+            "nav": "monthly",
+            "allowed": "1"
+          },
+          {
+            "nav": "monthly",
+            "allowed": "1"
+          },
+          {
+            "nav": "monthly",
+            "allowed": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "B5 四科全部交卷→允许进入下月",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "enter": true,
+        "papers": {
+          "submitted": [
+            "cn",
+            "ma",
+            "en",
+            "sc"
+          ],
+          "missing": [],
+          "all": true
+        },
+        "nextReason": "ALLOWED",
+        "summary": "跨月回写：推送 0 条 / 恢复 0 条；上月剩余 0 个课次；四科月底卷已交卷 4/4；课程与四科月底卷均已完成，可进入下月。；页面模式=MONTHLY_ASSESSMENT（周测独立；80% 闸门/最佳覆盖不变；月测阈值未定，交卷≠达标）。"
+      }
+    },
+    {
+      "id": "B6 家长预览可看卷但不保存",
+      "ok": true,
+      "detail": {
+        "state": "ALLOWED",
+        "reason": "PREVIEW_NO_SAVE",
+        "saveAllowed": false,
+        "startDisabled": false
+      }
+    },
+    {
+      "id": "B7 夹具网关零生产路径请求",
+      "ok": true,
+      "detail": {
+        "forbidden": 0,
+        "requests": [
+          "OPTIONS /v1/monthly/sync/push",
+          "POST /v1/monthly/sync/push",
+          "OPTIONS /v1/monthly/sync/pull",
+          "POST /v1/monthly/sync/pull",
+          "POST /v1/monthly/sync/push",
+          "POST /v1/monthly/sync/push",
+          "POST /v1/monthly/sync/pull",
+          "POST /v1/monthly/sync/push"
+        ]
+      }
+    }
+  ],
+  "pageErrors": [],
+  "gateway": {
+    "push": 4,
+    "pull": 3,
+    "forbidden": 0
+  },
+  "notes": [
+    "课程完成状态由隔离 fixture 按真实排课种子写入（不经生产、不改完成规则）",
+    "英语 20 题真实物理点击；Math.random 固定 0 仅为确定性，不改业务逻辑",
+    "月测通过阈值 V6 未定义：本脚本只核验「已交卷」，不判通过/不达标"
+  ]
+}

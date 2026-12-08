@@ -100,8 +100,10 @@ export async function renderHubAfterInit({ doc, wiring, initPromise, text, rende
   }
   set('makeupSummary', '跨月回写：' + (recon.ok === true ? ('推送 ' + recon.pushedCount + ' 条 / 恢复 ' + recon.restoredCount + ' 条') : '隔离网关不可用（fail-closed，只读本机）') +
     '；上月剩余 ' + (recon.remainingCount === undefined ? '未知' : recon.remainingCount) + ' 个课次' +
-    (enter ? '；已完成，可进入下月月测。' : '；未完成，继续补课。') +
-    '；页面模式=' + mode + '（周测独立；80% 闸门/最佳覆盖不变；月测阈值未定）。');
+    '；四科月底卷已交卷 ' + ((init.papers && Array.isArray(init.papers.submitted)) ? init.papers.submitted.length : 0) + '/4' +
+    ((init.papers && Array.isArray(init.papers.missing) && init.papers.missing.length) ? ('（未交卷：' + init.papers.missing.join('/') + '）') : '') +
+    (enter ? '；课程与四科月底卷均已完成，可进入下月。' : '；未完成（' + ((init.nextMonth && init.nextMonth.reason) || 'PREV_MONTH_REMAINING') + '），继续补课/交卷。') +
+    '；页面模式=' + mode + '（周测独立；80% 闸门/最佳覆盖不变；月测阈值未定，交卷≠达标）。');
   // REVIEW-J: 暴露真实 init 的授权上下文，供逐链接键鼠闸门按 mode/lock/enterNextMonthAllowed 授权。
   // 来自真实 initHub 返回，不在此重算规则、不改 80%/覆盖/阈值。
   const navContext = { ok: true, mode: (init.mode && typeof init.mode === 'object') ? init.mode : { mode },

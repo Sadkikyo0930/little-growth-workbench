@@ -32,12 +32,16 @@ export function defaultNavDecision(link, ctx) {
   const mode = (init.mode && init.mode.mode) || init.mode || 'LEARNING_DAY';
   const lock = init.mode && init.mode.lock || init.lock || {};
   const enter = init.enterNextMonthAllowed === true;
+  // REVIEW-M 7513762717 真实缺陷修正：core 的 assessmentDayLocked 返回 locked，不是 monthlyUnlocked；
+  // 旧判定 lock.monthlyUnlocked === true 恒为 undefined → 月测/学习链接永远不可点。
+  // 这里归一真实字段（不改任何业务条件）。
+  const unlocked = lock.monthlyUnlocked === true || lock.locked === false || lock.reason === 'UNLOCKED';
   switch (kind) {
     case 'makeup':      return true;                         // 补课链接：init 成功后可进入（作答仍走 80% 闸门）
-    case 'monthly':     return mode === 'MONTHLY_ASSESSMENT' && lock.monthlyUnlocked === true;
+    case 'monthly':     return mode === 'MONTHLY_ASSESSMENT' && unlocked;
     case 'weekly':      return mode === 'WEEKLY_EXAM';
-    case 'next-month':  return enter === true;               // 仅跨月全部完成后开放
-    case 'learning':    return mode !== 'MONTHLY_ASSESSMENT' || lock.monthlyUnlocked === true;
+    case 'next-month':  return enter === true;               // 仅跨月全部完成 + 四科月底卷全部交卷后开放
+    case 'learning':    return mode !== 'MONTHLY_ASSESSMENT' || unlocked;
     default:            return false;                        // 未知标记一律拒绝
   }
 }

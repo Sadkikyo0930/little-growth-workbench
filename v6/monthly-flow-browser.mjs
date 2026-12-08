@@ -105,10 +105,14 @@ export function pageMode(C, { now, schedule, state, familyId }) {
   const lock = C.assessmentDayLocked(now, { schedule, state });
   const sunday = C.isSundayShanghai(now);
   const weekly = C.weeklyExamAvailable(now);
+  // REVIEW-M 7513762717 真实缺陷修正：core 返回的是 locked（无 monthlyUnlocked 字段），
+  // 旧代码判 lock.monthlyUnlocked === true 恒为 undefined → mode 永远不是 MONTHLY_ASSESSMENT，
+  // 月测入口在导航闸门下永不可点。这里按真实字段归一，不改解锁条件本身。
+  const unlocked = lock.monthlyUnlocked === true || lock.locked === false || lock.reason === 'UNLOCKED';
   let mode = 'LEARNING_DAY';
   if (sunday && weekly) mode = 'WEEKLY_EXAM';
-  else if (lock.monthlyUnlocked === true) mode = 'MONTHLY_ASSESSMENT';
+  else if (unlocked) mode = 'MONTHLY_ASSESSMENT';
   else if (lock.crossMonthMakeupOpen === true) mode = 'CROSS_MONTH_MAKEUP';
-  return { mode, sunday, weekly, lock, familyId: familyId || null,
+  return { mode, sunday, weekly, lock, monthlyUnlocked: unlocked, familyId: familyId || null,
     note: '月底非周日且课程未完=正常学习日；周日未完=周测；全部完成才进月测；阈值未定不影响' };
 }
