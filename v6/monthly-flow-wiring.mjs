@@ -56,10 +56,52 @@ export async function initHub(C, { storage, familyId, prevMonth, prevSchedule, n
   };
 }
 
+/**
+ * REVIEW-K 7506847558 第1项：指定日题库绑定必须包含语文真实补充题。
+ * 原实现只查 D（整月卷题库），day=14/16/18/20/21/23/25/27/28/30 的语文课程题
+ * 只存在于 v6/cn-daily-supplement.js（带 evidence），导致真实补课被 NO_QUESTIONS 拒绝。
+ * 这里按真实来源合并，不虚构、不用整月卷替代。
+ */
+export function questionsForWiring(C, subject, day, D, cnSupplement) {
+  let data = D;
+  if (subject === 'cn' && cnSupplement && cnSupplement.days &&
+      cnSupplement.days[String(day)]) {
+    const sup = cnSupplement.days[String(day)];
+    const baseQuestions = Array.isArray((D.subjects && D.subjects.cn || {}).questions)
+      ? D.subjects.cn.questions : [];
+    const supQuestions = Array.isArray(sup.questions) ? sup.questions : [];
+    data = { ...D, subjects: { ...D.subjects, cn: { ...(D.subjects.cn || {}),
+      questions: [...baseQuestions, ...supQuestions] } } };
+  }
+  return V6Flow.requireSubjectQuestions(C, subject, day, data);
+}
+
+/**
+ * REVIEW-K：把页面真实选项下标绑定回题库标准答案，正确标记由题库计算，绝不信调用方自报。
+ */
+export function bindSelectedToBank(C, { subject, day, selected, D, cnSupplement, submittedAt }) {
+  const gate = questionsForWiring(C, subject, day, D, cnSupplement);
+  if (!gate.ok) return { ok: false, stage: 'questions', reason: gate.reason, count: gate.count };
+  if (!Array.isArray(selected) || selected.length !== gate.count)
+    return { ok: false, stage: 'selection', reason: 'SELECTION_COUNT_MISMATCH',
+      expected: gate.count, actual: Array.isArray(selected) ? selected.length : null };
+  const answers = [];
+  for (let i = 0; i < gate.questions.length; i++) {
+    const q = gate.questions[i], s = selected[i];
+    if (!Number.isInteger(s) || s < 0 || !Array.isArray(q.choices) || s >= q.choices.length)
+      return { ok: false, stage: 'selection', reason: 'INVALID_OPTION_INDEX', index: i, selected: s };
+    answers.push(s === Number(q.answer));
+  }
+  const correct = answers.filter(Boolean).length;
+  return { ok: true, answers, correct, total: gate.count,
+    score: correct * ((D && D.pointsPerQuestion) || 5), questionCount: gate.count,
+    submittedAt: typeof submittedAt === 'string' ? submittedAt : new Date().toISOString() };
+}
+
 /** 真实交卷：把页面交卷结果接到 V6Flow.submitCourseAttempt；供 HTML 按钮 onclick 调用。 */
-export function submitMakeupAttempt(C, { storage, familyId, month, day, subject, submission, schedule, D }) {
+export function submitMakeupAttempt(C, { storage, familyId, month, day, subject, submission, schedule, D, selected, cnSupplement }) {
   if (subject === 'en') return { ok: false, reason: 'ENGLISH_EXISTING_PAPER', note: '英语走原测评路径，不复制题目。' };
-  const gate = V6Flow.requireSubjectQuestions(C, subject, day, D);
+  const gate = questionsForWiring(C, subject, day, D, cnSupplement);
   if (!gate.ok) return { ok: false, stage: 'questions', reason: gate.reason, count: gate.count };
   // REVIEW-J-ADDENDUM 7504488197：严格校验真实题数/答案与计分来源。
   // 原缺陷：core 只校验 answers.length===submission.total（调用方自报，二者可同时伪造为 6），
@@ -71,20 +113,39 @@ export function submitMakeupAttempt(C, { storage, familyId, month, day, subject,
     return { ok: false, stage: 'answer-integrity', reason: 'ANSWER_COUNT_MISMATCH',
       expected: gate.count, answers: Array.isArray(answers) ? answers.length : null, total };
   }
+  // REVIEW-K：页面传入真实选项下标时，答案/正确数/分数一律由题库重算；
+  // 伪造正确标记或与真实选项不符者零写入拒绝。
+  let bound = null;
+  if (selected !== undefined) {
+    bound = bindSelectedToBank(C, { subject, day, selected, D, cnSupplement,
+      submittedAt: submission.submittedAt });
+    if (!bound.ok) return { ok: false, stage: 'answer-integrity', reason: bound.reason,
+      expected: bound.expected, actual: bound.actual };
+    if (answers.length !== bound.answers.length ||
+        !answers.every((a, i) => Boolean(a) === bound.answers[i]) ||
+        Number(submission.correct) !== bound.correct) {
+      return { ok: false, stage: 'answer-integrity', reason: 'FORGED_CORRECT_MARK',
+        expectedCorrect: bound.correct, claimedCorrect: submission.correct };
+    }
+    submission = { ...submission, answers: bound.answers, correct: bound.correct,
+      score: bound.score, total: bound.total };
+  }
   const r = V6Flow.submitCourseAttempt(C, { storage, familyId, month, day, subject, submission, schedule });
-  return { ...r, questionCount: gate.count };
+  return { ...r, questionCount: gate.count,
+    bound: bound ? { correct: bound.correct, total: bound.total, source: 'REAL_DAY_BANK' } : null };
 }
 
 /**
  * 把上述真实调用装到页面 window 上，供三类页面 module script 调用。
  * 返回 window.__V6_FLOW_WIRING__ 供测试断言「确实调用了新函数」。
  */
-export function installWiring({ window, C, D, S, storage, familyId, month, doc, now, transport, realCoverage }) {
+export function installWiring({ window, C, D, S, storage, familyId, month, doc, now, transport, realCoverage, cnSupplement }) {
   const api = {
     C, D, S,
     fullMonthQuestionCounts: () => fullMonthQuestionCounts(C, S, D, realCoverage),
     initHub: () => initHub(C, { storage, familyId, prevMonth: month, prevSchedule: S, now, transport, D, realCoverage }),
-    submitMakeupAttempt: (args) => submitMakeupAttempt(C, { storage, familyId, month, schedule: S, D, ...args }),
+    submitMakeupAttempt: (args) => submitMakeupAttempt(C, { storage, familyId, month, schedule: S, D, cnSupplement, ...args }),
+    bindSelectedToBank: (args) => bindSelectedToBank(C, { D, cnSupplement, ...args }),
   };
   if (window) window.__V6_FLOW_WIRING__ = api;
   return api;

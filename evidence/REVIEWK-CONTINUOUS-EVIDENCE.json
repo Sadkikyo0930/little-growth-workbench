@@ -1,0 +1,582 @@
+{
+  "script": "monthly-reviewk-continuous-evidence.mjs",
+  "startedAt": "2026-12-08T06:25:48.752Z",
+  "checks": [
+    {
+      "name": "A1-DIRECT-URL-NO-FAMILY-REJECT",
+      "pass": true,
+      "detail": "未识别家庭身份"
+    },
+    {
+      "name": "A2-MONTHLY-DIRECT-URL-LOCKED",
+      "pass": true,
+      "detail": "月测尚未解锁。"
+    },
+    {
+      "name": "A3-NON-SCHEDULED-DAY-REJECT",
+      "pass": true,
+      "detail": "该日无此排课科目"
+    },
+    {
+      "name": "A4-ALL-60-SESSIONS-REAL-CLICKS",
+      "pass": true,
+      "detail": "pass=60 total=60"
+    },
+    {
+      "name": "A4-ENGLISH-LISTEN-REAL-BUTTON",
+      "pass": true,
+      "detail": "listen days=17"
+    },
+    {
+      "name": "A5-MONTHLY-UNLOCKED-AFTER-MAKEUP",
+      "pass": true,
+      "detail": "cards=20"
+    },
+    {
+      "name": "A5-MONTHLY-PHYSICAL-SUBMIT-100",
+      "pass": true,
+      "detail": "100 / 100 分 · 答对 20 / 20成绩已保存到独立月测记录 v6-sc-monthly-exam-v1:2026-11:iso-family-reviewk-continuous，不覆盖学习记录或周测。隔离网关同步：已提交 1 条（mode=isolated）。1."
+    },
+    {
+      "name": "A6-NEXT-MONTH-AFTER-MAKEUP",
+      "pass": true,
+      "detail": "{\"ok\":true,\"enter\":true,\"remaining\":0,\"locked\":false}"
+    },
+    {
+      "name": "A7-SAME-ID-DIFFERENT-PAYLOAD-CONFLICT",
+      "pass": true,
+      "detail": "status=409 body={\"api\":\"error\",\"reason\":\"ID_PAYLOAD_CONFLICT\",\"attemptId\":\"iso-family-reviewk-continuous|2026-11|1|en|2026-12-08T06:25:49.541Z\"}"
+    },
+    {
+      "name": "A8-RESTART-FROM-ATOMIC-FILE",
+      "pass": true,
+      "detail": "before=60 after=60 file=true"
+    },
+    {
+      "name": "A8-NEW-BROWSER-RESTORED-AFTER-RESTART",
+      "pass": true,
+      "detail": "restored=60 families=[\"iso-family-reviewk-continuous\"]"
+    },
+    {
+      "name": "A9-OTHER-FAMILY-ISOLATED",
+      "pass": true,
+      "detail": "rows=0"
+    },
+    {
+      "name": "A10-LOW-SCORE-RECORDED-SEPARATELY",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "A10-BEST-SCORE-NOT-OVERRIDDEN",
+      "pass": true,
+      "detail": "[30,10,20,5,10,30,20,30,5,15,15,5,10,30,30,10,10,10,5,30,15,30,5,15,10,5,35,30,30,10,35,10,5,30,35,30,5,10,35,5,35,30,30,10,30,5,5,30,30,30,5,10,30,5,30,30,30,1"
+    },
+    {
+      "name": "A11-NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r26_v6\\evidence\\v6-reviewk-A-hub-unlocked.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r26_v6\\evidence\\v6-reviewk-monthly-submit.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r26_v6\\evidence\\v6-reviewk-B-restore-after-restart.png"
+  ],
+  "sessions": [
+    {
+      "day": 1,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:49.541Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-01-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 1,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:49.618Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 2,
+      "subject": "cn",
+      "ok": true,
+      "questions": 4,
+      "completedAt": "2026-12-08T06:25:49.721Z",
+      "result": "20 / 20 分 · 答对 4 / 4真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 2,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:49.784Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 3,
+      "subject": "ma",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:49.868Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 3,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:49.999Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-03-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 4,
+      "subject": "cn",
+      "ok": true,
+      "questions": 4,
+      "completedAt": "2026-12-08T06:25:50.104Z",
+      "result": "20 / 20 分 · 答对 4 / 4真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 4,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:50.242Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-04-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 5,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:50.305Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 5,
+      "subject": "sc",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T06:25:50.395Z",
+      "result": "15 / 15 分 · 答对 3 / 3真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 6,
+      "subject": "cn",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T06:25:50.493Z",
+      "result": "15 / 15 分 · 答对 3 / 3真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 6,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:50.548Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 7,
+      "subject": "cn",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:50.617Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 7,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:50.749Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-07-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 8,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:50.882Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-08-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 8,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:50.957Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 9,
+      "subject": "cn",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:51.027Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 9,
+      "subject": "ma",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:51.103Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 10,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:51.159Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 10,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:51.284Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-10-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 11,
+      "subject": "cn",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T06:25:51.375Z",
+      "result": "15 / 15 分 · 答对 3 / 3真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 11,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:51.506Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-11-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 12,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:51.568Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 12,
+      "subject": "sc",
+      "ok": true,
+      "questions": 3,
+      "completedAt": "2026-12-08T06:25:51.659Z",
+      "result": "15 / 15 分 · 答对 3 / 3真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 13,
+      "subject": "cn",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:51.729Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 13,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:51.791Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 14,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T06:25:51.930Z",
+      "result": "35 / 35 分 · 答对 7 / 7真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 14,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:52.068Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-14-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 15,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:52.200Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-15-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 15,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:52.277Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 16,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T06:25:52.424Z",
+      "result": "35 / 35 分 · 答对 7 / 7真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 16,
+      "subject": "ma",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:52.492Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 17,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:52.549Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 17,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:52.680Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-17-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 18,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T06:25:52.826Z",
+      "result": "35 / 35 分 · 答对 7 / 7真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 18,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:52.965Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-18-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 19,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:53.027Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 19,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:53.097Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 20,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T06:25:53.242Z",
+      "result": "35 / 35 分 · 答对 7 / 7真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 20,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:53.305Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 21,
+      "subject": "cn",
+      "ok": true,
+      "questions": 7,
+      "completedAt": "2026-12-08T06:25:53.450Z",
+      "result": "35 / 35 分 · 答对 7 / 7真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 21,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:53.583Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-21-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 22,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:53.722Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-22-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 22,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:53.798Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 23,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:53.923Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 23,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:53.985Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 24,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:54.041Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 24,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:54.173Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-24-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 25,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:54.305Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 25,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:54.436Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-25-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 26,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:54.499Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 26,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:54.583Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 27,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:54.715Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 27,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:54.778Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 28,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:54.910Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 28,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:55.041Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-28-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 29,
+      "subject": "en",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:55.173Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：2026-11-29-en。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 29,
+      "subject": "sc",
+      "ok": true,
+      "questions": 2,
+      "completedAt": "2026-12-08T06:25:55.250Z",
+      "result": "10 / 10 分 · 答对 2 / 2真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 30,
+      "subject": "cn",
+      "ok": true,
+      "questions": 6,
+      "completedAt": "2026-12-08T06:25:55.388Z",
+      "result": "30 / 30 分 · 答对 6 / 6真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    },
+    {
+      "day": 30,
+      "subject": "ma",
+      "ok": true,
+      "questions": 1,
+      "completedAt": "2026-12-08T06:25:55.450Z",
+      "result": "5 / 5 分 · 答对 1 / 1真实测评达 80%，已回写指定日完成：undefined。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total": 15,
+    "pass": 15,
+    "fail": 0,
+    "allPass": true
+  },
+  "hub": {
+    "ok": true,
+    "enterNextMonthAllowed": true,
+    "remainingCount": 0,
+    "mode": "LEARNING_DAY"
+  },
+  "finishedAt": "2026-12-08T06:25:57.248Z"
+}

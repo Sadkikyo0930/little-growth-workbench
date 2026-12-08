@@ -93,7 +93,7 @@ const submit=document.createElement('button');submit.className='primary';submit.
  const useFlow = flow && subject!=='en';
  let attempt, gate;
  if(useFlow){
-   const fr = flow.submitMakeupAttempt({subject,day,month:D.month||'2026-11',submission});
+   const fr = flow.submitMakeupAttempt({subject,day,month:D.month||'2026-11',submission,selected:picks});
    if(!fr.ok){out.hidden=false;out.textContent='真实交卷被拒（'+fr.reason+'），学习记录不变。';return;}
    attempt = {attemptId: fr.attemptId, record: fr.recorded};
    gate = fr.completion;
@@ -145,7 +145,7 @@ const fid = localStorage.getItem('v6-family-id') || null;
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
 const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
-const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
+const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE, cnSupplement: window.V6_CN_DAILY_SUPPLEMENT });
 wiring.coverage = wiring.fullMonthQuestionCounts();
 if (fid && transport && transport.available === true) {
   wiring.hubInit = wiring.initHub().catch(e => ({ ok: false, reason: String(e && e.message || e) }));
