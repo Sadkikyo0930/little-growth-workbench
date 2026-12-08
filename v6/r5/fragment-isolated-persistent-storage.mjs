@@ -14,6 +14,14 @@
  *     4. 避免家庭全局时间戳 seq 跨设备互相拒绝——seq 基准按 device 维度给定（__v6IsoSeqBase[device]），
  *        服务端按 device 隔离 confirmedSeq，不同设备不共享单调计数。
  *
+ * REVIEW-I（本轮，7483217015）：
+ *   - saveOutbox 此前只 backing.set（内存 Map），重启测试靠手工注入旧 Map 冒充持久化。
+ *     本轮 outbox 改走【隔离专属持久介质】opts.durable（read/write 同步落盘），
+ *     键按家庭+设备隔离 iso:<family>:<device>:__v6IsoOutbox，写前落盘（write-through）：
+ *     先 durable.setItem 再发网络写。无 durable 时退回内存 backing（纯单元测试），
+ *     但真实重启/持久测试必须注入文件/存储级 durable，不得手工注入 Map。
+ *   - 同一 event id 不同 payload 由 fixture 服务端拒绝（ID_PAYLOAD_CONFLICT），不重复入账。
+ *
  * 键前缀 iso:<family>:，正式 localStorage 全程零触碰；失败不吞、不伪造成功；不写生产。
  * 仅隔离 fixture 使用；生产页面不 import 本模块。
  */
@@ -45,12 +53,27 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
   let seq = Number(target[baseKey]) || Number(seqBase || 0) || Date.now();
   const MAX_RETRY = opts.maxRetry === undefined ? 2 : opts.maxRetry;
 
-  // REVIEW-H #3: 持久 outbox——未确认写记录随 backing 持久化，hydrate 后仍可取回重放。
+  // REVIEW-I: 隔离专属持久介质（按家庭+设备隔离），写前落盘；无 durable 时退回内存 backing（仅纯单测）。
+  const durable = opts.durable || null;
+  const durableKey = SCOPE + fam + ':' + (device || 'nodev') + ':' + OUTBOX;
+  const durableGet = durable && typeof durable.getItem === 'function'
+    ? (k) => durable.getItem(k) : null;
+  const durableSet = durable && typeof durable.setItem === 'function'
+    ? (k, v) => durable.setItem(k, v) : null;
   const outboxKey = keyOf(fam, OUTBOX);
+  const readRows = (raw) => { try { const a = JSON.parse(raw || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
   const loadOutbox = () => {
-    try { const a = JSON.parse(backing.get(outboxKey) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+    // 持久介质优先；其次内存 backing（兼容 hydrate 快照/旧单测）；都不在则空。
+    if (durableGet) { const raw = durableGet(durableKey); if (raw !== null && raw !== undefined) return readRows(raw); }
+    return readRows(backing.get(outboxKey));
   };
-  const saveOutbox = (rows) => { backing.set(outboxKey, JSON.stringify(rows)); return rows; };
+  // 写前落盘：先写 durable（同步持久化），再写内存镜像；durable 写入失败直接抛（不吞、不伪造成功）。
+  const saveOutbox = (rows) => {
+    const raw = JSON.stringify(rows);
+    if (durableSet) durableSet(durableKey, raw);
+    backing.set(outboxKey, raw);
+    return rows;
+  };
   const markConfirmed = (id) => {
     saveOutbox(loadOutbox().map(r => r.id === id ? { ...r, confirmed: true, confirmedAt: Date.now() } : r));
   };
@@ -92,6 +115,11 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
   const writeThrough = (op, k, v) => {
     const rec = { id: [fam, device || 'nodev', ++seq].join(':'), family: fam, device, op,
       key: String(k), value: v == null ? null : String(v), at: Date.now(), seq, confirmed: false };
+    // REVIEW-I: 稳定 payload 指纹随记录落盘，服务端按 id 校验一致；同 id 不同 payload 拒绝。
+    const stable = (x) => (x && typeof x === 'object' && !Array.isArray(x))
+      ? '{' + Object.keys(x).sort().map(kk => JSON.stringify(kk) + ':' + stable(x[kk])).join(',') + '}'
+      : JSON.stringify(x);
+    rec.fingerprint = stable({ op, key: rec.key, value: rec.value, family: fam });
     target[baseKey] = seq;
     writes.push(rec);
     saveOutbox([...loadOutbox(), rec]);
@@ -117,7 +145,7 @@ export function installPersistentScopedStorage(target, family, opts = {}) {
     return pending.length;
   };
   return {
-    family: fam, storage: scoped, outbox: loadOutbox, replay,
+    family: fam, device, durableKey, storage: scoped, outbox: loadOutbox, replay,
     snapshot() { return Object.fromEntries([...backing.entries()].filter(([k]) => k.startsWith(prefix))); },
     restore() {
       if (restored) return;

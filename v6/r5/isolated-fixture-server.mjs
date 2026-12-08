@@ -124,6 +124,14 @@ export function createFixture({ www = '.', port = 0, host = '127.0.0.1', delayMs
           // REVIEW-H: 幂等确认——同一 id 已确认过（响应丢失后重试）直接返回 OK/duplicate，不重复入账。
           const id = String(json.id || '');
           if (id && st.confirmedIds.has(id)) {
+            // REVIEW-I: 同 id 必须 payload 一致才算幂等重复；同 id 不同 payload 拒（ID_PAYLOAD_CONFLICT），
+            // 防止确认丢失重试/重启续跑时被篡改 payload 借旧 id 二次入账。
+            const fp = String(json.fingerprint || '');
+            const priorFp = st.confirmedFingerprints && st.confirmedFingerprints[id];
+            if (fp && priorFp && priorFp !== fp) {
+              hits.idPayloadConflicts = (hits.idPayloadConflicts || 0) + 1;
+              return send({ status: 'ERROR', error: 'ID_PAYLOAD_CONFLICT', id }, 409);
+            }
             hits.idempotentConfirms = (hits.idempotentConfirms || 0) + 1;
             return send({ status: 'OK', duplicate: true, id, confirmedSeq: curSeq });
           }
@@ -140,7 +148,13 @@ export function createFixture({ www = '.', port = 0, host = '127.0.0.1', delayMs
           if (json.op === 'remove') delete st.storage[key];
           else if (json.op === 'clear') { for (const k of Object.keys(st.storage)) if (k.indexOf('iso:' + fam + ':') === 0) delete st.storage[k]; }
           else st.storage[key] = String(json.value || '');
-          if (id) st.confirmedIds.add(id);
+          if (id) {
+            st.confirmedIds.add(id);
+            if (json.fingerprint) {
+              if (!st.confirmedFingerprints) st.confirmedFingerprints = {};
+              st.confirmedFingerprints[id] = String(json.fingerprint);
+            }
+          }
           return send({ status: 'OK', id, confirmedSeq: st.confirmedSeqByDevice[seqDevice] || 0 });
         });
       }
