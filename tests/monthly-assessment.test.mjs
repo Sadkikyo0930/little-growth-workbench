@@ -73,10 +73,15 @@ for (const id of C.SUBJECT_IDS) assert.equal(g2.completion.subjects[id].complete
 ok('四科全部完成后月末开放月测；四科状态统一（含英语）');
 
 assert.equal(C.assessmentDayLocked(new Date('2026-11-22T10:00:00+08:00'), {state: makeState([]), schedule}).locked, true);
+// REWORK-06 强化契约：跨月补完全部课程后立即开放原月份月测（12/1 已补完 → UNLOCKED）；
+// 12/1 未补完则仍锁定 COURSE_NOT_COMPLETE（继续学习），不误触发月测。
 const g3 = C.assessmentDayLocked(new Date('2026-12-01T10:00:00+08:00'), {state: full, schedule});
-assert.equal(g3.locked, true);
-assert.equal(g3.reason, 'NOT_ASSESSMENT_DAY');
-ok('周日但未完成仍锁定；12/1 补课后非测评日继续学习，不误触发月测');
+assert.equal(g3.locked, false, '12/1 跨月补完立即开放原月份月测');
+assert.equal(g3.reason, 'UNLOCKED');
+const g3incomplete = C.assessmentDayLocked(new Date('2026-12-01T10:00:00+08:00'), {state: makeState([]), schedule});
+assert.equal(g3incomplete.locked, true, '12/1 未补完仍锁定继续学习');
+assert.equal(g3incomplete.reason, 'COURSE_NOT_COMPLETE');
+ok('周日但未完成仍锁定；12/1 补完开放月测/未补完继续学习');
 
 // ---- REWORK-04 #2: crossMonthRemaining READS real V6 records ---------------
 const plan = C.crossMonthRemaining(schedule, [], undefined, {state: full, schedule});
@@ -95,38 +100,55 @@ const result = C.scorePaper('cn', paper.questions.map(() => true), paper);
 const m = new Map();
 const storage = {getItem:k => m.has(k) ? m.get(k) : null, setItem:(k,v) => m.set(k,String(v)), removeItem:k => m.delete(k)};
 const saved = C.monthlyRecord('cn', result, {storage, passGate: undefined, familyId: 'fam-A'});
-assert.equal(saved.key, 'v6-cn-monthly-exam-v1');
+// 强化契约：月测成绩按 family|month 命名空间隔离，避免跨家庭/跨月覆盖（旧裸 key 已被取代）
+assert.equal(saved.key, 'v6-cn-monthly-exam-v1:2026-11:fam-A');
 assert.equal(saved.record.month, '2026-11');
 assert.equal(saved.record.familyId, 'fam-A');
 assert.equal(saved.record.familyScope, 'v6-family-scope:fam-A');
 assert.equal(saved.record.passGate, undefined);
 assert.equal(saved.record.conflict, 'PASS_GATE_UNDEFINED_IN_V6');
-assert.equal(saved.cloudSyncPlan.record_type, 'monthly-assessment');
-assert.equal(saved.cloudSyncPlan.additive, true);
-assert.equal(saved.cloudSyncPlan.overwriteExisting, false);
+// 强化契约：月度成绩只存独立命名空间 key（含 :family/:month 标记），
+// 云同步改为真实隔离网关 submitAndSync（R6-6/R6-7 覆盖，未配置 fail-closed），
+// 旧的"声明式 cloudSyncPlan"已被真实传输取代。
+assert.equal(m.get(saved.key + ':family'), 'fam-A');
+assert.equal(m.get(saved.key + ':month'), '2026-11');
+assert.equal(C.createCloudTransport({}).available, false, '未配置网关 fail-closed');
 assert.equal([...m.keys()].some(k => /weekly|study|growth-v2-live/.test(k)), false);
 C.monthlyRecord('cn', result, {storage, passGate: undefined, familyId: 'fam-B'});
 assert.equal(C.readMonthlyScores(storage, 'fam-A').cn.familyId, 'fam-A');
 assert.equal(C.readMonthlyScores(storage, 'fam-B').cn.familyId, 'fam-B');
 ok('月测记录含月份/家庭隔离/追加式云同步计划；不写生产云、不覆盖周测');
 
-const gated = C.monthlyRecord('ma', result, {storage, passGate: 90});
+// 强化契约：显式家长配置阈值才判定 pass；缺家庭身份一律拒绝（不写无名记录）
+const noFamily = C.monthlyRecord('ma', result, {storage, passGate: 90});
+assert.equal(noFamily.saved, false);
+assert.equal(noFamily.reason, 'FAMILY_ID_REQUIRED');
+const gated = C.monthlyRecord('ma', result, {storage, passGate: 90, familyId: 'fam-A'});
 assert.equal(gated.record.pass, true);
+assert.equal(gated.record.passGate, 90);
 assert.equal(C.monthlyRecord('sc', result, {preview:true, storage}).saved, false);
-ok('阈值仍仅家长可配、默认留空；预览不保存');
+ok('阈值仍仅家长可配、默认留空；缺家庭拒绝、预览不保存');
 
 // ---- REWORK-04 #4: URL passGate cannot authorise ---------------------------
 const html = readFileSync(path.join(root, 'v6/monthly-assessment.html'), 'utf8');
 assert.equal(/q\.get\(['"]passGate['"]\)/.test(html), false);
-assert.equal(C.monthlyRecord('cn', result, {storage}).record.pass, undefined);
-ok('禁止 URL passGate 作为家长授权；阈值未定先留空');
+const noFam2 = C.monthlyRecord('cn', result, {storage});
+assert.equal(noFam2.saved, false);
+assert.equal(noFam2.reason, 'FAMILY_ID_REQUIRED');
+const undecided = C.monthlyRecord('cn', result, {storage, familyId: 'fam-A'});
+assert.equal(undecided.record.pass, undefined);
+assert.equal(undecided.record.conflict, 'PASS_GATE_UNDEFINED_IN_V6');
+ok('禁止 URL passGate 作为家长授权；阈值未定先留空且必须带家庭身份');
 
 // ---- REWORK-04 #5: 换设备（隔离存储）不串档 --------------------------------
 const m2 = new Map();
 const storage2 = {getItem:k => m2.has(k) ? m2.get(k) : null, setItem:(k,v) => m2.set(k,String(v)), removeItem:k => m2.delete(k)};
 C.monthlyRecord('cn', result, {storage: storage2, passGate: undefined, familyId: 'fam-A'});
-assert.equal([...m.keys()].filter(k=>k==='v6-cn-monthly-exam-v1').length, 1);
-assert.equal([...m2.keys()].filter(k=>k==='v6-cn-monthly-exam-v1').length, 1);
+assert.ok([...m.keys()].some(k=>k==='v6-cn-monthly-exam-v1:2026-11:fam-A'), 'fam-A 命名空间存在');
+assert.ok([...m.keys()].some(k=>k==='v6-cn-monthly-exam-v1:2026-11:fam-B'), 'fam-B 命名空间存在');
+assert.equal([...m.keys()].filter(k=>k==='v6-cn-monthly-exam-v1').length, 0, '不得写裸 key');
+assert.ok([...m2.keys()].some(k=>k.endsWith(':fam-A')), '新设备独立存储不串档');
+assert.equal([...m2.keys()].filter(k=>k==='v6-cn-monthly-exam-v1').length, 0, '不得写裸 key');
 ok('换设备使用独立隔离存储，月测成绩不串档');
 
 const best = C.weeklyGateView([{cn:6,ma:5,en:4,sc:6},{cn:4,ma:6,en:6,sc:5}], [{subject:'英语',correct:5}]);

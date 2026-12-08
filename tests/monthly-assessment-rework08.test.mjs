@@ -53,10 +53,15 @@ test('R8-2 两日同科不串：day2 与 day4 语文题集合不同且不混',()
 });
 
 test('R8-3 英语走原测评提交路径，候选页不复制英语题目',()=>{
+  // RESUME-09-A 强化契约：英语不得用月测卷加 ?learningDay= 参数冒充指定日课程；
+  // 必须用 english-day-bank 真实指定日课程题作答，再走 course-attempt.finish({subject:'英语',assessmentOnly:true})。
+  // 旧断言要求 ?learningDay= URL 跳转，已被"不使用月测卷加 learningDay 参数冒充"的契约取代。
   const html=readFileSync(path.join(ROOT,'v6','makeup-assessment.html'),'utf8');
   assert.match(html,/subject==='en'/, '存在英语分支');
-  assert.match(html,/english-monthly-assessment\.html\?learningDay=/,'英语带 learningDay 回写指定日');
-  assert.match(html,/course-attempt\.finish\(\{subject:'英语'/, '英语走原 course-attempt 提交路径');
+  assert.match(html,/V6_ENGLISH_DAY_BANK/, '英语使用真实 english-day-bank 指定日课程题');
+  assert.match(html,/V6CourseAttempt\.finish\(\{subject:'英语'/, '英语走原 course-attempt.finish 提交路径');
+  assert.match(html,/assessmentOnly:true/, '英语 assessmentOnly=true：day=0、只留本机');
+  assert.ok(!/english-monthly-assessment\.html\?learningDay=/.test(html), '不得用 ?learningDay= 月测卷冒充指定日课程');
   assert.equal(C.makeupQuestionsForDay('en',2).length,0,'英语不在候选页复制题目');
 });
 

@@ -87,7 +87,10 @@ ok('12/1 补完立即开放原月份月测；未补完继续学习');
 // ===== 跨月补课清单含真实入口链接 =====
 const rem = C.crossMonthRemaining(schedule,[],dec1,{state:partial,schedule});
 assert.equal(rem.source,'v6-store');
-assert.ok(rem.remaining.every(r => r.makeupUrl && r.makeupUrl.includes('day-')));
+// REWORK-07 强化契约：入口指向真实可运行补课页 ./makeup-assessment.html?day=N&subject=X，
+// 旧 '#day-XX' 锚点在隔离候选目录不存在，已被真实 URL 取代。
+assert.ok(rem.remaining.every(r => r.makeupUrl && r.makeupUrl.includes('makeup-assessment.html?day=')));
+assert.ok(rem.remaining.every(r => r.makeupUrl && r.makeupUrl.includes('subject=')));
 assert.equal(rem.remaining.some(r => r.subject==='en' && r.day===1),true,'未达标英语课次应出现在补课清单');
 ok('补课清单逐课列出并可点击进入既有学习记录入口');
 
