@@ -1,0 +1,100 @@
+{
+  "tool": "playwright (本机既有) + chromium-1148 (本机既有)",
+  "startedAt": "2026-12-08T02:15:02.360Z",
+  "checks": [
+    {
+      "name": "B1-NO-FAMILY-LOCK",
+      "pass": true,
+      "detail": "流程初始化失败：NO_FAMILY；已锁定，不进入补课/月测。"
+    },
+    {
+      "name": "B1-FAIL-CLOSED-SCORES",
+      "pass": true,
+      "detail": "因初始化失败拒绝读取/保存成绩（fail-closed）。"
+    },
+    {
+      "name": "B1-ALL-NAV-DISABLED",
+      "pass": true,
+      "detail": "[{\"disabled\":true,\"gate\":\"locked\"},{\"disabled\":true,\"gate\":\"locked\"},{\"disabled\":true,\"gate\":\"locked\"},{\"disabled\":true,\"gate\":\"locked\"}]"
+    },
+    {
+      "name": "B2-RENDERED-AFTER-INIT",
+      "pass": true,
+      "detail": "跨月回写：推送 0 条 / 恢复 0 条；上月剩余 60 个课次；未完成，继续补课。；页面模式=LEARNING_DAY（周测独立；80% 闸门/最佳覆盖不变；月测阈值未定）。"
+    },
+    {
+      "name": "B2-NAV-RELEASED",
+      "pass": true,
+      "detail": "[{\"disabled\":false,\"gate\":null},{\"disabled\":false,\"gate\":null},{\"disabled\":false,\"gate\":null},{\"disabled\":false,\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null},{\"gate\":null}]"
+    },
+    {
+      "name": "B2-REMAKEUP-REAL-LINKS",
+      "pass": true,
+      "detail": "[{\"href\":\"./makeup-assessment.html?day=1&subject=en\",\"family\":\"iso-family-reviewj-browser\",\"key\":\"2026-11-01-en\"},{\"href\":\"./makeup-assessment.html?day=1&subject=sc\",\"family\":\"iso-family-reviewj-browser\",\"key\":\"2026-11-01-sc\"},{\"href\":\"./makeup-assessment.html?day=2&subject=cn\",\"family\":\"iso-family-reviewj-browser\",\"key\":\"2026-11-02-cn\"}]"
+    },
+    {
+      "name": "B2-REAL-COVERAGE",
+      "pass": true,
+      "detail": "全月逐日题量：全部覆盖；题源=真实课程题库（语数科），英语=原卷。"
+    },
+    {
+      "name": "B2-GATEWAY-USED",
+      "pass": true,
+      "detail": "push=1 pull=1"
+    },
+    {
+      "name": "B3-PRODUCTION-GATEWAY-FAIL-CLOSED",
+      "pass": true,
+      "detail": "跨月回写：隔离网关不可用（fail-closed，只读本机）；上月剩余 未知 个课次；未完成，继续补课。；页面模式=LEARNING_DAY（周测独立；80% 闸门/最佳覆盖不变；月测阈值未定）。"
+    },
+    {
+      "name": "B3-ZERO-NETWORK-TO-PROD-PATH",
+      "pass": true,
+      "detail": "before=4 after=4"
+    },
+    {
+      "name": "B3-NO-OLD-LOGIC-FALLBACK",
+      "pass": true,
+      "detail": "跨月回写：隔离网关不可用（fail-closed，只读本机）；上月剩余 未知 个课次；未完成，继续补课。；页面模式=LEARNING_DAY（周测独立；80% 闸门/最佳覆盖不变；月测阈值未定）。"
+    },
+    {
+      "name": "B4-NOT-READY-REJECT",
+      "pass": true,
+      "detail": "{\"ok\":false,\"stage\":\"init\",\"reason\":\"INIT_REJECTED\"}"
+    },
+    {
+      "name": "B4-READY-SCI-5OF6",
+      "pass": true,
+      "detail": "{\"ok\":true,\"passGate\":0.8,\"pass\":true,\"count\":2}"
+    },
+    {
+      "name": "B4-LOW-SCORE-NO-PASS",
+      "pass": true,
+      "detail": "{\"ok\":true,\"pass\":false,\"passGate\":0.8,\"lowDay\":1}"
+    },
+    {
+      "name": "B4-ENGLISH-EXISTING-PAPER",
+      "pass": true,
+      "detail": "{\"ok\":false,\"reason\":\"ENGLISH_EXISTING_PAPER\"}"
+    },
+    {
+      "name": "NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r21_v6\\evidence\\v6-monthly-dom-B1-no-family.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r21_v6\\evidence\\v6-monthly-dom-B2-init-rendered.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r21_v6\\evidence\\v6-monthly-dom-B4-guarded-submit.png"
+  ],
+  "errors": [],
+  "gateway": {},
+  "summary": {
+    "total": 16,
+    "pass": 16,
+    "fail": 0,
+    "allPass": true
+  },
+  "finishedAt": "2026-12-08T02:15:04.445Z"
+}

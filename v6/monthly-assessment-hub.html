@@ -58,7 +58,8 @@ const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId:
 wiring.coverage = wiring.fullMonthQuestionCounts();
 // REVIEW-I: 先把导航闸门装上（禁用所有 .primary），再 await initHub，完成后唯一渲染；
 // 无家庭身份/网关不可用时 initHub 返回 fail-closed 结果，renderHubAfterInit 明确锁定，不回退旧逻辑。
-installRenderGate(document);
+// REVIEW-J FIX: renderHubAfterInit 内部已安装唯一闸门；此处不再重复安装，
+// 否则第二道闸门把首道闸门的 disabled=true 当作 prev 状态，成功 release 后导航仍禁用。
 const initPromise = (!fid) ? Promise.resolve({ ok: false, reason: 'NO_FAMILY' }) : wiring.initHub();
 wiring.hubInit = initPromise.catch(e => ({ ok: false, reason: String(e && e.message || e) }));
 // 未等 initHub 完成前不渲染锁态/链接；完成后按真实结果一次性渲染（成功释放，失败锁定）。

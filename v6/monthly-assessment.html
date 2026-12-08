@@ -67,7 +67,8 @@ submit.onclick=()=>{
  const exp=document.createElement('div');exp.className='exp';exp.textContent='解析（'+item.point+'）：'+item.explain;box.append(exp);out.append(box)});
  if(window.parent!==window)window.parent.postMessage({type:'v6-monthly-assessment-complete',version:1,subject,record:saved.record||null,preview},location.origin);
  out.scrollIntoView({behavior:'smooth'});
- });host.append(submit);
+ });
+};host.append(submit);
 })();</script><script src="./course-attempt.js?v=20261127-four-score-v1"></script><script type="module">
 // REVIEW-H / P0-2: 真实接线（隔离候选，不写生产）。不仅挂载入口，还【实际调用】流程函数：
 // 交卷走 V6Flow.submitCourseAttempt、hub 先跨月恢复再判锁、全月逐日题量/科学指定日非空/英语跳转。
