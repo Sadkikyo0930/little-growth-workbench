@@ -227,8 +227,27 @@ await T('entry defaults deny without isolated flag or with invalid gateway', asy
   assert.equal(requests.length, n, 'disabled paths issue zero requests');
 });
 
+await T('real isolated entry fails closed without durable medium (REVIEW-J contract)', async () => {
+  clearQueue();
+  const prev = globalThis.__v6IsoDurable;
+  delete globalThis.__v6IsoDurable;
+  globalThis.location.search = '?d=r5dev_isolated_test_0001&isolated=1&gw=' +
+    encodeURIComponent(BASE) + '&family=little-growth-family-isolated';
+  const blocked = await entry.startIsolatedFragmentBootstrap();
+  assert.equal(blocked.status, 'DISABLED');
+  assert.equal(blocked.reason, 'DURABLE_REQUIRED_BOOT_BLOCKED');
+  if (prev !== undefined) globalThis.__v6IsoDurable = prev;
+});
+
 await T('real isolated entry wires startup, retry hooks and garage refresh event', async () => {
   clearQueue();
+  // REVIEW-J 起真实入口强制 durable（缺则失败关闭）；本用例注入测试用 durable 介质。
+  const durableMap = new Map();
+  globalThis.__v6IsoDurable = {
+    getItem: (k) => (durableMap.has(k) ? durableMap.get(k) : null),
+    setItem: (k, v) => { durableMap.set(k, String(v)); },
+    removeItem: (k) => { durableMap.delete(k); },
+  };
   globalThis.location.search = '?d=r5dev_isolated_test_0001&isolated=1&gw=' +
     encodeURIComponent(BASE) + '&family=little-growth-family-isolated';
   let events = 0;

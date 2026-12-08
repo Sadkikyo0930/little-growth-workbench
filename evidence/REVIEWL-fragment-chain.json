@@ -1,0 +1,205 @@
+{
+  "task": "AGO-WB-REAL-002 REVIEW-L item2 — fragment real chain 3→4 in real browser",
+  "generatedAt": "2026-12-08T10:09:20.606Z",
+  "fixture": {
+    "origin": "http://127.0.0.1:0",
+    "seed": "iso-seed-2",
+    "stateFile": "E:\\塔防\\.workbuddy\\tmp\\r28_v6_frag\\evidence\\REVIEWL-fragment-chain-state.json",
+    "rules": {
+      "dropPercent": 60,
+      "dailyCap": 2,
+      "pity": 5
+    }
+  },
+  "libHashes": {
+    "fragment-real-chain-acceptance.html": 13101,
+    "course-attempt.js": 16721,
+    "r5/fragment-isolated-entry.mjs": 4704,
+    "r5/fragment-isolated-gateway.mjs": 5415,
+    "r5/fragment-isolation-guard.mjs": 5089,
+    "r5/fragment-isolated-storage.mjs": 3149,
+    "r5/fragment-isolated-persistent-storage.mjs": 10211,
+    "r5/fragment-reconcile-bootstrap.mjs": 6971,
+    "r5/reward-hook.mjs": 6545,
+    "r5/fragment-client.mjs": 8256,
+    "r5/fragment-contract.mjs": 1137,
+    "r5/member-fragments.mjs": 8546,
+    "r5/fragment-reward.mjs": 12544,
+    "r5/config.mjs": 1370,
+    "r5/weekly-goal.mjs": 2745,
+    "r5/identity.mjs": 7322,
+    "r5/catalog.mjs": 4293,
+    "r5/attempt-upload-policy.mjs": 12813,
+    "r5/rdb-client.mjs": 6832,
+    "r5sync/r5-family-sync.mjs": 16450
+  },
+  "pass": 8,
+  "total": 8,
+  "results": [
+    {
+      "id": "L-CHAIN-1 隔离入口启动 + 车库显示服务端权威 3 片",
+      "pass": true,
+      "detail": {
+        "init": "OK",
+        "garage": {
+          "fragments": {
+            "frag_common": 3
+          },
+          "localFragments": {
+            "frag_common": 3
+          },
+          "written": {
+            "written": 13,
+            "skipped": false,
+            "birthday_excluded": true
+          },
+          "revision": 1,
+          "pity": 0,
+          "daily": {
+            "day": "9",
+            "normal": 0,
+            "rare": 0,
+            "cap": 2,
+            "remaining": 2
+          }
+        },
+        "errors": [
+          "console:Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    },
+    {
+      "id": "L-CHAIN-2/3 真实学习完成 + 服务端派生完成态",
+      "pass": true,
+      "detail": {
+        "status": "OK",
+        "recordId": "v6c-r5dev_chain_001-complete-语文-d9-1796724558806",
+        "queued": true
+      }
+    },
+    {
+      "id": "L-CHAIN-4 服务端按 60%/上限2/保底5 判定并 +1（3→4）",
+      "pass": true,
+      "detail": {
+        "claim": {
+          "roll": 8,
+          "drop": true,
+          "pity_before": 0,
+          "pity_hit": false
+        },
+        "fragments": {
+          "frag_common": 4
+        },
+        "daily": {
+          "day": "9",
+          "normal": 1
+        },
+        "pity": 0
+      }
+    },
+    {
+      "id": "L-CHAIN-5 我的车库刷新（赛车仓真实 readLocalSave）= 4/12",
+      "pass": true,
+      "detail": {
+        "localFragments": {
+          "frag_common": 4
+        },
+        "written": {
+          "written": 13,
+          "skipped": false,
+          "birthday_excluded": true
+        }
+      }
+    },
+    {
+      "id": "L-CHAIN-6 同一记录重复结算幂等（余额仍 4）",
+      "pass": true,
+      "detail": {
+        "fragments": {
+          "frag_common": 4
+        },
+        "runSettled": 0
+      }
+    },
+    {
+      "id": "L-CHAIN-7 服务端文件持久化：进程重启 + 新上下文仍 4 片",
+      "pass": true,
+      "detail": {
+        "init": "OK",
+        "garage": {
+          "fragments": {
+            "frag_common": 4
+          },
+          "localFragments": {
+            "frag_common": 4
+          },
+          "written": {
+            "written": 13,
+            "skipped": false,
+            "birthday_excluded": true
+          },
+          "revision": 2,
+          "pity": 0,
+          "daily": {
+            "day": "9",
+            "normal": 1,
+            "rare": 0,
+            "cap": 2,
+            "remaining": 1
+          }
+        },
+        "stateBytes": 6082
+      }
+    },
+    {
+      "id": "L-CHAIN-8a 缺 durable 必须失败关闭（DURABLE_REQUIRED_BOOT_BLOCKED）",
+      "pass": true,
+      "detail": {
+        "init": "DISABLED",
+        "reason": "DURABLE_REQUIRED_BOOT_BLOCKED"
+      }
+    },
+    {
+      "id": "L-CHAIN-8b 无隔离参数 → DISABLED 且生产零请求",
+      "pass": true,
+      "detail": {
+        "status": "DISABLED",
+        "prodRequests": 0,
+        "fixtureProdHits": 0,
+        "byPath": {
+          "/fragment-real-chain-acceptance.html": 3,
+          "/course-attempt.js": 3,
+          "/r5/fragment-isolated-entry.mjs": 3,
+          "/r5/fragment-isolated-gateway.mjs": 3,
+          "/r5/reward-hook.mjs": 3,
+          "/r5/fragment-client.mjs": 3,
+          "/r5sync/r5-family-sync.mjs": 3,
+          "/r5/fragment-reconcile-bootstrap.mjs": 3,
+          "/r5/fragment-isolated-storage.mjs": 3,
+          "/r5/fragment-isolated-persistent-storage.mjs": 3,
+          "/r5/config.mjs": 3,
+          "/r5/fragment-isolation-guard.mjs": 3,
+          "/r5/member-fragments.mjs": 3,
+          "/r5/fragment-contract.mjs": 3,
+          "/r5/fragment-reward.mjs": 3,
+          "/r5/identity.mjs": 3,
+          "/r5/catalog.mjs": 3,
+          "/isolated-r5/v1/racing/fragment/pending-list": 1,
+          "/isolated-r5/v1/racing/save/get": 1,
+          "/favicon.ico": 1,
+          "/isolated-r5/storage/set": 13
+        }
+      }
+    }
+  ],
+  "screenshots": [
+    "REVIEWL-fragment-chain-3to4.png",
+    "REVIEWL-fragment-chain-after-restart.png"
+  ],
+  "honestLimits": [
+    "服务端为隔离 fixture；生产 r5_reward_config 与云函数实现不可见 = null，不对生产算法宣称等价",
+    "客户端模块（course-attempt / reward-hook / fragment-client / 赛车 r5-family-sync）为仓库原文逐字节复制",
+    "随机源由 seed 注入以便复现边界；真实生产概率与配置未验证",
+    "真机 Safari/PWA 未验证 = null"
+  ]
+}

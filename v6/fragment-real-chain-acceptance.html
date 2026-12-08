@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>真实链路验收 · 学习完成 → 碎片结算 → 我的车库（隔离）</title>
+<!-- 隔离适配（classic，先于任何 module import）：
+     1) fetch 默认拒绝，只有显式 arm 后放行 /isolated-r5/ 回环地址；
+     2) localStorage 换成独立命名空间 iso:<family>:，正式存储零触碰（config.mjs 导入期会写 r5_family）；
+     3) durable 介质（sessionStorage 支撑）供隔离启动入口的 outbox 写穿；?nodurable=1 时不注入，
+        用于验证「缺持久介质必须失败关闭」的既有契约。 -->
+<script>
+(function () {
+  var g = globalThis, native = g.fetch;
+  var state = { armed: false, allowedBase: '', native: native, denied: [] };
+  function err(d) { var e = new Error('ISOLATED_GATEWAY_DENIED' + (d ? ':' + d : '')); e.code = 'ISOLATED_GATEWAY_DENIED'; return e; }
+  var guard = {
+    state: state,
+    isArmed: function () { return state.armed === true; },
+    allowedBase: function () { return state.allowedBase; },
+    assertArmed: function () { if (state.armed !== true) throw err('NOT_ARMED'); },
+    arm: function (b) { state.allowedBase = String(b || ''); state.armed = true; },
+    disarm: function () { state.armed = false; state.allowedBase = ''; },
+    defaultFetch: function (input, init) {
+      if (state.armed !== true) { state.denied.push(String((input && input.url) || input || '')); return Promise.reject(err('NOT_ARMED')); }
+      var u = String((input && input.url) || input || '');
+      if (u.indexOf(state.allowedBase) !== 0) { state.denied.push(u); return Promise.reject(err('URL_NOT_ALLOWED')); }
+      return native.call(g, input, init);
+    }
+  };
+  g.fetch = guard.defaultFetch;
+  g.__v6IsolationGuard = guard;
+
+  try {
+    var p = new URLSearchParams(g.location && g.location.search || '');
+    if (p.get('isolated') === '1' && p.get('family')) {
+      var fam = p.get('family');
+      var store = new Map();
+      var prefix = 'iso:' + fam + ':';
+      var scoped = {
+        _family: fam, _prefix: prefix,
+        get length() { return store.size; },
+        key: function (i) { var ks = Array.from(store.keys()); return ks[Number(i)] || null; },
+        getItem: function (k) { var f = prefix + String(k); return store.has(f) ? store.get(f) : null; },
+        setItem: function (k, v) { store.set(prefix + String(k), String(v)); },
+        removeItem: function (k) { store.delete(prefix + String(k)); },
+        clear: function () { store.clear(); },
+        _snapshot: function () { var o = {}; store.forEach(function (v, k) { o[k] = v; }); return o; }
+      };
+      if (!g.__v6FormalLocalStorage) g.__v6FormalLocalStorage = g.localStorage;
+      // 真实浏览器里 window.localStorage 是原型上的 getter（只读），直接赋值会静默失败；
+      // 这里用 defineProperty 在实例上遮蔽，使隔离命名空间真正生效（否则会落到正式键）。
+      try {
+        Object.defineProperty(g, 'localStorage', { value: scoped, configurable: true, writable: true });
+      } catch (e) { g.localStorage = scoped; }
+
+      // durable 介质：sessionStorage（同标签刷新仍在），不写正式 localStorage。
+      if (p.get('nodurable') !== '1') {
+        g.__v6IsoDurable = {
+          getItem: function (k) { try { return g.sessionStorage.getItem(k); } catch (e) { return null; } },
+          setItem: function (k, v) { try { g.sessionStorage.setItem(k, String(v)); } catch (e) { throw new Error('DURABLE_WRITE_FAILED'); } },
+          removeItem: function (k) { try { g.sessionStorage.removeItem(k); } catch (e) { /* noop */ } }
+        };
+      }
+    }
+  } catch (e) { /* 参数异常：后续 start 会 DISABLED */ }
+})();
+</script>
+<style>
+  :root { color-scheme: light; }
+  body { font: 15px/1.65 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    margin: 0; padding: 18px 20px 28px; color: #12324d; background: #f4f8fb; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  .sub { color: #4a6b85; font-size: 13px; margin-bottom: 14px; }
+  .panel { background: #fff; border: 1px solid #d5e4ef; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .panel h2 { font-size: 15px; margin: 0 0 10px; color: #0d3a5c; }
+  #garageCount { font-size: 30px; font-weight: 800; color: #b8532a; }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #e2edf4; }
+  .row:last-child { border-bottom: 0; }
+  .bar { height: 8px; background: #e8f1f7; border-radius: 6px; overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; background: #2f80c9; width: 0; transition: width .25s; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .ok { background: #e3f6e9; color: #1d6b3a; }
+  .warn { background: #fff2dc; color: #8a5a12; }
+  .bad { background: #fde8e6; color: #8d2a20; }
+  button { padding: 9px 14px; margin: 4px 6px 4px 0; border-radius: 10px; border: 1px solid #7aa9c9; background: #fff; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  pre { background: #0f2338; color: #d6e6f5; padding: 12px; border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.5; margin: 0; }
+  code { background: #eaf2f8; padding: 1px 5px; border-radius: 5px; }
+</style>
+</head><body>
+<h1>真实链路验收：学习完成 → 服务端派生完成态 → 碎片结算 → 我的车库刷新</h1>
+<div class="sub">隔离回环 fixture 服务端；生产网关与正式家庭默认拒绝。URL 必须带 <code>?isolated=1&amp;gw=…/isolated-r5&amp;family=…&amp;d=…</code></div>
+
+<div class="panel">
+  <h2>① 我的车库（读取路径 = 赛车仓真实 <code>readLocalSave</code>，余额来自服务端 <code>save/get</code>）</h2>
+  <div>碎片（普通）：<span id="garageCount">—</span> 片 <span id="garageState" class="badge warn">未启用</span></div>
+  <div id="garageRows"></div>
+</div>
+
+<div class="panel">
+  <h2>② 真实学习完成（真实 <code>V6CourseAttempt.finish</code>，写入真实本机成绩键）</h2>
+  <button id="btnComplete" disabled>完成一节语文课（6 题 / 5 对）</button>
+  <button id="btnRefresh" disabled>刷新车库</button>
+  <div id="studyState" class="badge warn">未启用</div>
+</div>
+
+<div class="panel">
+  <h2>③ 执行日志</h2>
+  <pre id="log">等待启动…</pre>
+</div>
+
+<script src="./course-attempt.js"></script>
+<script type="module">
+import { startIsolatedFragmentBootstrap, isolationStatus } from './r5/fragment-isolated-entry.mjs';
+import { assertIsolatedArmed } from './r5/fragment-isolated-gateway.mjs';
+import { enqueuePending, QUEUE_KEY, SEEN_KEY } from './r5/reward-hook.mjs';
+import { loadState, buildProgress } from './r5/fragment-client.mjs';
+// 赛车仓真实客户端（逐字节复制，未修改）：我的车库读取/写回路径。
+import { readLocalSave, writeLocalSave } from './r5sync/r5-family-sync.mjs';
+
+const $ = (id) => document.getElementById(id);
+const logLines = [];
+const log = (m, v) => {
+  const line = { at: new Date().toISOString(), step: m, ...(v === undefined ? {} : { value: v }) };
+  logLines.push(line);
+  if ($('log')) $('log').textContent = JSON.stringify(logLines.slice(-14), null, 2);
+};
+const badge = (el, text, kind) => { el.textContent = text; el.className = 'badge ' + (kind || 'warn'); };
+
+const NEED = { frag_common: 12, frag_rare: 8 };   // 生产目录：雷霆破晓 12 片 / 秋名疾影 8 片（稀有）
+const NAME = { frag_common: '普通碎片（雷霆破晓）', frag_rare: '稀有碎片（秋名疾影）' };
+
+function renderGarage(fragments) {
+  const common = Number(fragments.frag_common || 0);
+  $('garageCount').textContent = String(common);
+  badge($('garageState'), common > 3 ? '已刷新 +1' : '云端真值', common > 3 ? 'ok' : 'warn');
+  const rows = Object.keys(NEED).map(id => {
+    const have = Number(fragments[id] || 0);
+    const need = NEED[id];
+    const pct = Math.min(100, Math.round(have / need * 100));
+    return '<div class="row"><span>' + NAME[id] + '</span><b>' + have + ' / ' + need + '</b></div>'
+      + '<div class="bar"><i style="width:' + pct + '%"></i></div>';
+  }).join('');
+  $('garageRows').innerHTML = rows;
+}
+
+let api = null;
+
+async function garageSync(source) {
+  assertIsolatedArmed();
+  const state = await loadState();                       // 真实 fragment-client：服务端权威
+  // 赛车仓真实写回：只写 items/fragments 两键（正式实现同样只处理这两键）。
+  const written = writeLocalSave(localStorage, { fragments: state.fragments, items: state.items || {} });
+  const local = readLocalSave(localStorage);            // 车库真实读取路径
+  renderGarage(local.fragments);
+  log('garage(' + source + ')', { fragments: state.fragments, written, localFragments: local.fragments,
+    revision: state.revision, pity: state.pity_points, daily: state.daily });
+  return { fragments: state.fragments, localFragments: local.fragments, written,
+    revision: state.revision, pity: state.pity_points, daily: state.daily };
+}
+
+/** 真实学习完成：调用生产 course-attempt.js 的 finish（真实本机成绩落盘 + 真实记录键）。 */
+function finishCourse(attemptId) {
+  const answers = Array.from({ length: 6 }, (_, i) => ({ index: i, correct: i < 5 }));
+  const r = window.V6CourseAttempt.finish({ subject: '语文', learningDay: 9, total: 6,
+    answers, attemptId, source: 'isolation-acceptance' });
+  log('course-attempt.finish', { ok: r.ok, saved: r.saved, id: r.id, correct: r.correct, total: r.total,
+    rate: r.entry && r.entry.rate, reason: r.reason || null });
+  return r;
+}
+
+/** 服务端派生完成态（生产桥 r5-bridge.js:2195-2203 的等价调用；客户端不自造 record_id）。 */
+async function deriveCompletion(attemptId) {
+  assertIsolatedArmed();
+  const dev = new URLSearchParams(location.search).get('d') || '';
+  const gw = globalThis.__v6IsolationGuard.allowedBase();
+  const res = await fetch(gw + '/rpc/r5_child_complete_course', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-r5-device': dev },
+    body: JSON.stringify({ family_id: new URLSearchParams(location.search).get('family') || '',
+      p_family_id: new URLSearchParams(location.search).get('family') || '',
+      p_subject: '语文', p_day: 9, p_attempt_id: attemptId }), redirect: 'error',
+  });
+  const json = await res.json();
+  log('server derive completion', json);
+  return json;
+}
+
+async function complete(attemptId) {
+  try {
+    const fin = finishCourse(attemptId);
+    if (!fin.ok) return { status: 'FINISH_FAILED', reason: fin.reason };
+    const comp = await deriveCompletion(attemptId);
+    if (!comp || comp.completed !== true || !comp.record_id) return { status: 'COMPLETION_NOT_DERIVED', comp };
+    const queued = enqueuePending(comp.record_id);        // 生产 spool 等价入队（真实 reward-hook）
+    log('enqueuePending', { recordId: comp.record_id, queued,
+      queue: JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]') });
+    const run = await api.run({ reason: 'learning-complete' });
+    log('bootstrap run', run);
+    const g = await garageSync('after-claim');
+    badge($('studyState'), run.status === 'OK' ? '结算完成' : String(run.status), run.status === 'OK' ? 'ok' : 'warn');
+    return { status: run.status, recordId: comp.record_id, queued, run, garage: g };
+  } catch (e) {
+    const err = String(e && e.code || e && e.message || e);
+    badge($('studyState'), err, 'bad');
+    log('complete error', err);
+    return { status: 'ERROR', error: err };
+  }
+}
+
+async function init() {
+  const r = await startIsolatedFragmentBootstrap();
+  log('startIsolatedFragmentBootstrap', r);
+  if (r.status !== 'OK') { badge($('garageState'), r.reason || r.status, 'bad'); return { status: r.status, raw: r }; }
+  api = globalThis.__v6FragmentIsolation;
+  badge($('garageState'), '隔离服务已连接', 'ok');
+  $('btnComplete').disabled = false;
+  $('btnRefresh').disabled = false;
+  const g = await garageSync('init');
+  return { status: 'OK', identity: r.identity, garage: g, isolation: isolationStatus() };
+}
+
+$('btnComplete').onclick = () => { complete('accept-attempt-' + Date.now()).catch(e => log('btn error', String(e))); };
+$('btnRefresh').onclick = () => { garageSync('manual').catch(e => log('refresh error', String(e))); };
+
+globalThis.__chain = {
+  init, complete, refresh: () => garageSync('manual'),
+  finishOnly: (id) => finishCourse(id),
+  state: () => ({ isolation: isolationStatus(),
+    queue: JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'),
+    seen: JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'),
+    garage: readLocalSave(localStorage).fragments, log: logLines }),
+};
+
+// 自动启动（仅隔离参数齐全时；否则 DISABLED，不触生产）。
+globalThis.__chainReady = init().catch(e => { log('init error', String(e)); return { status: 'INIT_THROW', error: String(e) }; });
+</script>
+</body></html>
