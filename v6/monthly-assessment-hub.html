@@ -8,6 +8,8 @@
 <!-- REWORK-05: 家长阈值设置入口移除（V6 规范未定义阈值，保持 undefined）；不提供任何未认证输入。 -->
 </main><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./real-course-coverage.js"></script><script src="./monthly-assessment-core.js"></script>
 <script>(function(){'use strict';const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,$=id=>document.getElementById(id);
+// REVIEW-I: 原 IIFE 保留静态试卷/覆盖展示，但锁态与补课链接不再在此渲染；
+// 统一交给下方 module 的 renderHubAfterInit 在跨月恢复完成后唯一渲染（失败即锁定）。
 const grid=$('papers');
 ['cn','ma','en','sc'].forEach(id=>{const s=D.subjects[id],card=document.createElement('div');card.className='card';
 const h=document.createElement('h3');h.textContent=s.name;card.append(h);
@@ -20,6 +22,8 @@ if(CV){const cv=$('coverage');cv.replaceChildren();
 ['cn','ma','sc'].forEach(id=>{const rows=CV.coverage.filter(x=>x.subject===id);
 const p=document.createElement('p');p.textContent=D.subjects[id].name+'：'+rows.length+' 个排课日，真实题 '+rows.filter(x=>x.status==='COVERED').length+' 日，补齐 '+rows.filter(x=>x.status==='FILLED').length+' 日，仍缺 '+rows.filter(x=>x.status==='GAP').length+' 日；来源按日逐条标注（语文缺口取 v6/chinese-daily-questions.js）。';cv.append(p);});
 $('coverageGap').textContent='未补齐缺口：'+(CV.remainingGaps||[]).length+' 条'+(CV.rule?'；规则：'+CV.rule:'');}
+// REVIEW-I: 下面静态展示家庭身份/成绩（只读本机，不渲染锁态或补课链接）；
+// 锁态、补课链接、跨月状态一律由 module 的 renderHubAfterInit 在 initHub 完成后渲染。
 const familyId=localStorage.getItem('v6-family-id')||null;
 if(!familyId){$('scores').textContent='未识别家庭身份：拒绝读取/保存月测成绩。';$('makeup').textContent='未识别家庭身份，补课记录不加载。';return;}
 // REWORK-06: 绑定本机家庭作用域，补课回写前由 core 校验，防止混入其他家庭记录。
@@ -27,21 +31,23 @@ localStorage.setItem('v6-family-scope:active',familyId);
 const scores=C.readMonthlyScores(localStorage,familyId,D.month||'2026-11');
 if(scores.error){$('scores').textContent='家庭身份无效：拒绝读取（'+scores.error+'）。';}
 else $('scores').textContent=['cn','ma','en','sc'].map(id=>{const r=scores[id];return D.subjects[id].name+'：'+(r?(r.score+'/100（'+r.correct+'/'+r.total+'）'):'未测评')}).join('；');
-const lock=C.assessmentDayLocked(new Date(),{schedule:window.V6_NOV_SCHEDULE,storage:localStorage});
-const remaining=C.crossMonthRemaining(window.V6_NOV_SCHEDULE,[],new Date(),{schedule:window.V6_NOV_SCHEDULE,storage:localStorage});
-const box=$('makeup');box.replaceChildren();
-(remaining.remaining||[]).forEach(row=>{const line=document.createElement('div');line.className='makeup';
-const label=document.createElement('span');label.textContent='11月'+row.day+'日 · '+row.subjectCn+' 第'+row.lesson+'课'+(row.replay?'（成绩覆盖重做）':'');
-const link=document.createElement('a');link.className='primary';link.href=row.makeupUrl;link.textContent='进入补课';link.dataset.family=familyId;link.dataset.key=row.key;
-// REWORK-07 / P0-2 紧急阻断修复：点击进入补课只做导航，不再于点击时回写任何学习记录。
-// 完成记录只能由补课测评页真实作答、交卷达既有 80% 后回写；点击/退出均零完成写入。
-line.append(label,link);box.append(line)});
-$('makeupSummary').textContent='完成来源：'+remaining.source+'；'+remaining.month+' 共 '+remaining.remainingCount+' 个课次未完成；周测（周日）'+(lock.weeklyAvailable?'已独立开放':'未到开放日')+'；月测'+(lock.locked?'未解锁（'+(lock.reason==='COURSE_NOT_COMPLETE'?'逐课未达标':'非测评日')+'）':'已解锁');
+$('makeup').textContent='跨月补课：等待初始化完成后渲染…';
+$('makeupSummary').textContent='正在跨月恢复（完成后一次性渲染，失败即锁定）…';
+// REVIEW-I: 补课链接渲染函数只定义、不在此调用；由 module 在 initHub 完成后作为唯一渲染入口调用。
+// 点击进入仍只做导航（row.makeupUrl），不再于点击时回写任何学习记录（REWORK-07 语义不变）。
+window.__V6_RENDER_MAKEUP__=function(remaining,currentFamily){
+ const box=$('makeup');box.replaceChildren();
+ (remaining||[]).forEach(row=>{const line=document.createElement('div');line.className='makeup';
+ const label=document.createElement('span');label.textContent='11月'+row.day+'日 · '+row.subjectCn+' 第'+row.lesson+'课'+(row.replay?'（成绩覆盖重做）':'');
+ const link=document.createElement('a');link.className='primary';link.href=row.makeupUrl;link.textContent='进入补课';link.dataset.family=currentFamily;link.dataset.key=row.key;
+ line.append(label,link);box.append(line)});
+};
 })();</script><script type="module">
 // REVIEW-H / P0-2: 真实接线（隔离候选，不写生产）。不仅挂载入口，还【实际调用】流程函数：
 // 交卷走 V6Flow.submitCourseAttempt、hub 先跨月恢复再判锁、全月逐日题量/科学指定日非空/英语跳转。
 import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
+import { renderHubAfterInit, installRenderGate } from './monthly-flow-render.mjs';
 window.V6MonthlyFlow = V6Flow;
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
 const fid = localStorage.getItem('v6-family-id') || null;
@@ -50,8 +56,17 @@ const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis
 const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
 const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
 wiring.coverage = wiring.fullMonthQuestionCounts();
-if (fid && transport && transport.available === true) {
-  wiring.hubInit = wiring.initHub().catch(e => ({ ok: false, reason: String(e && e.message || e) }));
-}
+// REVIEW-I: 先把导航闸门装上（禁用所有 .primary），再 await initHub，完成后唯一渲染；
+// 无家庭身份/网关不可用时 initHub 返回 fail-closed 结果，renderHubAfterInit 明确锁定，不回退旧逻辑。
+installRenderGate(document);
+const initPromise = (!fid) ? Promise.resolve({ ok: false, reason: 'NO_FAMILY' }) : wiring.initHub();
+wiring.hubInit = initPromise.catch(e => ({ ok: false, reason: String(e && e.message || e) }));
+// 未等 initHub 完成前不渲染锁态/链接；完成后按真实结果一次性渲染（成功释放，失败锁定）。
+renderHubAfterInit({ doc: document, wiring, initPromise: wiring.hubInit,
+  renderMakeup: (rows) => { if (typeof window.__V6_RENDER_MAKEUP__ === 'function') window.__V6_RENDER_MAKEUP__(rows, fid); }
+}).then(r => {
+  wiring.renderResult = r;
+  if (window.__V6_RENDER_HOOK__) window.__V6_RENDER_HOOK__(r);
+});
 if (window.__V6_SUBMIT_HOOK__) window.__V6_SUBMIT_HOOK__(wiring);
 </script></body></html>

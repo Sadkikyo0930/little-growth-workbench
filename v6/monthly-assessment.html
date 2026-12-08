@@ -31,8 +31,17 @@ paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.c
 const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point;box.append(meta);
 const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;box.append(p);
 item.choices.forEach((choice,j)=>{const b=document.createElement('button');b.className='opt';b.type='button';b.textContent=String.fromCharCode(65+j)+'．'+choice;b.onclick=()=>{if(done)return;picks[i]=j;box.querySelectorAll('.opt').forEach((x,k)=>x.classList.toggle('sel',k===j))};box.append(b)});host.append(box)});
-const submit=document.createElement('button');submit.className='primary';submit.textContent='交卷并查看逐题解析';submit.onclick=()=>{
- if(picks.some(x=>x<0)){alert('还有题目未作答');return}done=true;submit.disabled=true;
+const submit=document.createElement('button');submit.className='primary';submit.textContent='交卷并查看逐题解析';
+// REVIEW-I: 交卷前必须等待流程模块初始化完成（initHub Promise），未就绪/初始化失败一律拒绝，
+// 不回退到绕过闸门的旧逻辑。initReady 由 module 脚本赋值；未挂载则保持 false → fail-closed。
+window.__V6_INIT_READY__=false;
+submit.onclick=()=>{
+ if(picks.some(x=>x<0)){alert('还有题目未作答');return}
+ if(!preview && window.__V6_INIT_READY__!==true){
+   const out=document.getElementById('result');out.hidden=false;
+   out.textContent='流程模块未就绪或初始化失败，交卷被拒绝（不回退旧逻辑）；请稍后重试。';return;
+ }
+ done=true;submit.disabled=true;
  const answers=picks.map((v,i)=>v===paper.questions[i].answer);
  const result=C.scorePaper(subject,answers,paper);
  // REWORK-04: passGate 只来自家长本地配置，禁止 URL ?passGate 作为授权来源。
@@ -64,6 +73,7 @@ const submit=document.createElement('button');submit.className='primary';submit.
 // 交卷走 V6Flow.submitCourseAttempt、hub 先跨月恢复再判锁、全月逐日题量/科学指定日非空/英语跳转。
 import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
+import { guardedSubmit } from './monthly-flow-render.mjs';
 window.V6MonthlyFlow = V6Flow;
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
 const fid = localStorage.getItem('v6-family-id') || null;
@@ -72,8 +82,12 @@ const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis
 const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
 const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
 wiring.coverage = wiring.fullMonthQuestionCounts();
-if (fid && transport && transport.available === true) {
-  wiring.hubInit = wiring.initHub().catch(e => ({ ok: false, reason: String(e && e.message || e) }));
-}
+// REVIEW-I: 先等待 initHub 再允许交卷；未就绪/失败一律拒绝（fail-closed），不回退到原 IIFE 的
+// C.submitAndSync 直接交卷（那条路径绕过补课闸门）。补课科目统一走 guardedSubmit → submitMakeupAttempt。
+const initPromise = (!fid) ? Promise.resolve({ ok: false, reason: 'NO_FAMILY' }) : wiring.initHub();
+wiring.hubInit = initPromise.catch(e => ({ ok: false, reason: String(e && e.message || e) }));
+// 交卷闸门：initHub 成功后才置 ready；失败保持 false → 原 IIFE 的 submit 拒绝交卷（fail-closed）。
+wiring.hubInit.then(r => { window.__V6_INIT_READY__ = r && r.ok === true; });
+window.__V6_GUARDED_SUBMIT__ = (args) => guardedSubmit({ wiring, initPromise: wiring.hubInit, args });
 if (window.__V6_SUBMIT_HOOK__) window.__V6_SUBMIT_HOOK__(wiring);
 </script></body></html>
