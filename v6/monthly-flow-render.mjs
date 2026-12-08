@@ -102,7 +102,11 @@ export async function renderHubAfterInit({ doc, wiring, initPromise, text, rende
     '；上月剩余 ' + (recon.remainingCount === undefined ? '未知' : recon.remainingCount) + ' 个课次' +
     (enter ? '；已完成，可进入下月月测。' : '；未完成，继续补课。') +
     '；页面模式=' + mode + '（周测独立；80% 闸门/最佳覆盖不变；月测阈值未定）。');
-  return { rendered: true, locked: false, reason: null, mode, gateBlockedBeforeInit: gate.blocked };
+  // REVIEW-J: 暴露真实 init 的授权上下文，供逐链接键鼠闸门按 mode/lock/enterNextMonthAllowed 授权。
+  // 来自真实 initHub 返回，不在此重算规则、不改 80%/覆盖/阈值。
+  const navContext = { ok: true, mode: (init.mode && typeof init.mode === 'object') ? init.mode : { mode },
+    lock: (init.mode && init.mode.lock) || init.lock || {}, enterNextMonthAllowed: enter };
+  return { rendered: true, locked: false, reason: null, mode, gateBlockedBeforeInit: gate.blocked, navContext };
 }
 
 /**

@@ -14,7 +14,7 @@ const grid=$('papers');
 ['cn','ma','en','sc'].forEach(id=>{const s=D.subjects[id],card=document.createElement('div');card.className='card';
 const h=document.createElement('h3');h.textContent=s.name;card.append(h);
 const meta=document.createElement('p');meta.className='muted';meta.textContent=s.status==='EXISTING_V6_PAPER'?'沿用 V6 现有 20 题英语月测':'按 11 月真实课程新创作 20 题 / 100 分';card.append(meta);
-const a=document.createElement('a');a.className='primary';a.href=s.paper||('./monthly-assessment.html?subject='+id);a.textContent='开始 / 查看月测';card.append(a);
+const a=document.createElement('a');a.className='primary';a.href=s.paper||('./monthly-assessment.html?subject='+id);a.textContent='开始 / 查看月测';a.setAttribute('data-v6-nav','monthly');a.disabled=true;card.append(a);
 grid.append(card)});
 // RESUME-09-D / P0-2: 逐日真实课程覆盖与缺题清单（补齐后展示）
 const CV=window.V6_REAL_COVERAGE;
@@ -39,7 +39,7 @@ window.__V6_RENDER_MAKEUP__=function(remaining,currentFamily){
  const box=$('makeup');box.replaceChildren();
  (remaining||[]).forEach(row=>{const line=document.createElement('div');line.className='makeup';
  const label=document.createElement('span');label.textContent='11月'+row.day+'日 · '+row.subjectCn+' 第'+row.lesson+'课'+(row.replay?'（成绩覆盖重做）':'');
- const link=document.createElement('a');link.className='primary';link.href=row.makeupUrl;link.textContent='进入补课';link.dataset.family=currentFamily;link.dataset.key=row.key;
+ const link=document.createElement('a');link.className='primary';link.href=row.makeupUrl;link.textContent='进入补课';link.dataset.family=currentFamily;link.dataset.key=row.key;link.setAttribute('data-v6-nav','makeup');
  line.append(label,link);box.append(line)});
 };
 })();</script><script type="module">
@@ -48,7 +48,11 @@ window.__V6_RENDER_MAKEUP__=function(remaining,currentFamily){
 import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
 import { renderHubAfterInit, installRenderGate } from './monthly-flow-render.mjs';
+import { installNavGuard } from './monthly-nav-guard.mjs';
 window.V6MonthlyFlow = V6Flow;
+// REVIEW-J: 逐链接键鼠导航闸门——a.disabled 非原生、pointer-events 不防键盘、release≠业务解锁。
+// 捕获期 click/keydown 双通道拦截，按真实 init 的 mode/lock/enterNextMonthAllowed 逐链接授权。
+const navGuard = installNavGuard({ doc: document });
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
 const fid = localStorage.getItem('v6-family-id') || null;
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
@@ -67,6 +71,11 @@ renderHubAfterInit({ doc: document, wiring, initPromise: wiring.hubInit,
   renderMakeup: (rows) => { if (typeof window.__V6_RENDER_MAKEUP__ === 'function') window.__V6_RENDER_MAKEUP__(rows, fid); }
 }).then(r => {
   wiring.renderResult = r;
+  // REVIEW-J: 渲染成功后，按 renderHubAfterInit 暴露的真实 init 授权上下文逐链接授权
+  // （成功渲染不等于全部业务解锁）。失败/无家庭时 authorize(fail) 令所有链接捕获期拦截，键盘亦无法绕过。
+  navGuard.authorize(r && r.locked ? { ok: false, reason: r.reason || 'INIT_FAILED' }
+    : (r && r.navContext) || { ok: false, reason: 'NO_NAV_CONTEXT' });
+  window.__V6_NAV_GUARD__ = navGuard;
   if (window.__V6_RENDER_HOOK__) window.__V6_RENDER_HOOK__(r);
 });
 if (window.__V6_SUBMIT_HOOK__) window.__V6_SUBMIT_HOOK__(wiring);
