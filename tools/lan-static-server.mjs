@@ -19,7 +19,7 @@
  *   · 任何段以 `.` 开头（`.git`/`.env`/`.npmrc`/`.`/`..`）一律拒绝；
  *   · 扩展名白名单（每个 mount 可各自指定）；非白名单扩展 403；
  *   · 可给 `files` 显式文件清单（如证据媒体）：清单外一律 404，连路径解析都不做；
- *   · 只发普通文件（stat.isFile），不发目录、不列目录、不跟随符号链接到界外；
+ *   · 只发普通文件（stat.isFile），不发目录、不列目录、**不跟随符号链接/Windows junction 到界外**；
  *   · 只接受 GET/HEAD；其余 405；
  *   · 每次请求都记入 log（含状态与拒绝原因），供「零外发/零越界」证据使用。
  */
@@ -57,27 +57,52 @@ const MIME = {
   '.wasm': 'application/wasm',
 };
 
+/** 真实路径（解析符号链接 / Windows junction / 8.3 短名）；不可解析返回 null。 */
+export function realpathOrNull(p) {
+  try {
+    return fs.realpathSync.native ? fs.realpathSync.native(p) : fs.realpathSync(p);
+  } catch { return null; }
+}
+
 /**
- * 真实路径边界：把 relPath 解析到 rootDir 内，越界/非法返回 null。
- * 与 startsWith 的差别：这里判定的是**相对路径本身**是否逃逸，兄弟前缀目录不再误放行。
+ * 真实路径边界（SUPERVISOR 7582756843 要求的最小修复）：
+ *   词法层（`path.relative`）**必须**同时通过，且目标**必须**能解析出真实路径，
+ *   其真实路径相对「挂载根的真实路径」也不得逃逸 —— 这样界外符号链接 / Windows junction
+ *   即使用普通文件名挂在白名单目录里，也会被拒。返回 {abs, reason}：
+ *     · reason='PATH_OUTSIDE_ROOT'：词法或真实路径越界（含指向界外的链接）
+ *     · reason='NOT_FOUND'：目标不存在/不可解析（不区分「不存在」与「断链」，避免信息泄露）
  */
-export function resolveWithin(rootDir, relPath) {
-  if (typeof relPath !== 'string') return null;
-  if (relPath.includes('\0')) return null;
+export function resolveWithinStatus(rootDir, relPath) {
+  const outside = {abs: null, reason: 'PATH_OUTSIDE_ROOT'};
+  if (typeof relPath !== 'string') return outside;
+  if (relPath.includes('\0')) return outside;
   const raw = relPath.replace(/\\/g, '/');
-  if (raw.split('/').some(seg => seg === '..')) return null;          // 显式拒绝上跳段
+  if (raw.split('/').some(seg => seg === '..')) return outside;        // 显式拒绝上跳段
   const rel = raw.replace(/^\/+/, '');
-  if (rel === '') return null;                                        // 目录本身：不列目录
+  if (rel === '') return outside;                                     // 目录本身：不列目录
   const segments = rel.split('/').filter(s => s.length > 0);
-  if (segments.length === 0) return null;
+  if (segments.length === 0) return outside;
   for (const seg of segments) {
-    if (seg.startsWith('.')) return null;                             // .git / .env / . 等
-    if (DENY_NAMES.includes(seg.toLowerCase())) return null;           // 配置与凭据文件名
+    if (seg.startsWith('.')) return outside;                          // .git / .env / . 等
+    if (DENY_NAMES.includes(seg.toLowerCase())) return outside;        // 配置与凭据文件名
   }
-  const abs = path.resolve(rootDir, segments.join(path.sep));
-  const relative = path.relative(rootDir, abs);
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return null;
-  return abs;
+  const lexicalRoot = path.resolve(rootDir);
+  const abs = path.resolve(lexicalRoot, segments.join(path.sep));
+  const relative = path.relative(lexicalRoot, abs);
+  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return outside;
+  const realRoot = realpathOrNull(lexicalRoot);
+  if (!realRoot) return outside;
+  const realAbs = realpathOrNull(abs);
+  if (!realAbs) return {abs: null, reason: 'NOT_FOUND'};
+  const realRel = path.relative(realRoot, realAbs);
+  if (realRel === '' || realRel.startsWith('..') || path.isAbsolute(realRel)) return outside;
+  // 逐段复核：祖先目录若是指向界外的链接，其真实路径已在上一步暴露；再确认最终段也是普通文件。
+  return {abs: realAbs, reason: null};
+}
+
+/** 兼容旧调用：只返回 abs（越界/不可解析一律 null）。 */
+export function resolveWithin(rootDir, relPath) {
+  return resolveWithinStatus(rootDir, relPath).abs;
 }
 
 function extOf(file) {
@@ -93,7 +118,7 @@ function sendPlain(res, status, text, extra) {
   res.end(text);
 }
 
-function serveFile(req, res, file, log, meta) {
+function serveFile(req, res, file, log, meta, transform) {
   let st;
   try { st = fs.statSync(file); } catch { return sendPlain(res, 404, 'NOT_FOUND'); }
   if (!st.isFile()) return sendPlain(res, 404, 'NOT_FOUND');           // 目录不列
@@ -104,6 +129,11 @@ function serveFile(req, res, file, log, meta) {
   };
   let buf;
   try { buf = fs.readFileSync(file); } catch { return sendPlain(res, 404, 'NOT_FOUND'); }
+  // HTML 注入（仅测试侧入口用：给老板手机试玩预置隔离课程状态与提示条）。二进制文件不走这里。
+  if (typeof transform === 'function' && type.indexOf('text/html') === 0) {
+    try { buf = Buffer.from(transform(buf.toString('utf8'), meta && meta.path), 'utf8'); }
+    catch { /* 注入失败就按原文返回，不阻断页面 */ }
+  }
   if (type === 'video/mp4' && req.headers.range) {
     const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range).trim());
     if (m) {
@@ -138,13 +168,16 @@ function serveFile(req, res, file, log, meta) {
  * @param {(req,res,info)=>boolean} [opts.onRequest] 返回 true 表示已处理
  */
 export function createLanStaticServer(opts) {
-  const mounts = (opts.mounts || []).map(m => ({
-    prefix: m.prefix.endsWith('/') ? m.prefix : m.prefix + '/',
-    dir: path.resolve(m.dir),
-    exts: m.exts ? m.exts.map(e => e.toLowerCase()) : null,
-    files: m.files ? new Set(Array.from(m.files).map(f => f.replace(/\\/g, '/'))) : null,
-    index: m.index || 'index.html',
-  })).sort((a, b) => b.prefix.length - a.prefix.length);
+  const mounts = (opts.mounts || []).map(m => {
+    const lexical = path.resolve(m.dir);
+    return {
+      prefix: m.prefix.endsWith('/') ? m.prefix : m.prefix + '/',
+      dir: realpathOrNull(lexical) || lexical,
+      exts: m.exts ? m.exts.map(e => e.toLowerCase()) : null,
+      files: m.files ? new Set(Array.from(m.files).map(f => f.replace(/\\/g, '/'))) : null,
+      index: m.index || 'index.html',
+    };
+  }).sort((a, b) => b.prefix.length - a.prefix.length);
   const routes = opts.routes || [];
   const baseHeaders = opts.headers || {};
   const log = [];
@@ -204,12 +237,15 @@ export function createLanStaticServer(opts) {
         return sendPlain(res, 404, 'NOT_IN_WHITELIST');
       }
     }
-    const file = resolveWithin(mount.dir, rel);
-    if (!file) {
+    const resolved = resolveWithinStatus(mount.dir, rel);
+    if (!resolved.abs) {
+      const notFound = resolved.reason === 'NOT_FOUND';
       stats.denied += 1;
-      log.push(Object.assign({status: 403, reason: 'PATH_OUTSIDE_ROOT', bytes: 0}, meta));
-      return sendPlain(res, 403, 'PATH_OUTSIDE_ROOT');
+      log.push(Object.assign({status: notFound ? 404 : 403,
+        reason: notFound ? 'NOT_FOUND' : 'PATH_OUTSIDE_ROOT', bytes: 0}, meta));
+      return sendPlain(res, notFound ? 404 : 403, notFound ? 'NOT_FOUND' : 'PATH_OUTSIDE_ROOT');
     }
+    const file = resolved.abs;
     if (mount.exts && !mount.exts.includes(extOf(file))) {
       // 先判存在与类型：目录/不存在一律 404，避免把「目录存在性」当信息泄露；
       // 只有确实存在的普通文件才按扩展名白名单判 403。
@@ -230,7 +266,7 @@ export function createLanStaticServer(opts) {
       return sendPlain(res, 403, 'EXT_NOT_ALLOWED');
     }
     const before = log.length;
-    serveFile(req, res, file, log, Object.assign({mount: mount.prefix}, meta));
+    serveFile(req, res, file, log, Object.assign({mount: mount.prefix}, meta), opts.htmlTransform);
     if (log.length > before) {
       const rec = log[log.length - 1];
       stats.bytes += rec.bytes || 0;

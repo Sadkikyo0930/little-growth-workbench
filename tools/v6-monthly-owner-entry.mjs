@@ -20,7 +20,14 @@
  *
  * 用法：
  *   node tools/v6-monthly-owner-entry.mjs --check
- *   node tools/v6-monthly-owner-entry.mjs --serve [--lan] [--port N] [--family id1,id2]
+ *   node tools/v6-monthly-owner-entry.mjs --serve [--lan] [--port N] [--family id1,id2] [--owner-try]
+ *
+ * 2026-12-10 追加（SUPERVISOR 7582756843 / 7583291366）：
+ *   · `resolveWithin` 改**真实路径**边界（realpath 根与目标，界外符号链接 / Windows junction 一律拒），
+ *     并把解析后的真实路径交给 stat/read，不再对词法路径二次解析；
+ *   · **LAN 模式禁止关闭 CSP**：`--no-csp` 与 `--lan` 同时出现直接拒绝启动（回环排查仍可用）；
+ *   · `--owner-try`：给老板手机试玩注入**隔离测试数据**（11 月排课全部完成 + 隔离家庭 + 顶部提示条），
+ *     让四科月测当天可答；只写本 origin 的 localStorage，不碰生产存档，`?reset=1` 可复位。
  */
 import fs from 'node:fs';
 import http from 'node:http';
@@ -65,6 +72,34 @@ const REQUIRED = [
   'manifest.webmanifest',
 ];
 
+/* ---- 老板试玩种子（--owner-try）：页面 HTML 响应内联注入，不改任何生产页面文件 ---- */
+const SEED_FILE = path.join(HERE, 'owner-try-seed.js');
+const OWNER_TRY = has('--owner-try');
+
+function readScheduleJson() {
+  // 唯一来源：v6/november-subject-schedule.js（服务端读出，注入端不复制课程表）。
+  const src = fs.readFileSync(path.join(ROOT, 'november-subject-schedule.js'), 'utf8');
+  const m = /window\.V6_NOV_SCHEDULE\s*=\s*(\{[\s\S]*\})\s*;?\s*$/.exec(src.trim());
+  if (!m) throw new Error('SCHEDULE_PARSE_FAILED');
+  return JSON.parse(m[1]);
+}
+
+function buildHtmlTransform() {
+  const seedSrc = fs.readFileSync(SEED_FILE, 'utf8');
+  const schedule = readScheduleJson();
+  const family = Array.from(ISO_FAMILIES)[0];
+  const script = '<script data-owner-try="seed">'
+    + seedSrc.replaceAll('__SEED_FAMILY__', family)
+      .replaceAll('__SEED_SCHEDULE_JSON__', JSON.stringify({month: schedule.month, days: schedule.days}))
+    + '</script>';
+  return {script, family, days: (schedule.days || []).length, transform: (html) => {
+    if (html.indexOf('data-owner-try="seed"') >= 0) return html;
+    // 注入到 <head> 之后（要早于页面脚本读取 __V6_TEST_BASE_URL__），没有 head 就退到 body 前。
+    if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, (m) => m + script);
+    return script + html;
+  }};
+}
+
 function isoFamilyAllowed(fid) {
   if (typeof fid !== 'string' || !/^[A-Za-z0-9_-]{4,60}$/.test(fid)) return false;
   if (ISO_FAMILIES.has(fid)) return true;
@@ -91,6 +126,27 @@ async function selfCheck() {
   if (!belowEdge || belowEdge.passed !== false) fails.push('BOUNDARY_15_OF_20_SHOULD_FAIL');
   const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   if (!/v6-monthly-hub-entry\.mjs\?v=/.test(idx)) fails.push('INDEX_MODULE_NOT_LINKED');
+  if (OWNER_TRY) {
+    if (!fs.existsSync(SEED_FILE)) fails.push('MISSING owner-try-seed.js');
+    else {
+      const seed = fs.readFileSync(SEED_FILE, 'utf8');
+      for (const ph of ['__SEED_FAMILY__', '__SEED_SCHEDULE_JSON__']) {
+        if (seed.indexOf(ph) < 0) fails.push('SEED_PLACEHOLDER_MISSING ' + ph);
+      }
+      if (!/__V6_TEST_BASE_URL__\s*=\s*location\.origin/.test(seed)) fails.push('SEED_BASE_NOT_SAME_ORIGIN');
+    }
+    try {
+      const sch = readScheduleJson();
+      if (!Array.isArray(sch.days) || sch.days.length < 20) fails.push('SCHEDULE_DAYS_SUSPECT ' + JSON.stringify(sch.days && sch.days.length));
+      const totalLessons = sch.days.reduce((n, d) => n + (d.subjects || []).length, 0);
+      const per = {cn: 0, ma: 0, en: 0, sc: 0};
+      const map = {语文: 'cn', 数学: 'ma', 英语: 'en', 科学: 'sc'};
+      for (const d of sch.days) for (const s of (d.subjects || [])) if (map[s]) per[map[s]] += 1;
+      if (!Object.values(per).every(n => n > 0)) fails.push('SCHEDULE_SUBJECT_COVERAGE ' + JSON.stringify(per));
+      console.log('SEED_SCHEDULE', sch.month, sch.days.length + ' days / ' + totalLessons + ' lessons',
+        JSON.stringify(per));
+    } catch (e) { fails.push('SEED_SCHEDULE_READ ' + (e && e.message)); }
+  }
   console.log('SW_VERSION', swVersion);
   console.log('RULE', JSON.stringify({threshold: rule && rule.paperThreshold, source: rule && rule.decision}));
   console.log('ISO_FAMILIES', Array.from(ISO_FAMILIES).join(',') + ' (+ iso- 前缀)');
@@ -98,12 +154,13 @@ async function selfCheck() {
   return fails.length === 0;
 }
 
-function startServer(host, port) {
+function startServer(host, port, transform) {
   const cloud = new Map();
   const apiLog = [];
   const {handler: staticHandler, log: staticLog, stats} = createLanStaticServer({
     mounts: [{prefix: '/', dir: ROOT, exts: WEB_EXTS}],
     headers: has('no-csp') ? {} : {'content-security-policy': STRICT_CSP},
+    htmlTransform: transform || null,
   });
 
   // 在静态分支之前拦截 /v1/*：只处理已登记的月测同步，其余 404 JSON，绝不落到静态文件。
@@ -171,13 +228,36 @@ if (mode === 'check') process.exit(okSelf ? 0 : 1);
 if (!okSelf) { console.error('自检未通过，拒绝启动服务'); process.exit(1); }
 
 const lan = has('--lan');
+if (lan && has('--no-csp')) {
+  console.error('拒绝启动：--lan 与 --no-csp 不能同时使用（LAN 隔离服务禁止关闭 CSP）。');
+  console.error('排查页面问题时请在回环（不带 --lan）下使用 --no-csp。');
+  process.exit(3);
+}
 const host = lan ? '0.0.0.0' : '127.0.0.1';
-const {server} = await startServer(host, portArg);
+let seedInfo = null;
+const transform = OWNER_TRY ? (seedInfo = buildHtmlTransform()).transform : null;
+const {server} = await startServer(host, portArg, transform);
 const port = server.address().port;
 const urls = [`http://127.0.0.1:${port}/`];
 if (lan) for (const ip of lanIPv4(os)) urls.push(`http://${ip}:${port}/`);
 console.log('\n=== V6 四科月末测评 · 隔离候选入口 ===');
 for (const u of urls) console.log('  ' + u);
+if (lan && urls.length > 1) {
+  console.log('\n手机请打开（与电脑同一 Wi-Fi）：');
+  const base = urls[urls.length - 1].replace(/\/$/, '');
+  console.log('  首页        ' + base + '/');
+  console.log('  四科月测中心 ' + base + '/monthly-assessment-hub.html');
+  console.log('  语文原卷     ' + base + '/monthly-assessment.html?subject=cn');
+  console.log('  数学原卷     ' + base + '/monthly-assessment.html?subject=ma');
+  console.log('  英语原卷     ' + base + '/english-monthly-assessment.html');
+  console.log('  科学原卷     ' + base + '/monthly-assessment.html?subject=sc');
+}
+if (OWNER_TRY && seedInfo) {
+  console.log('\n[老板试玩] 已注入隔离测试数据：家庭 ' + seedInfo.family
+    + '；11 月排课 ' + seedInfo.days + ' 天已预置完成；四科当天即可进入原卷。');
+  console.log('  顶部提示条可收起；`?reset=1` 复位试玩数据；答过的分数不会被预置覆盖。');
+  console.log('  只写本 LAN origin 的 localStorage —— 与生产 origin 不同域，不碰生产存档/金币/ledger。');
+}
 console.log('\n3 分钟验收清单：');
 console.log('  1) 打开首页 → 底部「成长中心」→ 看到「📝 四科月末测评中心」卡片（不是浮动按钮）');
 console.log('  2) 点卡片 → 月测中心：四科状态 + 是否可进下月 + 未达标科目的补测入口');

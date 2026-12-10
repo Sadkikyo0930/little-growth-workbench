@@ -1,7 +1,7 @@
 {
   "probe": "v6-lan-boundary",
-  "generatedAt": "2026-12-10T10:08:04.722Z",
-  "base": "http://127.0.0.1:59219",
+  "generatedAt": "2026-12-10T11:12:02.725Z",
+  "base": "http://127.0.0.1:61014",
   "boundary": "explicit mount + path.relative + dotfile/deny-name + ext whitelist",
   "gateway": {
     "isoFamilies": [
@@ -15,7 +15,7 @@
   },
   "staticStats": {
     "served": 54,
-    "denied": 11,
+    "denied": 12,
     "requests": 66
   },
   "apiLog": [
@@ -338,7 +338,7 @@
     }
   ],
   "screenshots": [
-    "E:\\塔防\\.workbuddy\\tmp\\r41_v6\\evidence\\V6v3-lan-boundary-index.png",
-    "E:\\塔防\\.workbuddy\\tmp\\r41_v6\\evidence\\V6v3-lan-boundary-hub.png"
+    "E:\\塔防\\.workbuddy\\tmp\\r44_owner\\evidence\\V6v3-lan-boundary-index.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r44_owner\\evidence\\V6v3-lan-boundary-hub.png"
   ]
 }
