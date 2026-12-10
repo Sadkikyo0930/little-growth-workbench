@@ -184,16 +184,39 @@ test('M5 initHub 端到端：真实 core + 隔离云，四科交卷前后下月�
   assert.equal(before.ok, true, JSON.stringify(before).slice(0, 240));
   assert.equal(before.reconcile.prevComplete, true, '课程已全部完成');
   assert.equal(before.enterNextMonthAllowed, false, '但四科未交卷 → 不得进下月');
-  assert.equal(before.nextMonth.reason, 'MONTHLY_PAPERS_NOT_ALL_SUBMITTED');
+  // MONTHLY-80（7571170481 / 7574844924）：放行口径改为「每科 ≥80%」，未交卷仍是缺考。
+  assert.equal(before.nextMonth.reason, 'MONTHLY_PAPER_MISSING');
   assert.deepEqual(before.papers.missing.length, 4);
+  assert.equal(before.nextMonthSubmittedOnly.reason, 'MONTHLY_PAPERS_NOT_ALL_SUBMITTED',
+    '旧的「仅交卷」判定保留为对照字段，但不再有放行权');
 
   for (const s of ['cn', 'ma', 'sc', 'en']) submitPaper(st, s);
   const after = await initHub(C, { storage: st, familyId: FAMILY, prevMonth: MONTH, prevSchedule: S,
     now, transport: adapter, D });
-  assert.equal(after.enterNextMonthAllowed, true, '四科全部交卷 → 允许下月');
+  assert.equal(after.enterNextMonthAllowed, true, '四科全对（100%）→ 允许下月');
   assert.equal(after.papers.allSubmitted, true);
+  assert.equal(after.nextMonth80.allowed, true);
   assert.equal(isMonthlyUnlocked(after.lock), true, '月测解锁规则未被改动（归一后）');
   assert.equal(after.mode.mode, 'MONTHLY_ASSESSMENT');
+
+  // 关键差异：四科都已交卷、但有一科只有 75% → 仍不放行（旧口径会放行）
+  const st2 = seedCompleteCourses();
+  const cloud2 = C.createCloudSim();
+  const adapter2 = { available: true,
+    push: (rows, fid, m) => cloud2.push(rows, fid, m),
+    pull: m => cloud2.pull(FAMILY, m),
+    restoreToStorage: (s, m) => cloud2.restoreToStorage(s, FAMILY, m) };
+  for (const s of ['cn', 'en', 'sc']) submitPaper(st2, s);
+  const low = C.scorePaper('ma', new Array(20).fill(false).map((_, i) => i < 15),
+    { questions: new Array(20) });
+  C.submitAndSync(null, st2, 'ma', low, { familyId: FAMILY, storage: st2 });
+  const gated = await initHub(C, { storage: st2, familyId: FAMILY, prevMonth: MONTH, prevSchedule: S,
+    now, transport: adapter2, D });
+  assert.equal(gated.papers.allSubmitted, true, '四科都已有成绩记录');
+  assert.equal(gated.nextMonthSubmittedOnly.allowed, true, '旧口径（仅交卷）会放行');
+  assert.equal(gated.enterNextMonthAllowed, false, 'MONTHLY-80：数学 15/20=75% → 不放行');
+  assert.equal(gated.nextMonth80.reason, 'MONTHLY_SUBJECT_BELOW_80');
+  assert.deepEqual(gated.nextMonth80.belowSubjects, ['ma']);
 });
 
 test('M6 直接 URL 锁定（静态）：英语页 PENDING fail-closed、开始按钮与保存双闸、统一入口导入', () => {

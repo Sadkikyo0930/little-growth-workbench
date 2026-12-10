@@ -21,32 +21,91 @@ pre{background:#0f2434;color:#c8e6f5;padding:10px;border-radius:10px;font-size:1
 <script type="module">
 import { evaluatePapers, monthly80Decision, retestEntry, directUrlDecision, MONTHLY_80_RULE, summaryLine } from './monthly-80-gate.mjs';
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
+/* 7574844924：隔离页只在回环或本地文件协议下运行；其他 origin（可能是真实站点同源）
+ * 直接硬阻断，避免任何同源旧档风险。 */
+const __host = (typeof location !== 'undefined' && location.hostname) || '';
+const __proto = (typeof location !== 'undefined' && location.protocol) || '';
+const __loopback = __proto === 'file:' || __host === '127.0.0.1' || __host === 'localhost' || __host === '[::1]';
+if (!__loopback) {
+  document.body.innerHTML = '<main><header><h1>隔离页已硬阻断</h1></header><section>本页仅允许在 127.0.0.1 / localhost / file 下运行，当前 origin '
+    + String(__proto + '//' + __host) + ' 被拒绝，未执行任何存储操作。</section></main>';
+  throw new Error('ISO_PAGE_ORIGIN_BLOCKED:' + __proto + '//' + __host);
+}
 const FAMILY = 'iso-m80-20261210', MONTH = (D && D.month) || '2026-11';
 const checks = [];
 const check = (id, ok, detail) => { checks.push({ id, ok: !!ok, detail: detail === undefined ? null : detail }); return ok; };
 document.getElementById('rule').textContent = '阈值 ' + (MONTHLY_80_RULE.paperThreshold * 100) + '%（来源：老板 '
   + MONTHLY_80_RULE.decidedAt + ' 裁决 / 指令 ' + MONTHLY_80_RULE.supervisorCommentId + '）；不改日常 80% 闸门与周测取最佳。';
 
+/* 7574844924 第 4 项：禁止整库清空误清新旧档（原实现的 localStorage 全清）。
+ * 本页所有读写都经 isoStorage（命名空间前缀 iso-m80::），清场只清该前缀；
+ * 并在 seed 前后对「非本命名空间键」做快照比对，任何变化即判定越界。 */
+const NS = 'iso-m80::';
+const REAL_KEYS_BEFORE = (() => {
+  const out = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.indexOf(NS) !== 0) out.push(k + '=' + String(window.localStorage.getItem(k)).length);
+    }
+  } catch (e) { out.push('READ_ERROR:' + String(e && e.message || e)); }
+  return out.sort();
+})();
+const isoStorage = {
+  get length() { return window.localStorage.length; },
+  key(i) {
+    const k = window.localStorage.key(i);
+    return (k && k.indexOf(NS) === 0) ? k.slice(NS.length) : null;
+  },
+  getItem(k) { return window.localStorage.getItem(NS + k); },
+  setItem(k, v) { return window.localStorage.setItem(NS + k, String(v)); },
+  removeItem(k) { return window.localStorage.removeItem(NS + k); },
+};
+function realKeysNow() {
+  const out = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.indexOf(NS) !== 0) out.push(k + '=' + String(window.localStorage.getItem(k)).length);
+    }
+  } catch (e) { out.push('READ_ERROR:' + String(e && e.message || e)); }
+  return out.sort();
+}
+function clearIsoNamespaceOnly() {
+  const victims = [];
+  for (let i = 0; i < window.localStorage.length; i += 1) {
+    const k = window.localStorage.key(i);
+    if (k && k.indexOf(NS) === 0) victims.push(k);
+  }
+  victims.forEach(k => window.localStorage.removeItem(k));
+  return victims.length;
+}
+window.__V6_M80_NAMESPACE__ = { prefix: NS, realKeysBefore: REAL_KEYS_BEFORE, realKeysAfter: null, realKeysUntouched: null };
 function seedFamily() {
-  localStorage.clear();
-  localStorage.setItem('v6-family-id', FAMILY);
+  const cleared = clearIsoNamespaceOnly();
+  const after = realKeysNow();
+  const untouched = JSON.stringify(after) === JSON.stringify(REAL_KEYS_BEFORE);
+  window.__V6_M80_NAMESPACE__.realKeysAfter = after;
+  window.__V6_M80_NAMESPACE__.realKeysUntouched = untouched;
+  window.__V6_M80_NAMESPACE__.clearedIsoKeys = cleared;
+  isoStorage.setItem('v6-family-id', FAMILY);
   const subs = {};
   for (const d of S.days) {
     const iso = MONTH + '-' + String(d.day).padStart(2, '0');
     subs[iso] = {};
     for (const cn of d.subjects) subs[iso][cn] = iso + 'T09:00:00.000Z';
   }
-  localStorage.setItem(C.STATE_KEY, JSON.stringify({ v6Course: { subjects: subs } }));
+  isoStorage.setItem(C.STATE_KEY, JSON.stringify({ v6Course: { subjects: subs } }));
 }
 function submit(subject, correct, total = 20) {
   const answers = new Array(total).fill(false);
   for (let i = 0; i < correct; i += 1) answers[i] = true;
   const result = C.scorePaper(subject, answers, { questions: new Array(total) });
-  return C.monthlyRecord(subject, result, { familyId: FAMILY, storage: localStorage });
+  return C.monthlyRecord(subject, result, { familyId: FAMILY, storage: isoStorage });
 }
-function papersNow() { return evaluatePapers(C, { storage: localStorage, familyId: FAMILY, month: MONTH }); }
+function papersNow() { return evaluatePapers(C, { storage: isoStorage, familyId: FAMILY, month: MONTH }); }
 function decisionNow(papers) {
-  const comp = C.allSubjectsComplete(C.readV6State(localStorage), S);
+  const comp = C.allSubjectsComplete(C.readV6State(isoStorage), S);
   const nm = MONTH.slice(0, 4) + '-' + String(Number(MONTH.slice(5, 7)) + 1).padStart(2, '0');
   return monthly80Decision({ courseComplete: comp.complete, papers, nextMonth: nm });
 }
@@ -107,14 +166,14 @@ document.getElementById('s2').onclick = () => {
   check('B5 补考写入成功', w.saved === true, w.reason);
   check('B6 四科全达标', s.papers.allPassed === true, s.papers.passed);
   check('B7 下月准入放行', s.decision.allowed === true && s.decision.nextMonth === '2026-12', s.decision.reason);
-  check('B8 成绩仍在 2026-11', C.readMonthlyScores(localStorage, FAMILY, '2026-12').sc === null);
+  check('B8 成绩仍在 2026-11', C.readMonthlyScores(isoStorage, FAMILY, '2026-12').sc === null);
   return s;
 };
 // 场景 3：低分重考不得覆盖
 document.getElementById('s3').onclick = () => {
-  const before = C.readMonthlyScores(localStorage, FAMILY, MONTH).sc.correct;
+  const before = C.readMonthlyScores(isoStorage, FAMILY, MONTH).sc.correct;
   const w = submit('sc', 5);
-  const after = C.readMonthlyScores(localStorage, FAMILY, MONTH).sc.correct;
+  const after = C.readMonthlyScores(isoStorage, FAMILY, MONTH).sc.correct;
   const s = snapshot('retest-low', { write: { saved: w.saved, reason: w.reason }, before, after });
   check('B9 低分重考不写入', w.saved === false && w.keptHigher === true, w.reason);
   check('B10 原成绩不变（17/20）', before === 17 && after === 17, { before, after });
@@ -123,9 +182,9 @@ document.getElementById('s3').onclick = () => {
 // 场景 4：直接 URL 校验
 document.getElementById('s4').onclick = () => {
   const now = new Date('2026-12-10T02:30:00Z');
-  const bad = directUrlDecision(C, { subject: 'sc', month: '2026-12', familyId: FAMILY, now, schedule: S, storage: localStorage, defaultMonth: MONTH });
-  const ok = directUrlDecision(C, { subject: 'sc', month: MONTH, familyId: FAMILY, now, schedule: S, storage: localStorage, defaultMonth: MONTH });
-  const noFam = directUrlDecision(C, { subject: 'sc', month: MONTH, familyId: null, now, schedule: S, storage: localStorage, defaultMonth: MONTH });
+  const bad = directUrlDecision(C, { subject: 'sc', month: '2026-12', familyId: FAMILY, now, schedule: S, storage: isoStorage, defaultMonth: MONTH });
+  const ok = directUrlDecision(C, { subject: 'sc', month: MONTH, familyId: FAMILY, now, schedule: S, storage: isoStorage, defaultMonth: MONTH });
+  const noFam = directUrlDecision(C, { subject: 'sc', month: MONTH, familyId: null, now, schedule: S, storage: isoStorage, defaultMonth: MONTH });
   const s = snapshot('direct-url', { direct: { bad, ok, noFam } });
   // 四科已达标时无待补测月份 → 非配置月份报 MONTH_NOT_AVAILABLE；有未达标科目时报 MONTH_MISMATCH_WOULD_MISATTRIBUTE。
   // 两种都必须拒绝，不能因「没有待补测」就放行新月。

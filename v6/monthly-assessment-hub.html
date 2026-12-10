@@ -145,6 +145,27 @@ function renderMonthly80(state) {
     note.textContent = '上月课程未完成：先补课，完成后再补测（不提供绕过入口）。';
     rows.append(note);
   }
+  /* 7574844924 第 1 项：真实「下月入口」。只有 80% 判定放行时才生成可点击链接；
+   * 链接带 data-v6-nav="next-month"，仍受逐链接键鼠闸门（enterNextMonthAllowed）二次校验；
+   * 目标页 index.html?nextMonth=… 会用自己的直接 URL 校验再判一次（同一 decision）。 */
+  if (decision.allowed) {
+    const next = document.createElement('a');
+    next.className = 'primary';
+    next.href = './index.html?nextMonth=' + encodeURIComponent(decision.nextMonth) + '&from=monthly80';
+    next.textContent = '进入 ' + decision.nextMonth + ' 下月课程';
+    next.setAttribute('data-v6-nav', 'next-month');
+    next.setAttribute('data-v6-next-month', decision.nextMonth);
+    next.style.cssText = 'display:inline-block;margin-top:10px';
+    const wrap = document.createElement('p');
+    wrap.style.cssText = 'margin:10px 0 2px';
+    wrap.append(next);
+    rows.append(wrap);
+  } else {
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = '下月入口未生成：需上月课程全部完成且四科月测各 ≥80%（当前不满足）。';
+    rows.append(note);
+  }
   box.replaceChildren(rows);
   return { ok: true, papers, decision, retest: rt };
 }

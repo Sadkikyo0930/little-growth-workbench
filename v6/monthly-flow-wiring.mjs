@@ -13,6 +13,18 @@
  */
 import * as V6Flow from './monthly-flow-browser.mjs';
 import { monthlyPapersGate, nextMonthDecision } from './monthly-entry-gate.mjs';
+// MONTHLY-80（SUPERVISOR 7571170481 / 7574844924）：下月准入的**权威**判定。
+// REVIEW-M 时期的 nextMonthDecision 只判「四科是否已交卷」（阈值未定的历史产物）；
+// 老板 2026-12-10 裁决后，交卷不再足够 —— 每科必须 ≥80%。两者都算，但只有 80% 版本有放行权。
+import { evaluatePapers, monthly80Decision, MONTHLY_80_RULE, retestEntry } from './monthly-80-gate.mjs';
+
+/** 下月标识：由上月推算，仅用于比对上月（不产生任何课表）。 */
+export function nextMonthOf(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  return mo === 12 ? (y + 1) + '-01' : y + '-' + String(mo + 1).padStart(2, '0');
+}
 
 /**
  * 全月逐日题量：以真实逐日覆盖清单 V6_REAL_COVERAGE（由真实课程题库程序化生成）为准，
@@ -56,14 +68,30 @@ export async function initHub(C, { storage, familyId, prevMonth, prevSchedule, n
     nextMonth: reconcile.ok === true ? reconcile.nextMonth : null,
     papers,
   });
+  // MONTHLY-80（7574844924 第 1 项「实际 next-month 导航 / 原流程 gate 的权威接线」）：
+  // 交卷状态只作展示；真正放行必须走 80% 判定（每科分别 ≥80% + 课程全完成 + 有下月）。
+  const papers80 = evaluatePapers(C, { storage, familyId, month: prevMonth });
+  const courseComplete80 = reconcile.ok === true && reconcile.prevComplete === true;
+  const next80 = monthly80Decision({
+    courseComplete: courseComplete80,
+    papers: papers80,
+    nextMonth: (reconcile.ok === true && reconcile.nextMonth) || nextMonthOf(prevMonth),
+  });
+  const retest = retestEntry(C, { papers: papers80, familyId, month: prevMonth, courseComplete: courseComplete80 });
   return {
     ok: true, coverage, reconcile, mode, lock,
-    // 补测完成后才开放下月：课程完成 + 四科月底卷全部交卷 + 存在下月，三者同时成立。
-    enterNextMonthAllowed: nextGate.allowed,
-    nextMonth: nextGate,
+    // MONTHLY-80 是唯一放行口径；旧的「交卷即放行」只保留为 nextMonthSubmittedOnly 供对照显示。
+    enterNextMonthAllowed: next80.allowed,
+    nextMonth: next80,
+    nextMonth80: next80,
+    nextMonthSubmittedOnly: nextGate,
     papers,
+    papers80,
+    retest: retest.ok ? retest : null,
+    threshold: MONTHLY_80_RULE.paperThreshold,
+    thresholdSource: MONTHLY_80_RULE.decision,
     nextMonthOpenOnlyAfterMakeup: true,
-    note: '等待跨月恢复完成后再判锁；80% 闸门/最佳覆盖/阈值未定均不变。',
+    note: '下月准入=课程全完成 + 四科各 ≥80% + 存在下月；交卷状态仅作展示。80% 闸门/最佳覆盖/周测取最佳均不变。',
   };
 }
 
