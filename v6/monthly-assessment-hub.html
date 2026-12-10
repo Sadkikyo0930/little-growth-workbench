@@ -5,6 +5,8 @@
 <section class="card"><h2>本机独立月测成绩</h2><div id="scores" class="muted">读取中…</div></section>
 <section class="card"><h2>逐日真实课程覆盖（语/数/科）</h2><div id="coverage" class="muted">读取中…</div><p class="muted" id="coverageGap"></p></section>
 <section class="card"><h2>跨月补课（可点击进入并回写既有学习记录）</h2><div id="makeup" class="muted">读取中…</div><p class="muted" id="makeupSummary"></p></section>
+<!-- MONTHLY-80（老板 2026-12-10 裁决）：四科分别 ≥80% 才进下月；未达标科目保留跨月补测入口。 -->
+<section class="card"><h2>四科月测 · 80% 达标与下月准入</h2><div id="monthly80" class="muted">读取中…</div><p class="muted" id="monthly80Rule"></p></section>
 <!-- REWORK-05: 家长阈值设置入口移除（V6 规范未定义阈值，保持 undefined）；不提供任何未认证输入。 -->
 </main><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./real-course-coverage.js"></script><script src="./monthly-assessment-core.js"></script>
 <script>(function(){'use strict';const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,$=id=>document.getElementById(id);
@@ -49,6 +51,7 @@ import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
 import { renderHubAfterInit, installRenderGate } from './monthly-flow-render.mjs';
 import { installNavGuard } from './monthly-nav-guard.mjs';
+import { evaluatePapers, monthly80Decision, retestEntry, MONTHLY_80_RULE } from './monthly-80-gate.mjs';
 window.V6MonthlyFlow = V6Flow;
 // REVIEW-J: 逐链接键鼠导航闸门——a.disabled 非原生、pointer-events 不防键盘、release≠业务解锁。
 // 捕获期 click/keydown 双通道拦截，按真实 init 的 mode/lock/enterNextMonthAllowed 逐链接授权。
@@ -57,6 +60,95 @@ const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_
 const fid = localStorage.getItem('v6-family-id') || null;
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
+
+/* MONTHLY-80（老板 2026-12-10 裁决 / SUPERVISOR 7571170481）：
+ * 四科分别 ≥80% 且当月课程全完成才进下月；未达标/缺考给跨月补测入口（月份写回原月份）。
+ * 只读真实 core 记录；不写成绩、不改日常 80% 闸门、不改周测取最佳。
+ * 入口未就绪（init 失败/无家庭）时不生成任何可点击链接，仅显示只读状态。 */
+function nextMonthOf(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  return mo === 12 ? (y + 1) + '-01' : y + '-' + String(mo + 1).padStart(2, '0');
+}
+function renderMonthly80(state) {
+  const box = document.getElementById('monthly80');
+  const rule = document.getElementById('monthly80Rule');
+  if (!box) return null;
+  if (rule) {
+    rule.textContent = '规则来源：老板 2026-12-10 裁决（' + MONTHLY_80_RULE.decision + '，指令 '
+      + MONTHLY_80_RULE.supervisorCommentId + '）：四科分别 ≥' + (MONTHLY_80_RULE.paperThreshold * 100)
+      + '%，不以平均分或仅交卷代替；不改日常 80% 闸门与周测取最佳。';
+  }
+  if (!fid) {
+    box.textContent = '未识别家庭身份：拒绝读取四科月测成绩，也不放行下月。';
+    return { ok: false, reason: 'FAMILY_ID_REQUIRED' };
+  }
+  const month = (D && D.month) || '2026-11';
+  const papers = evaluatePapers(C, { storage: localStorage, familyId: fid, month });
+  const comp = C.allSubjectsComplete(C.readV6State(localStorage), S);
+  const decision = monthly80Decision({ courseComplete: comp.complete, papers, nextMonth: nextMonthOf(month) });
+  const rows = document.createElement('div');
+  ['cn', 'ma', 'en', 'sc'].forEach(id => {
+    const s = papers.subjects && papers.subjects[id];
+    const line = document.createElement('p');
+    const name = (D && D.subjects && D.subjects[id] && D.subjects[id].name) || id;
+    if (!s || s.status === 'MISSING') line.textContent = name + '：未交卷（缺记录不折算 0 分）';
+    else if (s.status === 'UNREADABLE') line.textContent = name + '：记录无法解析（' + s.correct + '/' + s.total + '）';
+    else line.textContent = name + '：' + s.correct + '/' + s.total + ' · ' + s.percentText
+      + (s.passed ? ' · 达标（≥80%）' : ' · 未达标（<80%）');
+    line.style.cssText = 'margin:6px 0;font-weight:700;color:' + (!s || s.status !== 'PASS' ? '#a8560b' : '#0b6b3a');
+    rows.append(line);
+  });
+  const verdict = document.createElement('p');
+  verdict.style.cssText = 'margin:10px 0 4px;font-weight:900;color:' + (decision.allowed ? '#0b6b3a' : '#a8560b');
+  verdict.textContent = decision.allowed
+    ? '可以进入下月（' + decision.nextMonth + '）：课程已完成 + 四科均 ≥80%'
+    : '暂不可进入下月：' + ({ PREV_MONTH_COURSE_REMAINING: '上月课程还有未完成课次',
+      MONTHLY_SUBJECT_BELOW_80: '有科目未达 80%（' + decision.belowSubjects.join('、') + '）',
+      MONTHLY_PAPER_MISSING: '有科目未交卷（' + decision.missingSubjects.join('、') + '）',
+      MONTHLY_PAPER_UNREADABLE: '有科目成绩无法解析',
+      NO_NEXT_MONTH: '没有下一个月份' }[decision.reason] || decision.reason);
+  rows.append(verdict);
+  if (!state || state.locked) {
+    const note = document.createElement('p');
+    note.style.cssText = 'margin:6px 0;color:#8a5a00;font-weight:700';
+    note.textContent = '入口校验未通过：以上仅为只读状态，不提供补测/月测链接。';
+    rows.append(note);
+    box.replaceChildren(rows);
+    return { ok: false, reason: (state && state.reason) || 'LOCKED', papers, decision };
+  }
+  const rt = retestEntry(C, { papers, familyId: fid, month, courseComplete: comp.complete });
+  if (rt.ok) {
+    const h = document.createElement('p');
+    h.style.cssText = 'margin:10px 0 4px;font-weight:800';
+    h.textContent = '跨月补测入口（成绩仍记在 ' + month + '）：';
+    rows.append(h);
+    rt.entries.forEach(e => {
+      const row = document.createElement('div');
+      row.className = 'makeup';
+      const label = document.createElement('span');
+      label.textContent = e.name + ' · ' + (e.status === 'BELOW' ? '重考' : '补考')
+        + (e.percentText ? '（当前 ' + e.percentText + '）' : '');
+      const a = document.createElement('a');
+      a.className = 'primary';
+      a.href = e.url;
+      a.textContent = '进入' + (e.status === 'BELOW' ? '重考' : '补考');
+      a.setAttribute('data-v6-nav', 'monthly');
+      a.setAttribute('data-v6-retest', e.subject);
+      row.append(label, a);
+      rows.append(row);
+    });
+  } else if (rt.reason === 'PREV_MONTH_COURSE_REMAINING') {
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = '上月课程未完成：先补课，完成后再补测（不提供绕过入口）。';
+    rows.append(note);
+  }
+  box.replaceChildren(rows);
+  return { ok: true, papers, decision, retest: rt };
+}
+window.__V6_RENDER_MONTHLY80__ = renderMonthly80;
 const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
 const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
 wiring.coverage = wiring.fullMonthQuestionCounts();
@@ -71,6 +163,8 @@ renderHubAfterInit({ doc: document, wiring, initPromise: wiring.hubInit,
   renderMakeup: (rows) => { if (typeof window.__V6_RENDER_MAKEUP__ === 'function') window.__V6_RENDER_MAKEUP__(rows, fid); }
 }).then(r => {
   wiring.renderResult = r;
+  // MONTHLY-80（7571170481）：四科分别 ≥80% 才进下月；只读真实 core 成绩，不写任何记录。
+  try { renderMonthly80({ locked: !!(r && r.locked) }); } catch (e) { /* 渲染失败不改锁态，由闸门兜底 */ }
   // REVIEW-J: 渲染成功后，按 renderHubAfterInit 暴露的真实 init 授权上下文逐链接授权
   // （成功渲染不等于全部业务解锁）。失败/无家庭时 authorize(fail) 令所有链接捕获期拦截，键盘亦无法绕过。
   navGuard.authorize(r && r.locked ? { ok: false, reason: r.reason || 'INIT_FAILED' }

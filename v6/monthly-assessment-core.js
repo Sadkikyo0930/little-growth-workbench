@@ -134,6 +134,75 @@
     return typeof fid === 'string' && /^[A-Za-z0-9_-]{4,60}$/.test(fid) ? fid : null;
   }
 
+  /* MONTHLY-80（老板 2026-12-10 裁决 / SUPERVISOR 7571170481）：
+   * 成绩写入沿用「首次上传、后续仅更高分覆盖、已达标不被低分覆盖」。
+   * 唯一实现放在 core，页面与 monthly-80-gate.mjs 共用，不双重实现。
+   * 整数比较 c*5 >= t*4，避免 0.8 浮点误差把 80% 判成未达标。 */
+  const PAPER_80 = {numerator: 4, denominator: 5};
+  function paperScore(rec) {
+    if (!rec || typeof rec !== 'object') return null;
+    const total = Number(rec.total);
+    let correct = Number(rec.correct);
+    if (!Number.isFinite(correct) && Number.isFinite(Number(rec.score)) && total > 0) {
+      correct = Math.round((Number(rec.score) / 100) * total); // 旧档只有 score 时按百分制折算
+    }
+    if (!Number.isInteger(total) || total <= 0) return null;
+    if (!Number.isInteger(correct) || correct < 0 || correct > total) return null;
+    return {correct, total, passed: correct * PAPER_80.denominator >= total * PAPER_80.numerator};
+  }
+  function mergePaperRecord(prior, incoming) {
+    const list = Array.isArray(prior) ? prior.filter(Boolean) : [];
+    const next = paperScore(incoming);
+    if (!next) return {action: 'reject', reason: 'INCOMING_UNREADABLE'};
+    if (!list.length) return {action: 'insert', reason: 'FIRST_UPLOAD'};
+    let best = null;
+    for (const r of list) {
+      const s = paperScore(r);
+      if (!s) continue;
+      if (!best || s.correct * best.total > best.correct * s.total) best = s;
+    }
+    if (!best) return {action: 'insert', reason: 'PRIOR_UNREADABLE'};
+    const cmp = next.correct * best.total - best.correct * next.total;
+    if (cmp > 0) return {action: 'replace', reason: 'HIGHER_SCORE', best};
+    return {action: 'keep_higher', reason: cmp === 0 ? 'EQUAL_SCORE_KEEP_FIRST' : 'LOWER_SCORE_REJECTED', best};
+  }
+
+  /** 原待补测月份：已出现记录且未四科全 ≥80% 的最早月份；无记录回落排课月份。 */
+  function pendingMonth(storage, familyId, opts = {}) {
+    const fid = familyIdOf({familyId});
+    if (!fid) return null;
+    const scheduleMonth = opts.scheduleMonth || (opts.schedule && opts.schedule.month) || D.month || '2026-11';
+    const months = new Set([scheduleMonth]);
+    try {
+      if (storage && typeof storage.length === 'number' && typeof storage.key === 'function') {
+        for (let i = 0; i < storage.length; i += 1) {
+          const k = storage.key(i) || '';
+          const m = /^v6-(cn|ma|en|sc)-monthly-exam-v1:(\d{4}-\d{2}):/.exec(k);
+          if (m && k.endsWith(':' + fid)) months.add(m[2]);
+        }
+      } else if (storage && typeof storage.key === 'function') {
+        // 测试用 Map 存储无 length：按已知科目键探测当年月份（1..12）。
+        for (const id of SUBJECT_IDS) {
+          for (let mm = 1; mm <= 12; mm += 1) {
+            const mo = scheduleMonth.slice(0, 4) + '-' + String(mm).padStart(2, '0');
+            if (storage.getItem(KEY_PREFIX + id + RECORD_SUFFIX + ':' + mo + ':' + fid)) months.add(mo);
+          }
+        }
+      }
+    } catch { /* 只读探测失败按排课月份处理 */ }
+    const sorted = [...months].sort();
+    for (const mo of sorted) {
+      const s = readMonthlyScores(storage, fid, mo);
+      if (s && s.error) return mo;
+      const allPassed = SUBJECT_IDS.every(id => {
+        const p = paperScore(s && s[id]);
+        return p && p.passed;
+      });
+      if (!allPassed) return mo;
+    }
+    return null;
+  }
+
   /** 月测按真实家庭 + 月份隔离；缺身份拒绝保存/读取；不混入无 family 记录。 */
   function monthlyRecord(subject, result, opts = {}) {
     if (opts.preview === true) return {saved: false, reason: 'PREVIEW_NO_SAVE'};
@@ -153,14 +222,23 @@
       pass: passDefined ? result.score >= Number(gate) : undefined,
       note: '独立月测记录；不改写学习记录、周测成绩或游戏存档'};
     if (out.pass === undefined) out.conflict = 'PASS_GATE_UNDEFINED_IN_V6';
+    let plan = {action: 'insert', reason: 'NO_STORAGE'};
     if (opts.storage) {
       const prior = JSON.parse(opts.storage.getItem(key) || '[]');
-      prior.push(out);
-      opts.storage.setItem(key, JSON.stringify(prior));
+      plan = mergePaperRecord(prior, out);
+      if (plan.action === 'insert' || plan.action === 'replace') {
+        prior.push(out);
+        opts.storage.setItem(key, JSON.stringify(prior));
+      } else if (plan.action === 'keep_higher') {
+        // 保留既有更高（或首次同分）成绩：不写低分，也不改写已有记录。
+        out.superseded = plan.reason;
+        out.keptPrior = true;
+      }
       opts.storage.setItem(key + ':family', fid);
       opts.storage.setItem(key + ':month', month);
     }
-    return {saved: true, key, record: out};
+    return {saved: plan.action === 'insert' || plan.action === 'replace',
+      keptHigher: plan.action === 'keep_higher', reason: plan.reason, key, record: out, plan};
   }
 
   function readMonthlyScores(storage, familyId, month) {
@@ -526,6 +604,7 @@
     weeklyExamAvailable, officialAllowed, readV6State, lessonPassed, normalizeCourseSubjects,
     completionBySubject, allSubjectsComplete, assessmentDayLocked, scorePaper, monthlyRecord,
     readMonthlyScores, crossMonthRemaining, createCloudSim, createCloudTransport,
+    paperScore, mergePaperRecord, pendingMonth, PAPER_80,
     recordMakeupCompletion, weeklyGateView, submitAndSync, restoreAndRender,
     makeupQuestionsForDay, makeupAttemptId, recordMakeupAttempt, readMakeupAttempts,
     classifySyncRecords, MAKEUP_KEY_PREFIX, MAKEUP_KIND};

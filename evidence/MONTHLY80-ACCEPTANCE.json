@@ -1,0 +1,617 @@
+{
+  "api": "monthly-80-gate",
+  "base": "http://127.0.0.1:57175",
+  "startedAt": "2026-12-10T02:35:12.486Z",
+  "checks": [
+    {
+      "id": "B1 科学 12/20 未达标",
+      "ok": true,
+      "detail": "60%"
+    },
+    {
+      "id": "B2 四科未全达标 → 不放行",
+      "ok": true,
+      "detail": "MONTHLY_SUBJECT_BELOW_80"
+    },
+    {
+      "id": "B3 未达标科目只有科学",
+      "ok": true,
+      "detail": [
+        "sc"
+      ]
+    },
+    {
+      "id": "B4 提供科学补测入口（月份写回 2026-11）",
+      "ok": true,
+      "detail": [
+        {
+          "subject": "sc",
+          "name": "科学",
+          "status": "BELOW",
+          "percentText": "60%",
+          "url": "./monthly-assessment.html?subject=sc&month=2026-11&retest=1",
+          "label": "重考（当前 60%）"
+        }
+      ]
+    },
+    {
+      "id": "B5 补考写入成功",
+      "ok": true,
+      "detail": "HIGHER_SCORE"
+    },
+    {
+      "id": "B6 四科全达标",
+      "ok": true,
+      "detail": [
+        "cn",
+        "ma",
+        "en",
+        "sc"
+      ]
+    },
+    {
+      "id": "B7 下月准入放行",
+      "ok": true,
+      "detail": "ALLOWED"
+    },
+    {
+      "id": "B8 成绩仍在 2026-11",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "B9 低分重考不写入",
+      "ok": true,
+      "detail": "LOWER_SCORE_REJECTED"
+    },
+    {
+      "id": "B10 原成绩不变（17/20）",
+      "ok": true,
+      "detail": {
+        "before": 17,
+        "after": 17
+      }
+    },
+    {
+      "id": "B11 错月份直达被拒",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "MONTH_NOT_AVAILABLE",
+        "blocksStart": true,
+        "subject": "sc",
+        "expectedMonth": "2026-11",
+        "requestedMonth": "2026-12"
+      }
+    },
+    {
+      "id": "B12 正确月份直达放行",
+      "ok": true,
+      "detail": "UNLOCKED"
+    },
+    {
+      "id": "B13 缺身份直达被拒",
+      "ok": true,
+      "detail": "FAMILY_ID_REQUIRED"
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "evidence\\MONTHLY80-scenario.png",
+    "evidence\\MONTHLY80-retest-pass.png",
+    "evidence\\MONTHLY80-retest-low.png",
+    "evidence\\MONTHLY80-direct-url.png"
+  ],
+  "initial": {
+    "decision": {
+      "allowed": false,
+      "courseComplete": true,
+      "papersAllPassed": false,
+      "belowSubjects": [
+        "sc"
+      ],
+      "missingSubjects": [],
+      "unreadableSubjects": [],
+      "nextMonth": "2026-12",
+      "threshold": 0.8,
+      "thresholdSource": "MONTHLY-80-20261210",
+      "reason": "MONTHLY_SUBJECT_BELOW_80",
+      "note": "下月准入 = 课程全完成 + 四科各 ≥80% + 存在下月；仅交卷不足以放行。"
+    },
+    "papers": {
+      "cn": {
+        "id": "cn",
+        "name": "语文",
+        "record": {
+          "month": "2026-11",
+          "subject": "cn",
+          "score": 100,
+          "correct": 20,
+          "total": 20,
+          "assessmentOnly": true,
+          "sections": {},
+          "answers": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "familyId": "iso-m80-20261210",
+          "familyScope": "v6-family-scope:iso-m80-20261210",
+          "savedAt": "2026-12-10T02:35:12.537Z",
+          "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+          "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+        },
+        "hasRecord": true,
+        "correct": 20,
+        "total": 20,
+        "ratio": 1,
+        "percent": 100,
+        "percentText": "100%",
+        "passed": true,
+        "status": "PASS"
+      },
+      "ma": {
+        "id": "ma",
+        "name": "数学",
+        "record": {
+          "month": "2026-11",
+          "subject": "ma",
+          "score": 80,
+          "correct": 16,
+          "total": 20,
+          "assessmentOnly": true,
+          "sections": {},
+          "answers": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "familyId": "iso-m80-20261210",
+          "familyScope": "v6-family-scope:iso-m80-20261210",
+          "savedAt": "2026-12-10T02:35:12.538Z",
+          "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+          "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+        },
+        "hasRecord": true,
+        "correct": 16,
+        "total": 20,
+        "ratio": 0.8,
+        "percent": 80,
+        "percentText": "80%",
+        "passed": true,
+        "status": "PASS"
+      },
+      "en": {
+        "id": "en",
+        "name": "英语",
+        "record": {
+          "month": "2026-11",
+          "subject": "en",
+          "score": 90,
+          "correct": 18,
+          "total": 20,
+          "assessmentOnly": true,
+          "sections": {},
+          "answers": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "familyId": "iso-m80-20261210",
+          "familyScope": "v6-family-scope:iso-m80-20261210",
+          "savedAt": "2026-12-10T02:35:12.538Z",
+          "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+          "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+        },
+        "hasRecord": true,
+        "correct": 18,
+        "total": 20,
+        "ratio": 0.9,
+        "percent": 90,
+        "percentText": "90%",
+        "passed": true,
+        "status": "PASS"
+      },
+      "sc": {
+        "id": "sc",
+        "name": "科学",
+        "record": {
+          "month": "2026-11",
+          "subject": "sc",
+          "score": 60,
+          "correct": 12,
+          "total": 20,
+          "assessmentOnly": true,
+          "sections": {},
+          "answers": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "familyId": "iso-m80-20261210",
+          "familyScope": "v6-family-scope:iso-m80-20261210",
+          "savedAt": "2026-12-10T02:35:12.538Z",
+          "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+          "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+        },
+        "hasRecord": true,
+        "correct": 12,
+        "total": 20,
+        "ratio": 0.6,
+        "percent": 60,
+        "percentText": "60%",
+        "passed": false,
+        "status": "BELOW"
+      }
+    }
+  },
+  "finalState": {
+    "label": "direct-url",
+    "papers": {
+      "ok": true,
+      "month": "2026-11",
+      "subjects": {
+        "cn": {
+          "id": "cn",
+          "name": "语文",
+          "record": {
+            "month": "2026-11",
+            "subject": "cn",
+            "score": 100,
+            "correct": 20,
+            "total": 20,
+            "assessmentOnly": true,
+            "sections": {},
+            "answers": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true
+            ],
+            "familyId": "iso-m80-20261210",
+            "familyScope": "v6-family-scope:iso-m80-20261210",
+            "savedAt": "2026-12-10T02:35:13.102Z",
+            "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+            "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+          },
+          "hasRecord": true,
+          "correct": 20,
+          "total": 20,
+          "ratio": 1,
+          "percent": 100,
+          "percentText": "100%",
+          "passed": true,
+          "status": "PASS"
+        },
+        "ma": {
+          "id": "ma",
+          "name": "数学",
+          "record": {
+            "month": "2026-11",
+            "subject": "ma",
+            "score": 80,
+            "correct": 16,
+            "total": 20,
+            "assessmentOnly": true,
+            "sections": {},
+            "answers": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              false,
+              false,
+              false,
+              false
+            ],
+            "familyId": "iso-m80-20261210",
+            "familyScope": "v6-family-scope:iso-m80-20261210",
+            "savedAt": "2026-12-10T02:35:13.102Z",
+            "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+            "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+          },
+          "hasRecord": true,
+          "correct": 16,
+          "total": 20,
+          "ratio": 0.8,
+          "percent": 80,
+          "percentText": "80%",
+          "passed": true,
+          "status": "PASS"
+        },
+        "en": {
+          "id": "en",
+          "name": "英语",
+          "record": {
+            "month": "2026-11",
+            "subject": "en",
+            "score": 90,
+            "correct": 18,
+            "total": 20,
+            "assessmentOnly": true,
+            "sections": {},
+            "answers": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              false,
+              false
+            ],
+            "familyId": "iso-m80-20261210",
+            "familyScope": "v6-family-scope:iso-m80-20261210",
+            "savedAt": "2026-12-10T02:35:13.102Z",
+            "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+            "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+          },
+          "hasRecord": true,
+          "correct": 18,
+          "total": 20,
+          "ratio": 0.9,
+          "percent": 90,
+          "percentText": "90%",
+          "passed": true,
+          "status": "PASS"
+        },
+        "sc": {
+          "id": "sc",
+          "name": "科学",
+          "record": {
+            "month": "2026-11",
+            "subject": "sc",
+            "score": 85,
+            "correct": 17,
+            "total": 20,
+            "assessmentOnly": true,
+            "sections": {},
+            "answers": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              false,
+              false,
+              false
+            ],
+            "familyId": "iso-m80-20261210",
+            "familyScope": "v6-family-scope:iso-m80-20261210",
+            "savedAt": "2026-12-10T02:35:13.466Z",
+            "note": "独立月测记录；不改写学习记录、周测成绩或游戏存档",
+            "conflict": "PASS_GATE_UNDEFINED_IN_V6"
+          },
+          "hasRecord": true,
+          "correct": 17,
+          "total": 20,
+          "ratio": 0.85,
+          "percent": 85,
+          "percentText": "85%",
+          "passed": true,
+          "status": "PASS"
+        }
+      },
+      "passed": [
+        "cn",
+        "ma",
+        "en",
+        "sc"
+      ],
+      "below": [],
+      "missing": [],
+      "unreadable": [],
+      "allPassed": true,
+      "threshold": 0.8,
+      "thresholdSource": "MONTHLY-80-20261210",
+      "note": "每科分别 ≥80%；缺记录单列，不折算为 0 分。"
+    },
+    "decision": {
+      "allowed": true,
+      "courseComplete": true,
+      "papersAllPassed": true,
+      "belowSubjects": [],
+      "missingSubjects": [],
+      "unreadableSubjects": [],
+      "nextMonth": "2026-12",
+      "threshold": 0.8,
+      "thresholdSource": "MONTHLY-80-20261210",
+      "reason": "ALLOWED",
+      "note": "下月准入 = 课程全完成 + 四科各 ≥80% + 存在下月；仅交卷不足以放行。"
+    },
+    "retest": {
+      "ok": false,
+      "reason": "NO_RETEST_NEEDED",
+      "month": "2026-11",
+      "entries": []
+    },
+    "direct": {
+      "bad": {
+        "ok": false,
+        "reason": "MONTH_NOT_AVAILABLE",
+        "blocksStart": true,
+        "subject": "sc",
+        "expectedMonth": "2026-11",
+        "requestedMonth": "2026-12"
+      },
+      "ok": {
+        "ok": true,
+        "reason": "UNLOCKED",
+        "blocksStart": false,
+        "saveAllowed": true,
+        "subject": "sc",
+        "month": "2026-11",
+        "lock": {
+          "locked": false,
+          "calendar": false,
+          "weeklyAvailable": false,
+          "completion": {
+            "complete": true,
+            "subjects": {
+              "cn": {
+                "done": 17,
+                "total": 17,
+                "complete": true
+              },
+              "ma": {
+                "done": 17,
+                "total": 17,
+                "complete": true
+              },
+              "en": {
+                "done": 17,
+                "total": 17,
+                "complete": true
+              },
+              "sc": {
+                "done": 9,
+                "total": 9,
+                "complete": true
+              }
+            },
+            "subjectIds": [
+              "cn",
+              "ma",
+              "en",
+              "sc"
+            ]
+          },
+          "month": "2026-11",
+          "crossMonthMakeupComplete": true,
+          "reason": "UNLOCKED"
+        }
+      },
+      "noFam": {
+        "ok": false,
+        "reason": "FAMILY_ID_REQUIRED",
+        "blocksStart": true,
+        "subject": "sc"
+      }
+    }
+  },
+  "badResponses": [],
+  "endedAt": "2026-12-10T02:35:14.422Z",
+  "pass": 13,
+  "fail": 0,
+  "ok": true
+}

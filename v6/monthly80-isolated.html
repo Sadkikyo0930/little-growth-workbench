@@ -1,0 +1,143 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MONTHLY-80 隔离验收 · 四科 80% 下月准入</title>
+<style>body{margin:0;background:#eef5fb;color:#20465c;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:760px;margin:auto;padding:14px}header{background:linear-gradient(125deg,#14618f,#3fa07f);color:#fff;border-radius:18px;padding:16px}h1{font-size:20px;margin:6px 0}section{background:#fff;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 4px 14px #1d62801a}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 6px;border-bottom:1px solid #ddeaf3;text-align:left}td.ok{color:#0b6b3a;font-weight:800}td.bad{color:#a8560b;font-weight:800}.verdict{font-weight:900;padding:10px 12px;border-radius:12px;margin-top:10px}.pass{background:#eafaf0;color:#0b6b3a}.fail{background:#fff5e6;color:#9a5209}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed #dceaf4}.btn{border:0;border-radius:11px;background:#187cb2;color:#fff;padding:9px 12px;font-weight:800;font-size:14px}.muted{color:#5f7d8e;font-size:13px;line-height:1.6}
+pre{background:#0f2434;color:#c8e6f5;padding:10px;border-radius:10px;font-size:12px;overflow:auto;max-height:280px}</style></head><body><main>
+<header><div>🧪 隔离验收页 · 不接正式家庭、不写生产</div><h1>四科月测 ≥80% 才进下月（MONTHLY-80）</h1><p class="muted" id="rule"></p></header>
+<section><h2 style="font-size:16px;margin:0 0 8px">四科成绩（真实 core 读取）</h2>
+<table><thead><tr><th>科目</th><th>得分</th><th>百分比</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="verdict" id="verdict">计算中…</div></section>
+<section><h2 style="font-size:16px;margin:0 0 8px">跨月补测入口</h2><div id="retest" class="muted">—</div></section>
+<section><h2 style="font-size:16px;margin:0 0 8px">验收步骤（真实点击）</h2>
+<div class="row"><span>1. 场景：语/数/英达标，科学 12/20（60%）</span><button class="btn" id="s1">重放场景</button></div>
+<div class="row"><span>2. 科学补考 17/20（85%）→ 四科达标解锁</span><button class="btn" id="s2">执行补考</button></div>
+<div class="row"><span>3. 科学低分重考 5/20 → 不得覆盖 17/20</span><button class="btn" id="s3">执行低分重考</button></div>
+<div class="row"><span>4. 直接 URL 带错月份（2026-12）→ 必须锁定</span><button class="btn" id="s4">校验直达链接</button></div>
+<p class="muted">按钮调用的都是真实模块：<code>monthly-80-gate.mjs</code> + <code>monthly-assessment-core.js</code>（写成绩走 core 的 mergePaperRecord）。</p></section>
+<section><h2 style="font-size:16px;margin:0 0 8px">验收输出</h2><pre id="log">等待执行…</pre></section>
+</main>
+<script src="./november-subject-schedule.js"></script>
+<script src="./monthly-assessment-data.js"></script>
+<script src="./real-course-coverage.js"></script>
+<script src="./monthly-assessment-core.js"></script>
+<script type="module">
+import { evaluatePapers, monthly80Decision, retestEntry, directUrlDecision, MONTHLY_80_RULE, summaryLine } from './monthly-80-gate.mjs';
+const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
+const FAMILY = 'iso-m80-20261210', MONTH = (D && D.month) || '2026-11';
+const checks = [];
+const check = (id, ok, detail) => { checks.push({ id, ok: !!ok, detail: detail === undefined ? null : detail }); return ok; };
+document.getElementById('rule').textContent = '阈值 ' + (MONTHLY_80_RULE.paperThreshold * 100) + '%（来源：老板 '
+  + MONTHLY_80_RULE.decidedAt + ' 裁决 / 指令 ' + MONTHLY_80_RULE.supervisorCommentId + '）；不改日常 80% 闸门与周测取最佳。';
+
+function seedFamily() {
+  localStorage.clear();
+  localStorage.setItem('v6-family-id', FAMILY);
+  const subs = {};
+  for (const d of S.days) {
+    const iso = MONTH + '-' + String(d.day).padStart(2, '0');
+    subs[iso] = {};
+    for (const cn of d.subjects) subs[iso][cn] = iso + 'T09:00:00.000Z';
+  }
+  localStorage.setItem(C.STATE_KEY, JSON.stringify({ v6Course: { subjects: subs } }));
+}
+function submit(subject, correct, total = 20) {
+  const answers = new Array(total).fill(false);
+  for (let i = 0; i < correct; i += 1) answers[i] = true;
+  const result = C.scorePaper(subject, answers, { questions: new Array(total) });
+  return C.monthlyRecord(subject, result, { familyId: FAMILY, storage: localStorage });
+}
+function papersNow() { return evaluatePapers(C, { storage: localStorage, familyId: FAMILY, month: MONTH }); }
+function decisionNow(papers) {
+  const comp = C.allSubjectsComplete(C.readV6State(localStorage), S);
+  const nm = MONTH.slice(0, 4) + '-' + String(Number(MONTH.slice(5, 7)) + 1).padStart(2, '0');
+  return monthly80Decision({ courseComplete: comp.complete, papers, nextMonth: nm });
+}
+function paint(papers, decision) {
+  const tb = document.getElementById('rows');
+  tb.replaceChildren();
+  ['cn', 'ma', 'en', 'sc'].forEach(id => {
+    const s = papers.subjects[id];
+    const tr = document.createElement('tr');
+    const name = document.createElement('td'); name.textContent = D.subjects[id].name;
+    const sc = document.createElement('td'); sc.textContent = s && s.hasRecord ? (s.correct + '/' + s.total) : '未交卷';
+    const pc = document.createElement('td'); pc.textContent = s && s.percentText ? s.percentText : '—';
+    const st = document.createElement('td');
+    st.textContent = s && s.status === 'PASS' ? '达标' : (s && s.status === 'BELOW' ? '未达标' : '缺考');
+    st.className = s && s.status === 'PASS' ? 'ok' : 'bad';
+    tr.append(name, sc, pc, st); tb.append(tr);
+  });
+  const v = document.getElementById('verdict');
+  v.className = 'verdict ' + (decision.allowed ? 'pass' : 'fail');
+  v.textContent = summaryLine(C, papers, decision);
+  const box = document.getElementById('retest');
+  const rt = retestEntry(C, { papers, familyId: FAMILY, month: MONTH, courseComplete: true });
+  box.replaceChildren();
+  if (!rt.ok) { box.textContent = rt.reason === 'NO_RETEST_NEEDED' ? '四科均已达标，无需补测。' : rt.reason; }
+  else rt.entries.forEach(e => {
+    const row = document.createElement('div'); row.className = 'row';
+    const lab = document.createElement('span'); lab.textContent = e.name + ' · ' + e.label;
+    const a = document.createElement('a'); a.className = 'btn'; a.href = e.url; a.textContent = '进入补测';
+    a.setAttribute('data-retest', e.subject); row.append(lab, a); box.append(row);
+  });
+  return { papers, decision, retest: rt };
+}
+function log(obj) { document.getElementById('log').textContent = JSON.stringify(obj, null, 2); }
+function snapshot(label, extra = {}) {
+  const p = papersNow(); const d = decisionNow(p); const r = paint(p, d);
+  window.__V6_M80_LAST__ = { label, papers: p, decision: d, retest: r.retest, ...extra };
+  log(window.__V6_M80_LAST__);
+  return window.__V6_M80_LAST__;
+}
+
+// 场景 1：三科达标 + 科学 60%
+document.getElementById('s1').onclick = () => {
+  seedFamily();
+  submit('cn', 20); submit('ma', 16); submit('en', 18); submit('sc', 12);
+  const s = snapshot('scenario-1');
+  check('B1 科学 12/20 未达标', s.papers.subjects.sc.status === 'BELOW', s.papers.subjects.sc.percentText);
+  check('B2 四科未全达标 → 不放行', s.decision.allowed === false && s.decision.reason === 'MONTHLY_SUBJECT_BELOW_80', s.decision.reason);
+  check('B3 未达标科目只有科学', JSON.stringify(s.decision.belowSubjects) === '["sc"]', s.decision.belowSubjects);
+  check('B4 提供科学补测入口（月份写回 2026-11）',
+    s.retest.ok && s.retest.entries.length === 1 && s.retest.entries[0].subject === 'sc'
+    && /month=2026-11/.test(s.retest.entries[0].url), s.retest.entries);
+  return s;
+};
+// 场景 2：科学补考 17/20 → 解锁
+document.getElementById('s2').onclick = () => {
+  const w = submit('sc', 17);
+  const s = snapshot('retest-pass', { write: { saved: w.saved, reason: w.reason } });
+  check('B5 补考写入成功', w.saved === true, w.reason);
+  check('B6 四科全达标', s.papers.allPassed === true, s.papers.passed);
+  check('B7 下月准入放行', s.decision.allowed === true && s.decision.nextMonth === '2026-12', s.decision.reason);
+  check('B8 成绩仍在 2026-11', C.readMonthlyScores(localStorage, FAMILY, '2026-12').sc === null);
+  return s;
+};
+// 场景 3：低分重考不得覆盖
+document.getElementById('s3').onclick = () => {
+  const before = C.readMonthlyScores(localStorage, FAMILY, MONTH).sc.correct;
+  const w = submit('sc', 5);
+  const after = C.readMonthlyScores(localStorage, FAMILY, MONTH).sc.correct;
+  const s = snapshot('retest-low', { write: { saved: w.saved, reason: w.reason }, before, after });
+  check('B9 低分重考不写入', w.saved === false && w.keptHigher === true, w.reason);
+  check('B10 原成绩不变（17/20）', before === 17 && after === 17, { before, after });
+  return s;
+};
+// 场景 4：直接 URL 校验
+document.getElementById('s4').onclick = () => {
+  const now = new Date('2026-12-10T02:30:00Z');
+  const bad = directUrlDecision(C, { subject: 'sc', month: '2026-12', familyId: FAMILY, now, schedule: S, storage: localStorage, defaultMonth: MONTH });
+  const ok = directUrlDecision(C, { subject: 'sc', month: MONTH, familyId: FAMILY, now, schedule: S, storage: localStorage, defaultMonth: MONTH });
+  const noFam = directUrlDecision(C, { subject: 'sc', month: MONTH, familyId: null, now, schedule: S, storage: localStorage, defaultMonth: MONTH });
+  const s = snapshot('direct-url', { direct: { bad, ok, noFam } });
+  // 四科已达标时无待补测月份 → 非配置月份报 MONTH_NOT_AVAILABLE；有未达标科目时报 MONTH_MISMATCH_WOULD_MISATTRIBUTE。
+  // 两种都必须拒绝，不能因「没有待补测」就放行新月。
+  check('B11 错月份直达被拒',
+    bad.blocksStart === true && (bad.reason === 'MONTH_NOT_AVAILABLE' || bad.reason === 'MONTH_MISMATCH_WOULD_MISATTRIBUTE'), bad);
+  check('B12 正确月份直达放行', ok.ok === true && ok.month === MONTH, ok.reason);
+  check('B13 缺身份直达被拒', noFam.blocksStart === true && noFam.reason === 'FAMILY_ID_REQUIRED', noFam.reason);
+  return s;
+};
+
+seedFamily(); submit('cn', 20); submit('ma', 16); submit('en', 18); submit('sc', 12);
+snapshot('initial');
+window.__V6_M80_ACCEPT__ = { api: 'monthly-80-gate', family: FAMILY, month: MONTH, checks, ready: true };
+window.__V6_M80_CHECKS__ = checks;
+</script></body></html>

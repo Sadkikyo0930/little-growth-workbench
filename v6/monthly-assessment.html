@@ -63,7 +63,15 @@ submit.onclick=()=>{
  .then(({saved,sync})=>{
  const out=document.getElementById('result');out.hidden=false;out.replaceChildren();
  const h=document.createElement('h2');h.textContent=result.score+' / 100 分 · 答对 '+result.correct+' / '+result.total;out.append(h);
- const note=document.createElement('p');note.className='muted';note.textContent=saved.saved?'成绩已保存到独立月测记录 '+saved.key+'，不覆盖学习记录或周测。':'预览模式不保存成绩。'+(result.pass===undefined?' V6 未定义通过阈值，未判定通过/不通过。':'');out.append(note);
+ const note=document.createElement('p');note.className='muted';
+ // MONTHLY-80：首次上传；更高分才覆盖；已达标不被低分覆盖；同分保留首次。
+ if(saved.saved)note.textContent='成绩已保存到独立月测记录 '+saved.key+'，不覆盖学习记录或周测。';
+ else if(saved.keptHigher)note.textContent='本次成绩未超过已有记录（'+({
+   LOWER_SCORE_REJECTED:'低于原有成绩',EQUAL_SCORE_KEEP_FIRST:'与原有成绩相同'}[saved.reason]||saved.reason)+'），已保留原成绩不动。';
+ else if(saved.reason==='PREVIEW_NO_SAVE')note.textContent='预览模式不保存成绩。';
+ else note.textContent='成绩未保存：'+(saved.reason||'未知原因');
+ if(result.pass===undefined)note.textContent+=' V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。';
+ out.append(note);
  const syncNote=document.createElement('p');syncNote.className='muted';
  syncNote.textContent=sync.ok?('隔离网关同步：已提交 '+sync.transmitted+' 条（mode='+sync.mode+'）。'):('未写生产：'+(sync.reason||'同步不可用')+'，成绩仅在本机。');
  out.append(syncNote);
