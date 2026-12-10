@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261127-v6four-backfill-score-v2';
+const VERSION='20261210-v6-monthly80-closeout';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -11,6 +11,10 @@ const CORE_FILES=[
 './growth_background.png','./english-classroom-fixed.html',
 './science-classroom.html','./math-calendar-preview.html','./attempt-history.js','./science-course-quiz.js','./science-labs.js',
 './english-monthly-assessment.html','./phonics-v4-original.html',
+/* 四科月末测评（MONTHLY-80 / CLOSEOUT 2026-12-10）：入口 tab、中心页、原卷页与 80% 判定模块。
+   必须与 index.html 里的 ?v= 同步升版，否则家庭设备会拿旧模块跑旧规则。 */
+'./monthly-assessment.html','./monthly-assessment-hub.html','./monthly-assessment-core.js',
+'./monthly-assessment-data.js','./november-subject-schedule.js','./v6-monthly-hub-entry.mjs','./monthly-80-gate.mjs',
 /* 碎片车库：新页面与模块。缺文件由 Promise.allSettled 容忍，不会阻断安装。 */
 './assemble-center.html','./fragment-reward.html',
 './r5/config.mjs','./r5/catalog.mjs','./r5/identity.mjs','./r5/rdb-client.mjs','./r5/fragment-client.mjs',
@@ -101,7 +105,16 @@ self.addEventListener('fetch',event=>{
    || url.pathname.endsWith('/r5-parent-check.html')
    || /\/r5\/(attempt-upload-policy|attempt-recovery|sync-health)\.mjs$/.test(url.pathname)
    || /\/r5\/(reward-hook|weekly-goal)\.mjs$/.test(url.pathname);
- if(freshLesson || freshSync){
+ // 月末测评判定同理：80% 规则与「低分不覆盖高分」都在模块里，落后一版就会按旧阈值放行/拦截。
+ // 导航本身（mode==='navigate'）已走 network-first，这里补的是被页面 import/引用的模块与 JSON。
+ const freshMonthly = url.pathname.endsWith('/monthly-80-gate.mjs')
+   || url.pathname.endsWith('/v6-monthly-hub-entry.mjs')
+   || url.pathname.endsWith('/monthly-assessment-core.js')
+   || url.pathname.endsWith('/monthly-assessment-data.js')
+   || url.pathname.endsWith('/november-subject-schedule.js')
+   || url.pathname.endsWith('/monthly-assessment.html')
+   || url.pathname.endsWith('/monthly-assessment-hub.html');
+ if(freshLesson || freshSync || freshMonthly){
   event.respondWith((async()=>{
    const key=new URL(url.pathname,ROOT.origin);
    try{const fresh=await fetch(req,{cache:'no-store'});if(fresh.ok){await store(RUNTIME,key,fresh);return fresh}}

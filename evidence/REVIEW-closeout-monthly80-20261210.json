@@ -1,0 +1,677 @@
+{
+  "startedAt": "2026-12-10T08:11:02.328Z",
+  "model": "DeepSeek-V4.1-Flash",
+  "checks": [
+    {
+      "name": "N1 成长中心内存在月测入口卡片，处于文档流（position 非 fixed）且位于插画版式下方不遮挡",
+      "pass": true,
+      "detail": {
+        "pos": "static",
+        "overlap": false,
+        "inFlowAfterArt": true,
+        "fixedNodes": 0,
+        "entryMode": "bottom-nav-tab+growth-inline-card"
+      }
+    },
+    {
+      "name": "N2 卡片沿用页面既有内联横幅视觉（背景/边框/圆角/字重与「英语月末测评」横幅一致）",
+      "pass": true,
+      "detail": {
+        "card": {
+          "bg": "rgb(234, 247, 255)",
+          "border": "rgb(155, 213, 241) 2px",
+          "radius": "13px",
+          "color": "rgb(28, 91, 139)",
+          "font": "800"
+        },
+        "sibling": {
+          "bg": "rgb(234, 247, 255)",
+          "border": "rgb(155, 213, 241) 2px",
+          "radius": "13px",
+          "color": "rgb(28, 91, 139)",
+          "font": "800"
+        }
+      }
+    },
+    {
+      "name": "N3 卡片状态来自真实 core（未交卷 → MONTHLY_PAPER_MISSING，文案含达标数）",
+      "pass": true,
+      "detail": {
+        "state": "MONTHLY_PAPER_MISSING",
+        "text": "📝 四科月末测评中心 · 四科达标 0/4 · 有科目未交卷"
+      }
+    },
+    {
+      "name": "N4 既有 nav.tabs 内新增第 4 个 tab（同容器/同 element/同视觉），不新建第二套导航栏",
+      "pass": true,
+      "detail": {
+        "count": 4,
+        "labels": [
+          "🏠 首页",
+          "🔒 测评",
+          "🌱 成长中心",
+          "📝 月末"
+        ],
+        "mine": {
+          "bg": "linear-gradient(rgb(62, 152, 232), rgb(24, 84, 181))",
+          "color": "rgb(255, 255, 255)",
+          "radius": "18px",
+          "border": "2px rgb(140, 220, 255)",
+          "font": "15px/900"
+        },
+        "ref": {
+          "bg": "linear-gradient(rgb(62, 152, 232), rgb(24, 84, 181))",
+          "color": "rgb(255, 255, 255)",
+          "radius": "18px",
+          "border": "2px rgb(140, 220, 255)",
+          "font": "15px/900"
+        }
+      }
+    },
+    {
+      "name": "N5 该导航栏在 390×844 下 4 个按钮均不溢出视口、文本未裁切（代理测量：art-mode 关闭态）",
+      "pass": true,
+      "detail": {
+        "vw": 390,
+        "navW": 390,
+        "navScrollW": 390,
+        "navClientW": 390,
+        "btns": [
+          {
+            "label": "🏠 首页",
+            "left": 14,
+            "right": 96,
+            "w": 82,
+            "scrollW": 78,
+            "clientW": 78
+          },
+          {
+            "label": "🔒 测评",
+            "left": 108,
+            "right": 189,
+            "w": 82,
+            "scrollW": 78,
+            "clientW": 78
+          },
+          {
+            "label": "🌱 成长中心",
+            "left": 201,
+            "right": 283,
+            "w": 82,
+            "scrollW": 78,
+            "clientW": 78
+          },
+          {
+            "label": "📝 月末",
+            "left": 295,
+            "right": 376,
+            "w": 82,
+            "scrollW": 78,
+            "clientW": 78
+          }
+        ],
+        "probe": "body.art-mode 临时移除后的实测（与测评页同一 CSS 条件）"
+      }
+    },
+    {
+      "name": "N6 点击该入口真实进入月测中心，四科均「未交卷」且不给下月入口",
+      "pass": true,
+      "detail": "语文：未交卷（缺记录不折算 0 分）数学：未交卷（缺记录不折算 0 分）英语：未交卷（缺记录不折算 0 分）科学：未交卷（缺记录不折算 0 分）暂不可进入下月：有科目未交卷（cn、ma、en、sc）跨月补测入口（成绩仍记在 2026-11）：语文 · 补考进入补考数学 · 补考进入补考英语 · 补考"
+    },
+    {
+      "name": "P1 语文原卷真实交卷 16/20（80% 边界）写入",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "saved": true,
+        "kept": false,
+        "text": "80 / 100 分 · 答对 16 / 20成绩已保存到独立月测记录 v6-cn-monthly-exam-v1:2026-11:m80close20261210，不覆盖学习记录或周测。 V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。隔离网关同步：已提交 1 条（mode=isolated）。1. 《消失的小水滴》里，窗台碟子的水到下午变少，主要因为什么？✅ 答对",
+        "correct": 16,
+        "total": 20
+      }
+    },
+    {
+      "name": "P2 数学原卷 15/20（75%）写入",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "saved": true,
+        "kept": false,
+        "text": "75 / 100 分 · 答对 15 / 20成绩已保存到独立月测记录 v6-ma-monthly-exam-v1:2026-11:m80close20261210，不覆盖学习记录或周测。 V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。隔离网关同步：已提交 1 条（mode=isolated）。1. 8 + 7 = ?✅ 答对 · 正确答案：15解析（20以内加法摸",
+        "correct": 15,
+        "total": 20
+      }
+    },
+    {
+      "name": "P3 科学原卷 12/20（60%）写入",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "saved": true,
+        "kept": false,
+        "text": "60 / 100 分 · 答对 12 / 20成绩已保存到独立月测记录 v6-sc-monthly-exam-v1:2026-11:m80close20261210，不覆盖学习记录或周测。 V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。隔离网关同步：已提交 1 条（mode=isolated）。1. 《水的旅行》中，湿衣服晒干后水主要去了哪里？✅ 答对 · 正确答案",
+        "correct": 12,
+        "total": 20
+      }
+    },
+    {
+      "name": "P4 英语原页 18/20 写入四科统一月测记录",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "correct": 18,
+        "score": "90 / 100 分 · 答对 18 / 20 题",
+        "saveStatus": "成绩已保存在此设备的英语月测专用记录中（不改写原有学习记录）。 已写入四科统一月测记录 v6-en-monthly-exam-v1:2026-11:m80close20261210。"
+      }
+    },
+    {
+      "name": "P5 英语低分重考 7/20 未降级四科统一记录（统一个月测记录最佳仍 18/20）",
+      "pass": true,
+      "detail": {
+        "en2": {
+          "correct": 7,
+          "saveStatus": "成绩已保存在此设备的英语月测专用记录中（不改写原有学习记录）。"
+        },
+        "unifiedBest": 18,
+        "unifiedRows": [
+          {
+            "correct": 18,
+            "total": 20,
+            "month": "2026-11"
+          }
+        ],
+        "dedicatedKeys": [
+          "v6-english-monthly-exam-v1"
+        ]
+      }
+    },
+    {
+      "name": "P6 语文低分重考 8/20 被拒、保留 16/20（跨科目同一覆盖规则）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "saved": false,
+        "kept": true,
+        "text": "40 / 100 分 · 答对 8 / 20本次成绩未超过已有记录（低于原有成绩），已保留原成绩不动。 V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。未写生产：LOCAL_ONLY_NO_FAMILY，成绩仅在本机。1. 《消失的小水滴》里，窗台碟子的水到下午变少，主要因为什么？✅ 答对 · 正确答案：一部分水蒸发进入空气解析（蒸发）：故事中爸爸解释：太阳让一部分水",
+        "correct": 8,
+        "total": 20
+      }
+    },
+    {
+      "name": "R1 未达标科目生成补测入口，月份锚定为原月份 2026-11（不写新月）",
+      "pass": true,
+      "detail": [
+        "./monthly-assessment.html?subject=ma&month=2026-11&retest=1",
+        "./monthly-assessment.html?subject=sc&month=2026-11&retest=1"
+      ]
+    },
+    {
+      "name": "R2 从补测链接重考：数学 17/20、科学 16/20 写入",
+      "pass": true,
+      "detail": {
+        "ma2": {
+          "ok": true,
+          "saved": true,
+          "kept": false,
+          "text": "85 / 100 分 · 答对 17 / 20成绩已保存到独立月测记录 v6-ma-monthly-exam-v1:2026-11:m80close20261210，不覆盖学习记录或周测。 V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。隔离网关同步：已提交 1 条（mode=isolated）。1. 8 + 7 = ?✅ 答对 · 正确答案：15解析（20以内加法摸",
+          "correct": 17,
+          "total": 20
+        },
+        "sc2": {
+          "ok": true,
+          "saved": true,
+          "kept": false,
+          "text": "80 / 100 分 · 答对 16 / 20成绩已保存到独立月测记录 v6-sc-monthly-exam-v1:2026-11:m80close20261210，不覆盖学习记录或周测。 V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。隔离网关同步：已提交 1 条（mode=isolated）。1. 《水的旅行》中，湿衣服晒干后水主要去了哪里？✅ 答对 · 正确答案",
+          "correct": 16,
+          "total": 20
+        }
+      }
+    },
+    {
+      "name": "R3 全部成绩记录 month 均为 2026-11（补测不误记 2026-12）",
+      "pass": true,
+      "detail": {
+        "months": [
+          "2026-11"
+        ]
+      }
+    },
+    {
+      "name": "U1 交卷成绩经真实 HTTP 上传到隔离网关（服务端收到 push，非仅本地写入）",
+      "pass": true,
+      "detail": {
+        "pushCalls": 15,
+        "lastPush": {
+          "path": "/v1/monthly/sync/push",
+          "family": "m80close20261210",
+          "month": "2026-11",
+          "records": 1,
+          "total": 6
+        }
+      }
+    },
+    {
+      "name": "U2 新设备本地无成绩、仅网关有记录 → 打开 hub 由产品自身从隔离网关恢复四科高分（16/17/18/16）",
+      "pass": true,
+      "detail": {
+        "after": "语文：16/20 · 80% · 达标（≥80%）数学：17/20 · 85% · 达标（≥80%）英语：18/20 · 90% · 达标（≥80%）科学：16/20 · 80% · 达标（≥80%）暂不可进入下月：上月课程还有未完成课次上月课程未完成：先补课，完成后再补测（不提供绕过入口）。下月入口未生成：需上月课程全部完成且四科月测各 ≥80%（当前不满足）。",
+        "pullCalls": 1,
+        "localKeys": [
+          "v6-en-monthly-exam-v1:2026-11:m80restore20261210",
+          "v6-sc-monthly-exam-v1:2026-11:m80restore20261210",
+          "v6-ma-monthly-exam-v1:2026-11:m80restore20261210",
+          "v6-cn-monthly-exam-v1:2026-11:m80restore20261210"
+        ]
+      }
+    },
+    {
+      "name": "U3 恢复后提交科学 5/20 被拒；本地统一记录与网关侧科学记录均仍为 16/20（无降级覆盖）",
+      "pass": true,
+      "detail": {
+        "lowResult": {
+          "ok": true,
+          "saved": false,
+          "kept": true,
+          "text": "25 / 100 分 · 答对 5 / 20本次成绩未超过已有记录（低于原有成绩），已保留原成绩不动。 V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。未写生产：LOCAL_ONLY_NO_FAMILY，成绩仅在本机。1. 《水的旅行》中，湿衣服晒干后水主要去了哪里？✅ 答对 · 正确答案：变成水蒸气进入空气解析（蒸发）：水蒸发成为通常看不见的水蒸气进入空气。2. 冷",
+          "correct": 5,
+          "total": 20
+        },
+        "serverRows": [
+          {
+            "correct": 16,
+            "total": 20,
+            "month": "2026-11"
+          }
+        ],
+        "localRows": [
+          {
+            "correct": 16,
+            "total": 20
+          }
+        ]
+      }
+    },
+    {
+      "name": "W1 sw.js 版本已升且预缓存含月测 4 个文件、判定模块列入 network-first 白名单",
+      "pass": true,
+      "detail": {
+        "version": "20261210-v6-monthly80-closeout",
+        "coreHits": [
+          "./monthly-assessment.html",
+          "./monthly-assessment-hub.html",
+          "./v6-monthly-hub-entry.mjs",
+          "./monthly-80-gate.mjs"
+        ],
+        "freshHasGate": true
+      }
+    },
+    {
+      "name": "W2 真实浏览器注册 SW 成功，缓存名带本轮版本号且已缓存 monthly-80-gate.mjs",
+      "pass": true,
+      "detail": {
+        "controller": true,
+        "active": "activated",
+        "keys": [
+          "little-growth-v6-pwa-core-20261210-v6-monthly80-closeout",
+          "little-growth-v6-pwa-runtime-20261210-v6-monthly80-closeout"
+        ],
+        "gateCached": true,
+        "version": "20261210-v6-monthly80-closeout"
+      }
+    },
+    {
+      "name": "W3 旧档兼容：只有 score 的记录按百分制折算（85→17/20 达标、80→16/20 达标、70→14/20 不达标、非法值 UNREADABLE）",
+      "pass": true,
+      "detail": {
+        "full": {
+          "hasRecord": true,
+          "correct": 17,
+          "total": 20,
+          "ratio": 0.85,
+          "percent": 85,
+          "percentText": "85%",
+          "passed": true,
+          "status": "PASS"
+        },
+        "boundary": {
+          "hasRecord": true,
+          "correct": 16,
+          "total": 20,
+          "ratio": 0.8,
+          "percent": 80,
+          "percentText": "80%",
+          "passed": true,
+          "status": "PASS"
+        },
+        "below": {
+          "hasRecord": true,
+          "correct": 14,
+          "total": 20,
+          "ratio": 0.7,
+          "percent": 70,
+          "percentText": "70%",
+          "passed": false,
+          "status": "BELOW"
+        },
+        "unreadable": {
+          "hasRecord": true,
+          "correct": null,
+          "total": 20,
+          "ratio": null,
+          "percent": null,
+          "percentText": null,
+          "passed": false,
+          "status": "UNREADABLE"
+        },
+        "p56": "83.33%"
+      }
+    },
+    {
+      "name": "B1 四科均 ≥80% 且课程完成 → 下月准入放行，并如实标注 12 月课表缺失（内容阻塞，不渲染课程）",
+      "pass": true,
+      "detail": {
+        "hub": "语文：16/20 · 80% · 达标（≥80%）数学：17/20 · 85% · 达标（≥80%）英语：18/20 · 90% · 达标（≥80%）科学：16/20 · 80% · 达标（≥80%）可以进入下月（2026-12）：课程已完成 + 四科均 ≥80%进入 2026-12 下月课程",
+        "nextLinks": [
+          "./index.html?nextMonth=2026-12&from=monthly80"
+        ],
+        "banner": "已通过四科 80% 闸门 · 2026-12 四科月测均 ≥80%（cn、ma、en、sc），课程已全部完成，准入判定为 ALLOWED。说明：V6 当前只配置了 2026-11 课表，下月课表尚未提供，因此本页不渲染任何下月课程内容——需主管裁定下月课表后才有内容可学。本页不做跳转、不写记录。 返回月测中心"
+      }
+    }
+  ],
+  "apiLog": [
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 0
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 0
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1,
+      "total": 1
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1,
+      "total": 2
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 2
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 2
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1,
+      "total": 3
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1,
+      "total": 4
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1,
+      "total": 5
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 5
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 5
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 1,
+      "total": 6
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80restore20261210",
+      "month": "2026-11",
+      "records": 4,
+      "total": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80restore20261210",
+      "month": "m80restore20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80restore20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80restore20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80restore20261210",
+      "month": "m80restore20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80restore20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80restore20261210",
+      "month": "2026-11",
+      "records": 4
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "family": "m80close20261210",
+      "month": "m80close20261210",
+      "records": 0,
+      "total": 0
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "family": "m80close20261210",
+      "month": "2026-11",
+      "records": 6
+    }
+  ],
+  "prodAttempts": [
+    "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+    "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+    "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js",
+    "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+    "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+    "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+  ],
+  "shots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r42_evidence\\01-growth-entry-card.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r42_evidence\\02-hub-empty.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r42_evidence\\03-restored-highscore.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r42_evidence\\04-hub-all-pass.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r42_evidence\\05-nextmonth-content-blocker.png"
+  ],
+  "limits": [
+    "课程完成度是测试前置（一次性标记 2026-11 排课完成），不是本轮验证对象",
+    "答题者为脚本按题库答案点选，非真人学习者数据",
+    "隔离网关是测试侧契约实现（push/pull/恢复），生产后端合同未知 = null；未写任何生产数据",
+    "2026-12 课表在 V6 不存在 → 内容阻塞，本轮只验证准入判定与「不伪造内容」",
+    "真机 Safari/PWA 安装未验（本机仅 Chromium）；SW 断言在 Chromium 回环完成"
+  ],
+  "pageErrors": [],
+  "productionRequestsBlocked": 6,
+  "productionRequestsBlockedHosts": [
+    "static.cloudbase.net",
+    "imgcache.qq.com"
+  ],
+  "productionRequestsSucceeded": 0,
+  "endedAt": "2026-12-10T08:11:35.369Z",
+  "summary": {
+    "total": 22,
+    "pass": 22,
+    "fail": 0
+  }
+}
