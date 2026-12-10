@@ -1,29 +1,62 @@
 #!/usr/bin/env node
 /**
- * V6 四科月末测评「老板可操作隔离候选入口」
- * 响应 SUPERVISOR-CLOSEOUT-20261210（7578962602）第 1 项末段：
- *   「提供可供老板手机操作的隔离候选入口（仅既有已授权隔离渠道；无渠道就交付可运行精简包并报告）」
+ * V6 四科月末测评「老板可操作隔离候选入口」（LAN 边界 + 隔离家庭加固版）
  *
- * 只在本机/局域网起静态服务 + 内存隔离网关（与证据脚本同一契约），不连任何生产后端、不写生产数据。
+ * 响应：
+ *   · SUPERVISOR-CLOSEOUT-20261210（`7578962602`）第 1 项末段：提供可供老板手机操作的隔离候选入口。
+ *   · SUPERVISOR-CLOSEOUT-REVIEW-7580021639（`7581049666`）第 1 项：
+ *     LAN 静态服务改**显式白名单 + 真实路径边界（非字符串 startsWith）+ 拒绝 .git/配置/非媒体**；
+ *     **V6 网关只接隔离测试家庭、禁真实凭据与生产网络**；实测手机普通浏览器零外发。
+ *
+ * 与上一版的差别（只改服务边界，不改月测规则/成绩口径/页面功能）：
+ *   1. 旧版 `path.resolve(file).startsWith(path.resolve(ROOT))` 是字符串前缀判断，
+ *      兄弟前缀目录会被误放行；现在用 `path.relative()` 判真实边界 + 点文件/配置名黑名单
+ *      + 扩展名白名单 + 不列目录。
+ *   2. 旧版内存网关**接受任意 family_id**。现在**默认拒绝**，只接受显式列出的隔离测试家庭
+ *      （`--family a,b` 或 `V6_ISO_FAMILIES`），其余一律 403 FAMILY_NOT_ISOLATED。
+ *   3. 带 `Authorization` / `x-family-token` / `x-api-key` 的请求一律 401 CREDENTIALS_FORBIDDEN：
+ *      本服务只做隔离测试，**不接受任何真实凭据**，也不转发、不落盘。
+ *   4. 未登记的 `/v1/*` 一律 404 JSON（不再可能落到静态分支），且服务本身没有任何出站请求代码。
+ *
  * 用法：
- *   node tools/v6-monthly-owner-entry.mjs --check           # 自检（文件/模块/网关契约），不启动服务
- *   node tools/v6-monthly-owner-entry.mjs --serve           # 只本机可访问 http://127.0.0.1:<port>/
- *   node tools/v6-monthly-owner-entry.mjs --serve --lan     # 额外打印局域网 URL（同一 Wi-Fi 的手机可访问）
+ *   node tools/v6-monthly-owner-entry.mjs --check
+ *   node tools/v6-monthly-owner-entry.mjs --serve [--lan] [--port N] [--family id1,id2]
  */
-import http from 'node:http';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createLanStaticServer, listen, lanIPv4, WEB_EXTS} from './lan-static-server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', 'v6');
 const argv = process.argv.slice(2);
 const has = f => argv.includes(f);
-const portArg = (() => {
-  const i = argv.indexOf('--port');
-  return i >= 0 && argv[i + 1] ? Number(argv[i + 1]) : 0;
-})();
+const arg = (f, d) => { const i = argv.indexOf('--' + f); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
+const portArg = Number(arg('port', 0)) || 0;
+
+/* 隔离测试家庭：默认拒绝一切未登记 family_id（deny-by-default）。 */
+const DEFAULT_ISO_FAMILIES = ['m80flow20261210', 'm80iso20261210', 'iso-demo-20261210'];
+const ISO_FAMILIES = new Set(String(arg('family', process.env.V6_ISO_FAMILIES || DEFAULT_ISO_FAMILIES.join(',')))
+  .split(',').map(s => s.trim()).filter(Boolean));
+
+/* 严格离线 CSP（默认开）：页面自身会在「自动同步开启」时去 CDN 加载 CloudBase SDK，
+   并把 env 指到生产环境 normal-goose-…。隔离入口不该有任何外发，因此用**响应头**在浏览器层
+   封住 default-src/script-src/connect-src，页面文件一个字节不改（--no-csp 可关，用于排查）。 */
+const STRICT_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
 
 const REQUIRED = [
   'index.html', 'monthly-assessment-hub.html', 'monthly-assessment.html',
@@ -32,26 +65,15 @@ const REQUIRED = [
   'manifest.webmanifest',
 ];
 
-const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
-  '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webp': 'image/webp'};
-
-function lanIPs() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const ni of list || []) {
-      if (ni && ni.family === 'IPv4' && !ni.internal) out.push(ni.address);
-    }
-  }
-  return out;
+function isoFamilyAllowed(fid) {
+  if (typeof fid !== 'string' || !/^[A-Za-z0-9_-]{4,60}$/.test(fid)) return false;
+  if (ISO_FAMILIES.has(fid)) return true;
+  return /^iso[-_]/i.test(fid);           // 显式 iso- 前缀同样视为隔离家庭
 }
 
 async function selfCheck() {
   const fails = [];
-  for (const f of REQUIRED) {
-    if (!fs.existsSync(path.join(ROOT, f))) fails.push('MISSING ' + f);
-  }
+  for (const f of REQUIRED) if (!fs.existsSync(path.join(ROOT, f))) fails.push('MISSING ' + f);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const swVersion = (/const VERSION='([^']+)'/.exec(sw) || [])[1] || null;
   for (const f of ['monthly-80-gate.mjs', 'v6-monthly-hub-entry.mjs', 'monthly-assessment-hub.html']) {
@@ -59,11 +81,8 @@ async function selfCheck() {
   }
   if (!swVersion || !/^2026\d{4}-/.test(swVersion)) fails.push('SW_VERSION_UNEXPECTED ' + swVersion);
   let gate = null;
-  try {
-    gate = await import('file://' + path.join(ROOT, 'monthly-80-gate.mjs').replace(/\\/g, '/'));
-  } catch (e) {
-    fails.push('GATE_IMPORT ' + (e && e.message));
-  }
+  try { gate = await import('file://' + path.join(ROOT, 'monthly-80-gate.mjs').replace(/\\/g, '/')); }
+  catch (e) { fails.push('GATE_IMPORT ' + (e && e.message)); }
   const rule = gate && gate.MONTHLY_80_RULE;
   if (!rule || rule.paperThreshold !== 0.8) fails.push('RULE_UNEXPECTED ' + JSON.stringify(rule));
   const boundary = gate && gate.paperOutcome({correct: 16, total: 20});
@@ -74,56 +93,77 @@ async function selfCheck() {
   if (!/v6-monthly-hub-entry\.mjs\?v=/.test(idx)) fails.push('INDEX_MODULE_NOT_LINKED');
   console.log('SW_VERSION', swVersion);
   console.log('RULE', JSON.stringify({threshold: rule && rule.paperThreshold, source: rule && rule.decision}));
+  console.log('ISO_FAMILIES', Array.from(ISO_FAMILIES).join(',') + ' (+ iso- 前缀)');
   console.log(fails.length ? 'SELFCHECK FAIL\n  ' + fails.join('\n  ') : 'SELFCHECK PASS ' + REQUIRED.length + ' files');
   return fails.length === 0;
 }
 
 function startServer(host, port) {
   const cloud = new Map();
-  const server = http.createServer(async (req, res) => {
-    const u = new URL(req.url, 'http://' + host);
-    const readBody = async () => { let b = ''; for await (const c of req) b += c; return b; };
-    if (u.pathname === '/v1/monthly/sync/push' && req.method === 'POST') {
-      let j = {};
-      try { j = JSON.parse(await readBody() || '{}'); } catch (e) { j = {}; }
-      const key = String(j.family_id) + '|' + String(j.month);
+  const apiLog = [];
+  const {handler: staticHandler, log: staticLog, stats} = createLanStaticServer({
+    mounts: [{prefix: '/', dir: ROOT, exts: WEB_EXTS}],
+    headers: has('no-csp') ? {} : {'content-security-policy': STRICT_CSP},
+  });
+
+  // 在静态分支之前拦截 /v1/*：只处理已登记的月测同步，其余 404 JSON，绝不落到静态文件。
+  const gateway = http.createServer(async (req, res) => {
+    const u = new URL(req.url || '/', 'http://' + host);
+    const json = (code, obj) => {
+      res.writeHead(code, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'});
+      res.end(JSON.stringify(obj));
+    };
+    if (!u.pathname.startsWith('/v1/')) return staticHandler(req, res);
+
+    apiLog.push({t: Date.now(), path: u.pathname, method: req.method});
+    const auth = req.headers.authorization || req.headers['x-family-token'] || req.headers['x-api-key'];
+    if (auth) {
+      apiLog[apiLog.length - 1].verdict = 'CREDENTIALS_FORBIDDEN';
+      return json(401, {api: 'v6_iso_gateway', error: 'CREDENTIALS_FORBIDDEN',
+        note: '隔离入口不接受任何真实凭据；请用隔离家庭 ID，不要粘贴生产 Token。'});
+    }
+    const known = u.pathname === '/v1/monthly/sync/push' || u.pathname === '/v1/monthly/sync/pull';
+    if (!known) {
+      apiLog[apiLog.length - 1].verdict = 'NOT_FOUND';
+      return json(404, {api: 'v6_iso_gateway', error: 'NOT_FOUND', path: u.pathname});
+    }
+    if (req.method !== 'POST') {
+      apiLog[apiLog.length - 1].verdict = 'METHOD_NOT_ALLOWED';
+      return json(405, {api: 'v6_iso_gateway', error: 'METHOD_NOT_ALLOWED'});
+    }
+    let body = '';
+    for await (const c of req) body += c;
+    let j = {};
+    try { j = JSON.parse(body || '{}'); } catch { j = {}; }
+    const fid = String(j.family_id || '');
+    if (!isoFamilyAllowed(fid)) {
+      apiLog[apiLog.length - 1].verdict = 'FAMILY_NOT_ISOLATED';
+      apiLog[apiLog.length - 1].family = fid.slice(0, 40);
+      return json(403, {api: 'v6_iso_gateway', error: 'FAMILY_NOT_ISOLATED',
+        allowed: Array.from(ISO_FAMILIES), note: '只接隔离测试家庭；未登记一律拒绝。'});
+    }
+    const key = fid + '|' + String(j.month);
+    if (u.pathname.endsWith('/push')) {
       const prior = cloud.get(key) || [];
       for (const r of (j.records || [])) {
         const sig = r && (r.savedAt || r.attemptId);
         if (!prior.some(x => (x.savedAt || x.attemptId) === sig)) prior.push(r);
       }
       cloud.set(key, prior);
-      res.writeHead(200, {'content-type': 'application/json'});
-      res.end(JSON.stringify({api: 'v6_monthly_sync_push', family_id: j.family_id, month: j.month,
-        received: (j.records || []).length, stored: prior.length}));
-      return;
+      apiLog[apiLog.length - 1].verdict = 'PUSH_OK';
+      return json(200, {api: 'v6_monthly_sync_push', family_id: fid, month: j.month,
+        received: (j.records || []).length, stored: prior.length});
     }
-    if (u.pathname === '/v1/monthly/sync/pull' && req.method === 'POST') {
-      let j = {};
-      try { j = JSON.parse(await readBody() || '{}'); } catch (e) { j = {}; }
-      const key = String(j.family_id) + '|' + String(j.month);
-      res.writeHead(200, {'content-type': 'application/json'});
-      res.end(JSON.stringify({api: 'v6_monthly_sync_pull', family_id: j.family_id, month: j.month,
-        records: cloud.get(key) || []}));
-      return;
-    }
-    let p = decodeURIComponent(u.pathname);
-    if (p === '/' || p === '') p = '/index.html';
-    const file = path.join(ROOT, p.replace(/^\/+/, ''));
-    if (!path.resolve(file).startsWith(path.resolve(ROOT))) { res.writeHead(403).end('forbidden'); return; }
-    fs.readFile(file, (err, buf) => {
-      if (err) { res.writeHead(404, {'content-type': 'text/plain; charset=utf-8'}).end('not found'); return; }
-      res.writeHead(200, {'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
-        'cache-control': 'no-store'});
-      res.end(buf);
-    });
+    apiLog[apiLog.length - 1].verdict = 'PULL_OK';
+    return json(200, {api: 'v6_monthly_sync_pull', family_id: fid, month: j.month, records: cloud.get(key) || []});
   });
-  return new Promise(resolve => server.listen(port, host, () => resolve(server)));
+
+  return new Promise(resolve => gateway.listen(port, host, () => resolve({server: gateway, staticLog, apiLog, stats})));
 }
 
 const mode = has('--serve') ? 'serve' : (has('--check') ? 'check' : null);
 if (!mode) {
-  console.log('用法: node tools/v6-monthly-owner-entry.mjs --check | --serve [--lan] [--port N]');
+  console.log('用法: node tools/v6-monthly-owner-entry.mjs --check | --serve [--lan] [--port N] [--family id1,id2]');
   process.exit(2);
 }
 const okSelf = await selfCheck();
@@ -132,10 +172,10 @@ if (!okSelf) { console.error('自检未通过，拒绝启动服务'); process.ex
 
 const lan = has('--lan');
 const host = lan ? '0.0.0.0' : '127.0.0.1';
-const server = await startServer(host, portArg);
+const {server} = await startServer(host, portArg);
 const port = server.address().port;
 const urls = [`http://127.0.0.1:${port}/`];
-if (lan) for (const ip of lanIPs()) urls.push(`http://${ip}:${port}/`);
+if (lan) for (const ip of lanIPv4(os)) urls.push(`http://${ip}:${port}/`);
 console.log('\n=== V6 四科月末测评 · 隔离候选入口 ===');
 for (const u of urls) console.log('  ' + u);
 console.log('\n3 分钟验收清单：');
@@ -143,6 +183,9 @@ console.log('  1) 打开首页 → 底部「成长中心」→ 看到「📝 四
 console.log('  2) 点卡片 → 月测中心：四科状态 + 是否可进下月 + 未达标科目的补测入口');
 console.log('  3) 点任一科「进入原卷」→ 答完交卷 → 回月测中心看成绩是否更新');
 console.log('  4) 低分重考一次 → 应提示「已保留原成绩」');
-console.log('\n边界：本服务只监听本机/局域网，数据只进本进程内存；不连生产后端、不写生产存档。');
+console.log('\n边界：只监听本机/局域网；成绩只进本进程内存；不连生产后端、不写生产存档。');
+console.log('网关只接隔离测试家庭：' + Array.from(ISO_FAMILIES).join(',') + '（另接受 iso- 前缀）；带任何 Token/Authorization 的请求一律 401。');
+console.log('严格离线 CSP：' + (has('no-csp') ? '已关闭（--no-csp）' : '已启用（connect-src/script-src 仅 self，封掉 CDN 与生产域名）'));
 if (lan) console.log('注意：手机必须与电脑同一 Wi-Fi；若打不开，多半是系统防火墙拦了端口 ' + port + '（未擅自放开）。');
 else console.log('注意：127.0.0.1 仅本机可达，手机扫码/输入该地址打不开，需要 --lan。');
+console.log('（LAN HTTP 可达 ≠ PWA 安装验收；真机 Safari/PWA 未验。）');

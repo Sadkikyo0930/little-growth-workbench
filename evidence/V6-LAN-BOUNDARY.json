@@ -1,0 +1,344 @@
+{
+  "probe": "v6-lan-boundary",
+  "generatedAt": "2026-12-10T10:08:04.722Z",
+  "base": "http://127.0.0.1:59219",
+  "boundary": "explicit mount + path.relative + dotfile/deny-name + ext whitelist",
+  "gateway": {
+    "isoFamilies": [
+      "m80flow20261210",
+      "m80iso20261210",
+      "iso-demo-20261210"
+    ],
+    "denyByDefault": true,
+    "credentialsForbidden": true,
+    "unknownApi": "404 JSON"
+  },
+  "staticStats": {
+    "served": 54,
+    "denied": 11,
+    "requests": 66
+  },
+  "apiLog": [
+    {
+      "path": "/v1/monthly/sync/push",
+      "method": "POST",
+      "verdict": "PUSH_OK"
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "method": "POST",
+      "verdict": "PUSH_OK"
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "method": "POST",
+      "verdict": "PUSH_OK"
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "method": "POST",
+      "verdict": "FAMILY_NOT_ISOLATED"
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "method": "POST",
+      "verdict": "CREDENTIALS_FORBIDDEN"
+    },
+    {
+      "path": "/v1/monthly/sync/push",
+      "method": "POST",
+      "verdict": "CREDENTIALS_FORBIDDEN"
+    },
+    {
+      "path": "/v1/other/api",
+      "method": "POST",
+      "verdict": "NOT_FOUND"
+    },
+    {
+      "path": "/v1/monthly/sync/pull",
+      "method": "POST",
+      "verdict": "PULL_OK"
+    }
+  ],
+  "total": 36,
+  "passed": 36,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "A1 合法文件在根内可解析",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A2 上跳段被拒（../v6_backup/prod-export.json）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A3 兄弟前缀目录不会被误放行",
+      "pass": true,
+      "detail": {
+        "note": "旧 startsWith 判定=通过（真缺陷），新判定=拒绝"
+      }
+    },
+    {
+      "name": "A4 点文件被拒（.git/config）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A5 配置文件名被拒（package.json）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A6 目录本身不返回",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "B 允许 /index.html",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/html",
+        "bytes": 1135730
+      }
+    },
+    {
+      "name": "B 允许 /monthly-assessment-hub.html",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/html",
+        "bytes": 13592
+      }
+    },
+    {
+      "name": "B 允许 /monthly-assessment.html",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/html",
+        "bytes": 9562
+      }
+    },
+    {
+      "name": "B 允许 /monthly-assessment-core.js",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 30825
+      }
+    },
+    {
+      "name": "B 允许 /monthly-80-gate.mjs",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 12651
+      }
+    },
+    {
+      "name": "B 允许 /sw.js",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 6816
+      }
+    },
+    {
+      "name": "B 允许 /manifest.webmanifest",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "application/manifest+json",
+        "bytes": 556
+      }
+    },
+    {
+      "name": "B 根路径返回 index.html",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "B 拒绝 /../v6_backup/prod-export.json",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /%2e%2e%2fv6_backup%2fprod-export.json",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /../package.json",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /.git/config",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /package.json",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /../tools/v6-monthly-owner-entry.mjs",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /PWA-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "EXT_NOT_ALLOWED"
+      }
+    },
+    {
+      "name": "B 拒绝 /family-member-insert-policy.sql",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "EXT_NOT_ALLOWED"
+      }
+    },
+    {
+      "name": "B 拒绝 /notes.md",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "B 拒绝 /db",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "B 严格离线 CSP 已下发（connect-src self）",
+      "pass": true,
+      "detail": {
+        "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; med"
+      }
+    },
+    {
+      "name": "B 拒绝 POST 静态（405）",
+      "pass": true,
+      "detail": {
+        "status": 405
+      }
+    },
+    {
+      "name": "C1 隔离家庭 push 成功",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "body": "{\"api\":\"v6_monthly_sync_push\",\"family_id\":\"m80flow20261210\",\"month\":\"2026-11\",\"r"
+      }
+    },
+    {
+      "name": "C2 同 attemptId 幂等不重复入库",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "C3 iso- 前缀家庭可用",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "C4 未登记家庭被拒（403 FAMILY_NOT_ISOLATED）",
+      "pass": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "C5 带 Token 一律 401（禁真实凭据）",
+      "pass": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "C6 带家庭 Token 一律 401",
+      "pass": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "C7 未登记 /v1 路径 404 JSON（不落静态）",
+      "pass": true,
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "name": "C8 隔离家庭 pull 返回已入库记录",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "D1 首页真实可用且零外发（CSP 下无 CDN/生产请求）",
+      "pass": true,
+      "detail": {
+        "externalAttempts": [],
+        "errors": [],
+        "badResponses": [],
+        "homeEntryMatches": 1,
+        "hubText": "🏁 V6 成长工坊 · 隔离候选分支 2026 年 11 月 · 四科月末测评 周日四科周测独立保留，不因月课程未完成取消；月课程按真实排课逐课达标后开放月测，跨月补完立即开放原月份月测。月测按真实家庭与月份隔离，不改写 80% 闸门、周测取最佳或学习记录。 本科目试卷 语文 按 11 月真实课程新创作 20 题 /",
+        "hubRows": 0
+      }
+    },
+    {
+      "name": "D2 月测中心真实渲染",
+      "pass": true,
+      "detail": {
+        "text": "🏁 V6 成长工坊 · 隔离候选分支 2026 年 11 月 · 四科月末测评 周日四科周测独立保留，不因月课程未完成取消；月课程按真实排课逐课达标后开放月测，跨月补完立即开放原月份月测。月测按真实家庭与月份隔离，不改写 80% 闸门、周"
+      }
+    }
+  ],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r41_v6\\evidence\\V6v3-lan-boundary-index.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r41_v6\\evidence\\V6v3-lan-boundary-hub.png"
+  ]
+}
