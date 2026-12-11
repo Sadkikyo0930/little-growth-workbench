@@ -41,6 +41,9 @@
     }
     if (reset || !curFam) {
       try { localStorage.setItem('v6-family-id', FAMILY); } catch (e) { /* ignore */ }
+      // PLAN-A: 隔离夹具必须显式标注来源，页面只在隔离宿主下才认这个标记（正式站不认）。
+      try { localStorage.setItem('v6-family-id-source', 'isolated-fixture'); } catch (e) { /* ignore */ }
+      try { localStorage.setItem('v6-family-id-at', new Date().toISOString()); } catch (e) { /* ignore */ }
       curFam = FAMILY;
     }
 

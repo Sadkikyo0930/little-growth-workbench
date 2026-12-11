@@ -3,6 +3,7 @@
 <header><div>🏁 V6 · 2026 年 11 月四科月末测评（隔离候选）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
 <script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./v6-voice.js"></script><script src="./v6-monthly-audio.js"></script>
+<script src="./v6-family-boot.js"></script>
 <script>(function(){'use strict';
 const q=new URLSearchParams(location.search),subject=q.get('subject')||'cn',preview=q.get('preview')==='1';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment;
@@ -92,12 +93,32 @@ done=true;submit.disabled=true;
 import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
 import { guardedSubmit } from './monthly-flow-render.mjs';
+// PLAN-A 7608613057: identity comes only from the parent session + family-members RLS row.
+// Isolated runs inject an equivalent resolver; pages no longer depend on the isolated-only localStorage key.
+import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
+import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
 window.V6MonthlyFlow = V6Flow;
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
-const fid = localStorage.getItem('v6-family-id') || null;
+const fam = await ensureFamilyIdForPage();
+const fid = fam.ok ? fam.familyId : null;
+if (!fam.ok) { const mo = document.getElementById('mode'); if (mo) mo.textContent = fam.message || ('家庭身份未确认（' + fam.code + '）'); }
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
-const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
+let transport = null;
+if (C && fid) {
+  const prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base;
+  if (prodOn) {
+    try { const prod = await import('./r5/monthly-sync-prod.mjs');
+      transport = await prod.openProductionMonthlySync({ familyId: fid, month: (D && D.month) || '2026-11', deviceId: globalThis.__V6_DEVICE_ID__ || null }); }
+    catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
+  } else {
+    transport = pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
+      familyId: fid, month: (D && D.month) || '2026-11' });
+  }
+  if (transport && transport.available === true && transport.mode === 'production') {
+    try { await C.restoreAndRender(transport, localStorage, fid, (D && D.month) || '2026-11'); } catch (e) { }
+  }
+}
 const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
 wiring.coverage = wiring.fullMonthQuestionCounts();
 // REVIEW-I: 先等待 initHub 再允许交卷；未就绪/失败一律拒绝（fail-closed），不回退到原 IIFE 的

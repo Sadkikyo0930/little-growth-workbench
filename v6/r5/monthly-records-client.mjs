@@ -1,0 +1,162 @@
+/**
+ * AGO-WB-REAL-002 / PLAN-A / 2026-12-11 — 月测成绩跨设备同步（正式表契约适配）
+ *
+ * 响应 SUPERVISOR 7608613057：
+ *   「在隔离候选实现方案 A 的最小真实接线适配（不授权生产写入或部署），复用既有认证家庭身份；
+ *     月测记录与日课键独立；若既有服务端契约无法支持独立月测记录，明确最小服务端变更需求待授权。」
+ *
+ * 契约核对（仓库内可读证据）：
+ *   · `db/isolated/schema.sql:141-150`：growth_learning_records(record_id PK, family_id, record_type **text**,
+ *     subject, learning_day **integer NULL**, record_data jsonb, created_by, created_at)；
+ *   · `v6/family-auto-sync.js:178`：正式客户端就是 `db.from('growth_learning_records').insert(row)`，
+ *     授权走家长 JWT + RLS（同一套 RLS 在 `db/isolated/schema.sql:153` 有同形选择策略）；
+ *   · record_type 无 CHECK 约束、learning_day 可空 → **无需任何表结构变更**即可承载独立月测记录。
+ *   唯一无法在仓库内证实的是「生产插入触发器对未知 record_type 的处理」——本轮如实列为
+ *   最小服务端确认项（见交付说明），不自建旁路、不写生产验证。
+ *
+ * 本模块只写 record_type='monthly-exam' 的行，月测记录落在
+ * `v6-<subject>-monthly-exam-v1:<month>:<family>` 键；**永不写 v6Course.subjects 日课键**。
+ */
+export const MONTHLY_RECORD_TYPE = 'monthly-exam';
+export const KEY_PREFIX = 'v6-';
+export const RECORD_SUFFIX = '-monthly-exam-v1';
+export const SUBJECT_IDS = ['cn', 'ma', 'en', 'sc'];
+export const SUBJECT_CN = { cn: '语文', ma: '数学', en: '英语', sc: '科学' };
+const FAMILY_RE = /^[A-Za-z0-9_-]{4,60}$/;
+const MONTH_RE = /^\d{4}-\d{2}$/;
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function validMonth(m) { return typeof m === 'string' && MONTH_RE.test(m); }
+function rowKey(subject, month, fid) { return KEY_PREFIX + subject + RECORD_SUFFIX + ':' + month + ':' + fid; }
+
+/** 稳定且可读的 row id：设备+家庭+月+科+保存时间（≤160 字符，与既有 v6-*-* 口径一致）。 */
+export function monthlyRowId({ deviceId, familyId, month, subject, savedAt }) {
+  const dev = String(deviceId || 'nodev').replace(/[^a-z0-9]/gi, '').slice(0, 20) || 'nodev';
+  const ts = String(savedAt || '').replace(/[^0-9]/g, '').slice(0, 17) || String(Date.now());
+  return ['v6', dev, 'monthly', familyId, month, subject, ts].join('-').slice(0, 160);
+}
+
+/** 月测记录 → growth_learning_records 行（learning_day 不填：月测不是「第 N 日」）。 */
+export function toRow(record, { familyId, month, deviceId, createdBy }) {
+  if (!record || record.familyId !== familyId || record.month !== month) return null;
+  if (!SUBJECT_IDS.includes(record.subject)) return null;
+  const rowId = monthlyRowId({ deviceId, familyId, month, subject: record.subject, savedAt: record.savedAt });
+  return {
+    record_id: rowId,
+    family_id: familyId,
+    record_type: MONTHLY_RECORD_TYPE,
+    subject: SUBJECT_CN[record.subject],
+    learning_day: null,
+    record_data: {
+      version: 1, source: 'v6-monthly', month: record.month, subject: record.subject,
+      correct: record.correct, total: record.total, score: record.score,
+      savedAt: record.savedAt, familyId, device_id: deviceId || null,
+      passGate: record.passGate === undefined ? null : record.passGate,
+      note: '独立月测记录；不覆盖学习记录/周测/游戏存档',
+    },
+    created_by: createdBy || null,
+  };
+}
+
+/** 行 → 月测记录（严格校验；任何字段不符就丢弃，不臆造）。 */
+export function fromRow(row, { familyId, month }) {
+  if (!row || row.record_type !== MONTHLY_RECORD_TYPE) return null;
+  if (row.family_id !== familyId) return null;
+  let d = row.record_data;
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = null; } }
+  if (!d || typeof d !== 'object') return null;
+  if (d.familyId !== familyId || d.month !== month) return null;
+  if (!SUBJECT_IDS.includes(d.subject)) return null;
+  const total = Number(d.total), correct = Number(d.correct);
+  if (!Number.isInteger(total) || total <= 0) return null;
+  if (!Number.isInteger(correct) || correct < 0 || correct > total) return null;
+  if (typeof d.savedAt !== 'string' || !Number.isFinite(Date.parse(d.savedAt))) return null;
+  return {
+    kind: undefined, month, subject: d.subject, correct, total,
+    score: Number.isFinite(Number(d.score)) ? Number(d.score) : correct * 5,
+    savedAt: d.savedAt, familyId, familyScope: 'v6-family-scope:' + familyId,
+    passGate: d.passGate === null || d.passGate === undefined ? undefined : Number(d.passGate),
+    note: '独立月测记录；不改写学习记录、周测成绩或游戏存档',
+  };
+}
+
+/**
+ * 正式环境传输：rdb 为 `v6/r5/rdb-client.mjs#makeRdb(auth)` 的实例。
+ * 只在显式开启（发布授权后置 `window.__V6_MONTHLY_PROD_SYNC__=true`）且拿到已验证家庭身份时构建。
+ */
+export function createProductionMonthlyTransport({ rdb, familyId, month, deviceId, createdBy }) {
+  if (!rdb || typeof rdb.from !== 'function') return { available: false, reason: 'RDB_NOT_READY' };
+  if (!FAMILY_RE.test(String(familyId || ''))) return { available: false, reason: 'FAMILY_ID_REQUIRED' };
+  if (!validMonth(month)) return { available: false, reason: 'MONTH_INVALID' };
+  return {
+    available: true, mode: 'production', familyId, month,
+    async push(records, m) {
+      const mo = m || month;
+      const rows = [];
+      for (const r of (records || [])) {
+        const row = toRow(r, { familyId, month: mo, deviceId, createdBy });
+        if (row) rows.push(row);
+      }
+      let inserted = 0;
+      for (const row of rows) {
+        const out = await rdb.from('growth_learning_records').insert(row);
+        if (out && out.error) {
+          const code = String(out.error.code || '');
+          if (code === '23505') continue; // 主键冲突 = 已经上传过，幂等跳过
+          throw new Error('MONTHLY_ROW_INSERT_FAILED:' + (out.error.message || code));
+        }
+        inserted++;
+      }
+      return { ok: true, transmitted: inserted, familyId, month: mo };
+    },
+    async pull(m) {
+      const mo = m || month;
+      const out = await rdb.from('growth_learning_records')
+        .select('record_id,family_id,record_type,subject,learning_day,record_data,created_at')
+        .eq('family_id', familyId).eq('record_type', MONTHLY_RECORD_TYPE);
+      if (!out || out.error) throw new Error('MONTHLY_ROW_SELECT_FAILED:' + (out && out.error && out.error.message));
+      const records = [];
+      for (const row of (out.data || [])) {
+        const rec = fromRow(row, { familyId, month: mo });
+        if (rec) records.push(rec);
+      }
+      return { ok: true, familyId, month: mo, records };
+    },
+    /** 只写月测键；按「首次写入 / 更高分覆盖 / 低分不降级」合并，永不触碰日课键。 */
+    async restoreToStorage(storage, m, mergePaperRecord) {
+      const pulled = await this.pull(m);
+      const mo = pulled.month;
+      let restored = 0, kept = 0;
+      for (const rec of pulled.records) {
+        const key = rowKey(rec.subject, mo, familyId);
+        let prior = [];
+        try { prior = JSON.parse((storage && storage.getItem(key)) || '[]'); } catch { prior = []; }
+        if (!Array.isArray(prior)) prior = [];
+        const plan = typeof mergePaperRecord === 'function'
+          ? mergePaperRecord(prior, rec) : { action: prior.length ? 'keep_higher' : 'insert' };
+        if (plan.action === 'insert' || plan.action === 'replace') {
+          prior.push(rec); storage.setItem(key, JSON.stringify(prior)); restored++;
+        } else kept++;
+      }
+      return { ok: true, restored, kept, familyId, month: mo, records: pulled.records.length };
+    },
+  };
+}
+
+/**
+ * 页面统一取传输：
+ *   · 隔离（`__V6_TEST_BASE_URL__` 命中白名单）→ core 的隔离 HTTP 传输，行为不变；
+ *   · 正式（显式开启 + rdb 就绪）→ 本轮新增的 growth_learning_records 适配；
+ *   · 其余 → fail-closed（只本机），绝不回退到生产。
+ */
+export function pickMonthlyTransport({ core, baseUrl, fetchImpl, allowedBases, familyId, month, rdb, prodEnabled, deviceId, createdBy }) {
+  const allowed = Array.isArray(allowedBases) ? allowedBases : [];
+  const base = (baseUrl || '').replace(/\/$/, '');
+  if (base && allowed.includes(base) && core && typeof core.createCloudTransport === 'function') {
+    return core.createCloudTransport({ baseUrl: base, fetchImpl, allowedBases: allowed, familyId, month });
+  }
+  if (prodEnabled === true && rdb) {
+    return createProductionMonthlyTransport({ rdb, familyId, month, deviceId, createdBy });
+  }
+  return { available: false, reason: base ? 'ISOLATED_BASE_NOT_ALLOWED' : 'MONTHLY_SYNC_NOT_ENABLED' };
+}

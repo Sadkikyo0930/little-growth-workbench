@@ -89,7 +89,10 @@ test('RK-5 同日高分后低分：best 不被低分覆盖，80% 闸门不变', 
   assert.equal(b.completion.ok, false);
   assert.equal(b.completion.reason, 'ASSESSMENT_NOT_PASSED');
   const state = C.readV6State(st);
-  const rec = state && state.v6Course && state.v6Course.subjects && state.v6Course.subjects['2026-11-01'] && state.v6Course.subjects['2026-11-01'][C.SUBJECT_CN.sc];
+  const subs = state && state.v6Course && state.v6Course.subjects;
+  // PLAN-A：完成记录现在写数字日键；读取兼容历史 ISO 键。
+  const dayRec = subs && (subs['1'] || subs['2026-11-01']);
+  const rec = dayRec && dayRec[C.SUBJECT_CN.sc];
   assert.ok(rec, '高分完成记录仍在');
 });
 

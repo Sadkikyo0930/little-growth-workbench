@@ -37,7 +37,7 @@ test('R7-1 构造 passed:true / 点击写入 一律拒绝（零完成写入）',
   assert.equal(C.recordMakeupCompletion(s,'fam-alpha',29,'ma',schedule,{completion:{passed:true}}).reason, 'NOT_ASSESSMENT_SUBMIT');
   assert.equal(C.recordMakeupCompletion(s,'fam-alpha',29,'ma',schedule,undefined).reason, 'NOT_ASSESSMENT_SUBMIT');
   const state = JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29'], undefined, '拒绝路径零写入');
+  assert.equal(state.v6Course.subjects['29'], undefined, '拒绝路径零写入');
 });
 
 test('R7-2 未提交/答案为空/correct 自报不符 一律拒绝', () => {
@@ -48,7 +48,7 @@ test('R7-2 未提交/答案为空/correct 自报不符 一律拒绝', () => {
   const wrongSubject=submission('cn',ans,10,10);
   assert.equal(C.recordMakeupCompletion(s,'fam-alpha',29,'ma',schedule,wrongSubject).reason,'SUBJECT_MISMATCH');
   const state = JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29'], undefined);
+  assert.equal(state.v6Course.subjects['29'], undefined);
 });
 
 test('R7-3 低分（<80%）零完成写入，且不动既有记录', () => {
@@ -57,7 +57,7 @@ test('R7-3 低分（<80%）零完成写入，且不动既有记录', () => {
   const r = C.recordMakeupCompletion(s,'fam-alpha',29,'ma',schedule,submission('ma',ans,5,10));
   assert.equal(r.ok,false); assert.equal(r.reason,'ASSESSMENT_NOT_PASSED');
   const state = JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29'], undefined, '低分零写入');
+  assert.equal(state.v6Course.subjects['29'], undefined, '低分零写入');
 });
 
 test('R7-4 高分（>=80%）才回写既有 v6Course，来源=assessment-submit', () => {
@@ -66,7 +66,7 @@ test('R7-4 高分（>=80%）才回写既有 v6Course，来源=assessment-submit'
   const r = C.recordMakeupCompletion(s,'fam-alpha',29,'ma',schedule,submission('ma',ans,8,10,'2026-12-02T10:05:00.000Z'));
   assert.equal(r.ok,true); assert.equal(r.saved,true);
   const state = JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29']['数学'],'2026-12-02T10:05:00.000Z');
+  assert.equal(state.v6Course.subjects['29']['数学'],'2026-12-02T10:05:00.000Z');
   assert.equal(state.v6Course.makeupAudit['2026-11-29-ma'].source,'assessment-submit');
   assert.equal(state.v6Course.makeupAudit['2026-11-29-ma'].best.correct,8);
 });
@@ -79,7 +79,7 @@ test('R7-5 幂等：已完成后再次达标不覆盖完成时间，保留最佳
   const r2=C.recordMakeupCompletion(s,'fam-alpha',29,'ma',schedule,submission('ma',ok,8,10,'2026-12-02T11:00:00.000Z'));
   assert.equal(r2.already,true); assert.equal(r2.saved,false);
   const state=JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29']['数学'],'2026-12-02T10:05:00.000Z','完成时间不被覆盖');
+  assert.equal(state.v6Course.subjects['29']['数学'],'2026-12-02T10:05:00.000Z','完成时间不被覆盖');
   assert.equal(state.v6Course.makeupAudit['2026-11-29-ma'].best.correct,10,'保留最佳成绩');
 });
 

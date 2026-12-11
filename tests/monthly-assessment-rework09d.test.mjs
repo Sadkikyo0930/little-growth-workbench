@@ -131,7 +131,7 @@ test('R9D-V5 80% 闸门不变：4/6 不回写、5/6 回写且保留最佳成绩'
   const again = C.recordMakeupCompletion(st, FAMILY, 2, 'cn', sched, submit([true,true,true,true,true,false], '2026-12-02T09:00:00Z'));
   assert.equal(again.already, true, '幂等保留完成，不覆盖');
   const state = JSON.parse(st.getItem(C.STATE_KEY));
-  assert.ok(state.v6Course.subjects['2026-11-02']['语文'], '回写指定日');
+  assert.ok(state.v6Course.subjects['2']['语文'], '回写指定日');
   assert.ok(state.v6Course.makeupAudit['2026-11-02-cn'].best, '保留最佳成绩审计');
 });
 

@@ -1,0 +1,156 @@
+{
+  "kind": "v6-monthly-planA-probe",
+  "at": "2026-12-11T04:16:32.016Z",
+  "family": "m80iso20261210",
+  "chrome": "C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe",
+  "viewport": "390x844",
+  "total": 12,
+  "pass": 12,
+  "fail": 0,
+  "results": [
+    {
+      "id": "A1",
+      "name": "身份经等价解析器写入并可用（非硬编码）",
+      "ok": true,
+      "detail": {
+        "id": "m80iso20261210",
+        "src": "isolated-fixture",
+        "title": "11月14日 · 语文 补课测评 · 7题",
+        "cards": 7,
+        "boot": "v6-family-boot-v1"
+      }
+    },
+    {
+      "id": "A2",
+      "name": "首次进入无例外错误",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "A3",
+      "name": "未登录（NO_SESSION）fail-closed：不写身份、给出登录入口",
+      "ok": true,
+      "detail": {
+        "id": null,
+        "title": "未识别家庭身份（已拒绝读写）",
+        "host": "请先到 家庭同步 用爸爸/妈妈/外婆的账号登录，再回来补测。",
+        "login": true,
+        "code": "NO_SESSION"
+      }
+    },
+    {
+      "id": "B1",
+      "name": "设备 A 交卷出分且写入独立月测键",
+      "ok": true,
+      "detail": {
+        "h2": "100 / 100 分 · 答对 20 / 20",
+        "keys": [
+          "v6-cn-monthly-exam-v1:2026-11:m80iso20261210:month",
+          "v6-cn-monthly-exam-v1:2026-11:m80iso20261210",
+          "v6-cn-monthly-exam-v1:2026-11:m80iso20261210:family"
+        ]
+      }
+    },
+    {
+      "id": "B2",
+      "name": "交卷不改写日课键（v6Course 状态逐字节不变）",
+      "ok": true,
+      "detail": {
+        "beforeLen": 7437,
+        "afterLen": 7437
+      }
+    },
+    {
+      "id": "B3",
+      "name": "月测页 ready 且无页面错误",
+      "ok": true,
+      "detail": {
+        "ready": true,
+        "errs": []
+      }
+    },
+    {
+      "id": "B4",
+      "name": "新设备从隔离网关恢复月测成绩（100 分）",
+      "ok": true,
+      "detail": {
+        "keys": [
+          "v6-cn-monthly-exam-v1:2026-11:m80iso20261210"
+        ],
+        "scores": [
+          100
+        ]
+      }
+    },
+    {
+      "id": "B5",
+      "name": "恢复未写入任何日课键（全部仍是种子记录，月测与日课独立）",
+      "ok": true,
+      "detail": {
+        "foreignDailyWrites": 0,
+        "dailyDays": 30
+      }
+    },
+    {
+      "id": "C1",
+      "name": "2026-12 已过 11 月且课程全完成（数字日键）→ 11 月按跨月补完解锁",
+      "ok": true,
+      "detail": {
+        "seeded": {
+          "days": 30,
+          "lessons": 60,
+          "numericOnly": true
+        },
+        "c1": {
+          "locked": false,
+          "cross": true,
+          "reason": "UNLOCKED",
+          "now": "2026-12",
+          "calendar": false
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "name": "去掉一课 → 跨月补测清单恰好 1 条且含真实 makeupUrl",
+      "ok": true,
+      "detail": {
+        "c2": {
+          "count": 1,
+          "first": {
+            "day": 14,
+            "subject": "cn",
+            "subjectCn": "语文",
+            "lesson": 8,
+            "key": "2026-11-14-cn",
+            "makeupUrl": "./makeup-assessment.html?day=14&subject=cn"
+          }
+        }
+      }
+    },
+    {
+      "id": "C3",
+      "name": "补测达 80% → 回写数字日课键（既有同步可识别），不新写 ISO 键",
+      "ok": true,
+      "detail": {
+        "numeric14": true,
+        "isoKeys": 0,
+        "result": "35 / 35 分 · 答对 7 / 7真实测评达 80%，已回写指定日完成：2026-11-14-cn。隔离网关同步：已提交 1 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。"
+      }
+    },
+    {
+      "id": "C4",
+      "name": "补测后剩余归零、四科完成度恢复完整",
+      "ok": true,
+      "detail": {
+        "remaining": 0,
+        "cnDone": 17,
+        "cnTotal": 17,
+        "complete": true
+      }
+    }
+  ],
+  "snapshot": {
+    "apiLog": null
+  }
+}
