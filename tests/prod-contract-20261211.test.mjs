@@ -95,7 +95,10 @@ test('PC-7 SW 版本必须覆盖跨月恢复模块（否则已装设备永远拿
   const sw = read('../v6/sw.js');
   const version = (sw.match(/const VERSION='([^']+)'/) || [])[1];
   a.ok(version, 'SW 必须有 VERSION');
-  a.equal(/20261212/.test(version), true, `SW VERSION 必须随跨月改动升版，实际=${version}`);
+  // 原先断言版本号含字面量 20261212，任何后续升版都会误报（字面量断言的老毛病）。
+  // 真正要锁的是「相对上一版必须升过」，而不是某个具体日期串。
+  a.equal(/^2026\d{4}-v6-[a-z0-9-]+$/.test(version), true, `SW VERSION 形状不符，实际=${version}`);
+  a.notEqual(version, '20261212-v6-makeup-detail', 'SW VERSION 未升版：已装设备会继续用旧缓存');
 
   const coreList = (sw.match(/const CORE_FILES=\[([\s\S]*?)\];/) || [])[1] || '';
   a.equal(coreList.includes('./family-progress-merge.mjs'), true,

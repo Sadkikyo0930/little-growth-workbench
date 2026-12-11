@@ -1,16 +1,19 @@
 /**
  * v6/r5/assessment-client.mjs —— 月测 / 补测成绩的**客户端**（只提交作答，不参与算分）
  *
- * 背景（生产只读实测，见 docs/v6-prod-contract-readonly-20261211.md §1.2 / §4）：
+ * 背景（生产只读实测，见 docs/v6-prod-contract-readonly-20261211.md §1.2 / §4 与
+ * docs/v6-assessment-key-registry-20261211.md）：
  *   `authenticated` 对 `growth_learning_records` 只有 SELECT，`pg_policy` 为空 →
  *   之前 `monthly-records-client` / `makeup-records-client` 拼行直插的路径在生产上**一行也写不进去**
  *   （生产 monthly-exam = 0 行）。同时「客户端自报 correct/total」本来就不可信。
  *
- * 本模块因此把写入改成**只提交逐题作答**，由服务端 RPC
- * `r5_child_record_assessment(family, month, subject, paper_version, kind, answers)`：
- *   · 答对数、分数、passGate 全部服务端算（bet 客户端根本没有这些入参）；
- *   · 题卷答案键在服务端表 `r5_exam_papers`，客户端读不到；
- *   · 首次未达标也落库（孩子看得到自己做过），只有更高分才更新「最佳」；
+ * 本模块因此把写入改成**只提交题卷 id + 逐题作答**，由服务端 RPC
+ * `r5_child_record_assessment(family, paper, subject, kind, answers)`：
+ *   · 答对数、分数、passGate 全部服务端算（本客户端根本没有这些入参）；
+ *   · 题卷答案键在生产函数 `r5_weekly_answer_key(_all)`（属主可执行、authenticated/anon 无 EXECUTE，
+ *     本轮只读实测），客户端读不到；
+ *   · 月份由题卷 id（日期）在服务端推导，客户端无法用「另一个月的卷 + 声称的月份」绕闸门；
+ *   · 首次未达标也落库（孩子看得到自己做过），只有更高分才成为「最佳」；
  *   · 重放幂等、跨家庭拒绝、月份/资格校验都在服务端。
  *
  * 本模块**不做任何本地算分、不猜 passed**：
@@ -27,7 +30,9 @@ export const SUBJECT_IDS = ['cn', 'ma', 'en', 'sc'];
 export const KINDS = ['monthly', 'makeup'];
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
+const PAPER_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FAMILY_RE = /^[A-Za-z0-9_-]{4,60}$/;
+const OPTION_COUNT = 3; // 三选一：选项下标 0..2
 
 /** 服务端返回 status → 用户可读中文。未列出的状态一律按「未知失败」处理，不显示成功。 */
 const STATUS_TEXT = {
@@ -36,14 +41,16 @@ const STATUS_TEXT = {
   UNAUTHENTICATED: '云端没有收到登录身份，请先登录家长账号',
   FORBIDDEN_FAMILY: '当前账号不属于这个家庭，已拒绝',
   BAD_FAMILY: '家庭标识不合法',
-  BAD_MONTH: '月份格式不正确',
+  BAD_PAPER: '题卷标识不合法',
   BAD_SUBJECT: '科目不在支持范围内',
   BAD_KIND: '测评类型不正确',
   BAD_ANSWERS: '作答内容不是有效数据',
   MONTH_NOT_CURRENT: '只能提交本月的测评',
   MAKEUP_NOT_GRANTED: '这一次补测没有获得家长授权',
   MAKEUP_GRANT_EXPIRED: '补测授权已过期，请家长重新授权',
-  PAPER_MISMATCH: '题卷版本与云端不一致，请刷新后重试',
+  MAKEUP_GRANT_MONTH_MISMATCH: '补测授权不覆盖这份题卷的月份，已拒绝',
+  UNKNOWN_PAPER: '云端还没有这份题卷，请更新后再试（成绩未保存）',
+  PAPER_SUBJECT_MISSING: '云端题卷里没有这一科，成绩未保存',
   ANSWER_SET_MISMATCH: '提交的题目与题卷不匹配（不能只交一部分）',
   EVIDENCE_MISSING: '云端没有找到这次的答题记录，成绩未保存',
 };
@@ -53,18 +60,21 @@ export function describeStatus(status) {
 }
 
 /** 本地只做**形状**检查，防止把明显不合法的载荷发出去；它不是判分依据。 */
-export function validateSubmission({ familyId, month, subject, paperVersion, kind, answers }) {
+export function validateSubmission({ familyId, paper, subject, kind, answers }) {
   if (!FAMILY_RE.test(String(familyId || ''))) return { ok: false, reason: 'FAMILY_ID_REQUIRED' };
-  if (!MONTH_RE.test(String(month || ''))) return { ok: false, reason: 'MONTH_INVALID' };
+  if (!PAPER_RE.test(String(paper || ''))) return { ok: false, reason: 'PAPER_INVALID' };
   if (!SUBJECT_IDS.includes(subject)) return { ok: false, reason: 'SUBJECT_INVALID' };
-  if (!paperVersion || typeof paperVersion !== 'string') return { ok: false, reason: 'PAPER_VERSION_REQUIRED' };
   if (!KINDS.includes(kind)) return { ok: false, reason: 'KIND_INVALID' };
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return { ok: false, reason: 'ANSWERS_INVALID' };
   const keys = Object.keys(answers);
   if (!keys.length) return { ok: false, reason: 'ANSWERS_EMPTY' };
   for (const k of keys) {
+    // 题号必须是 1..N 的十进制整数；选项必须是 0..2 的整数（与生产答案键同口径）
+    if (!/^[1-9]\d*$/.test(String(k))) return { ok: false, reason: 'ANSWER_KEY_INVALID', qid: k };
     const v = answers[k];
-    if (typeof v !== 'string' || !v) return { ok: false, reason: 'ANSWER_VALUE_INVALID', qid: k };
+    if (!Number.isInteger(v) || v < 0 || v >= OPTION_COUNT) {
+      return { ok: false, reason: 'ANSWER_VALUE_INVALID', qid: k };
+    }
   }
   return { ok: true };
 }
@@ -76,7 +86,7 @@ export function validateSubmission({ familyId, month, subject, paperVersion, kin
  *   `ok` 只有服务端明确 RECORDED / ALREADY_RECORDED 才为 true；
  *   其它情况一律 false（页面按「未保存」提示，不显示分数变化）。
  */
-export async function submitAssessment({ rdb, familyId, month, subject, paperVersion, kind, answers, uploadAllowed }) {
+export async function submitAssessment({ rdb, familyId, paper, subject, kind, answers, uploadAllowed }) {
   // 上传闸门：本轮在线身份验证未成功时不允许建任何写通道（与 monthly/makeup 传输同一口径）
   if (uploadAllowed !== true) {
     return { ok: false, status: 'OFFLINE_NO_UPLOAD', message: '当前不在线或未完成身份验证，成绩只留本机', record: null };
@@ -84,16 +94,15 @@ export async function submitAssessment({ rdb, familyId, month, subject, paperVer
   if (!rdb || typeof rdb.rpc !== 'function') {
     return { ok: false, status: 'RDB_NOT_READY', message: '云端组件未就绪，成绩只留本机', record: null };
   }
-  const shape = validateSubmission({ familyId, month, subject, paperVersion, kind, answers });
+  const shape = validateSubmission({ familyId, paper, subject, kind, answers });
   if (!shape.ok) {
     return { ok: false, status: shape.reason, message: '提交内容不完整，未发送', record: null };
   }
 
   const out = await rdb.rpc(ASSESSMENT_RPC, {
     p_family: familyId,
-    p_month: month,
+    p_paper: paper,
     p_subject: subject,
-    p_paper_version: paperVersion,
     p_kind: kind,
     p_answers: answers,
   });
@@ -116,7 +125,7 @@ export async function submitAssessment({ rdb, familyId, month, subject, paperVer
     return { ok: false, status: payload.status, message: describeStatus(payload.status), record: null };
   }
   // 服务端说「已保存」但返回的分数/达标字段自相矛盾 → 不能当成功（页面不能显示一个编出来的分数）
-  const record = normalizeRecord(payload, { familyId, month, subject, kind });
+  const record = normalizeRecord(payload, { familyId, paper, subject, kind });
   if (!record) {
     return { ok: false, status: 'RPC_BAD_PAYLOAD', message: '云端返回的成绩字段不一致，未采信', record: null };
   }
@@ -131,12 +140,17 @@ export async function submitAssessment({ rdb, familyId, month, subject, paperVer
 /**
  * 服务端返回 → 本地记录形状。**分数与达标只取服务端字段**，本地不重算、不四舍五入到别的值。
  * 服务端字段缺失时返回 null（宁可当没拿到，也不编一个分数出来）。
+ * 月份只采信服务端返回（由题卷推导）；与服务端不一致时宁可返回 null。
  */
-export function normalizeRecord(payload, { familyId, month, subject, kind }) {
+export function normalizeRecord(payload, { familyId, paper, subject, kind }) {
   const { correct, total, score, passed, gate, record_id: recordId, best_score: bestScore } = payload || {};
   if (!Number.isInteger(correct) || !Number.isInteger(total) || total <= 0) return null;
   if (!Number.isFinite(score)) return null;
   if (typeof passed !== 'boolean') return null;
+  const month = String((payload && payload.month) || '');
+  if (!MONTH_RE.test(month)) return null;
+  // 自证：题卷 id 的月份必须等于服务端返回的月份（防止把别的月的分数记到本月）
+  if (String(paper || '').slice(0, 7) !== month) return null;
   const ratio = Math.round((correct / total) * 10000) / 10000;
   // 自证：服务端给的 passed 必须与「服务端给的 gate」一致，否则视为脏返回（不采信任一方）
   const gateValue = Number.isFinite(gate) ? gate : PASS_RATIO;
@@ -147,7 +161,7 @@ export function normalizeRecord(payload, { familyId, month, subject, kind }) {
   if (Math.abs(Number(score) - derived) > 0.01) return null;
   return {
     recordId: recordId || null,
-    kind, month, subject, familyId,
+    kind, month, subject, familyId, paper,
     correct, total, ratio,
     score, passed, gate: gateValue,
     bestScore: Number.isFinite(bestScore) ? bestScore : score,

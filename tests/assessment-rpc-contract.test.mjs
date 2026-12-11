@@ -49,7 +49,9 @@ test('RPC-S2 入参里没有 correct / total / score（客户端无法自报分�
       '入参不应包含 p_' + forbidden + '：' + params);
   }
   assert.match(params, /p_answers\s+jsonb/);
-  assert.match(params, /p_paper_version\s+text/);
+  assert.match(params, /p_paper\s+text/);
+  // 月份不再由客户端传入：只能从题卷 id 推导（否则可「另一个月的卷 + 声称的月份」绕闸门）
+  assert.ok(!/p_month\b/.test(params), '入参不应包含 p_month：月份必须由题卷推导');
 });
 
 test('RPC-S3 身份取 auth.jwt()，家庭成员校验在第一次写之前', () => {
@@ -64,13 +66,18 @@ test('RPC-S3 身份取 auth.jwt()，家庭成员校验在第一次写之前', ()
   assert.match(fn, /zero_write/);
 });
 
-test('RPC-S4 题卷/题量/答案集三重校验，且答案键只在服务端', () => {
-  assert.match(SQL, /FROM public\.r5_exam_papers x[\s\S]*?x\.version = p_paper_version/);
-  assert.match(SQL, /'PAPER_MISMATCH'/);
+test('RPC-S4 题卷/题量/答案集三重校验，答案键只在服务端既有函数里', () => {
+  // 2026-12-11 纠正：生产**没有** r5_exam_papers 表（实测 to_regclass=null），
+  // 答案键只在既有函数 r5_weekly_answer_key(_all) 里（属主可执行、客户端无 EXECUTE）。
+  assert.match(SQL, /v_key := public\.r5_weekly_answer_key\(p_paper\)/);
+  assert.match(SQL, /'UNKNOWN_PAPER'/);
+  assert.ok(!/FROM public\.r5_exam_papers/.test(SQL), '候选不得依赖不存在的 r5_exam_papers 表');
+  assert.match(SQL, /'PAPER_SUBJECT_MISSING'/);
   assert.match(SQL, /'ANSWER_SET_MISMATCH'/);
-  assert.match(SQL, /v_submitted <> v_expected OR v_expected <> v_total/);
-  // 答对数由服务端比对答案键得出
-  assert.match(SQL, /SELECT count\(\*\) INTO v_correct[\s\S]*?p_answers ->> k = v_key ->> k/);
+  // 题量由服务端按答案键键数推导，不取客户端声称的 total
+  assert.match(SQL, /SELECT count\(\*\) INTO v_total FROM jsonb_array_elements\(v_key -> p_subject\)/);
+  // 答对数由服务端比对答案键得出（题号 1..N ↔ 数组下标 0..N-1）
+  assert.match(SQL, /SELECT count\(\*\) INTO v_correct[\s\S]*?v_key -> p_subject -> \(public\.r5_safe_int\(k\) - 1\) ->> 'answer'/);
 });
 
 test('RPC-S5 80% 阈值写死在函数内，不从入参/客户端取', () => {
@@ -106,27 +113,36 @@ test('RPC-S8 补测必须持独立授权行，正常日课规则未被改写', (
   assert.ok(!/'NOT_TODAY'/.test(SQL), 'RPC 不得返回 NOT_TODAY 状态（那是领奖函数据的事）');
 });
 
-test('RPC-S9 权限：新表开 RLS 且对 anon/authenticated 收权；函数 EXECUTE 只授 authenticated', () => {
-  assert.match(SQL, /ALTER TABLE public\.r5_exam_papers ENABLE ROW LEVEL SECURITY/);
+test('RPC-S9 权限：授权表开 RLS 且对 anon/authenticated 收权；函数 EXECUTE 只授 authenticated', () => {
   assert.match(SQL, /ALTER TABLE public\.r5_makeup_grants ENABLE ROW LEVEL SECURITY/);
-  assert.match(SQL, /REVOKE ALL ON public\.r5_exam_papers FROM anon, authenticated/);
   assert.match(SQL, /REVOKE ALL ON public\.r5_makeup_grants FROM anon, authenticated/);
+  // 不新建答案键表 → 不能出现任何针对 r5_exam_papers 的授权语句
+  assert.ok(!/public\.r5_exam_papers/.test(SQL.replace(/--[^\n]*/g, '')), '候选不得建/改 r5_exam_papers');
   assert.match(SQL, /REVOKE ALL ON FUNCTION public\.r5_child_record_assessment[\s\S]*?FROM PUBLIC/);
   assert.match(SQL, /GRANT EXECUTE ON FUNCTION public\.r5_child_record_assessment[\s\S]*?TO authenticated;/);
   assert.ok(!/GRANT EXECUTE ON FUNCTION public\.r5_child_record_assessment[\s\S]{0,200}?TO anon/.test(SQL));
+  // 部署前置条件必须写明：创建者须为答案键函数属主（否则 SECURITY DEFINER 读不到键）
+  assert.match(SQL, /C1[^\n]*属主/);
+  assert.match(SQL, /C2[^\n]*题卷/);
 });
 
 test('RPC-S10 learning_day 一律 NULL，但月份/资格/证据都是显式校验（不靠 NULL 绕过）', () => {
   assert.match(SQL, /p_subject, NULL, v_detail, v_uid, now\(\)/);
   assert.match(SQL, /'MONTH_NOT_CURRENT'/);
   assert.match(SQL, /'EVIDENCE_MISSING'/);
+  // 月份只由题卷推导（客户端不传 month）
+  assert.match(SQL, /v_paper_month := to_char\(v_paper_date, 'YYYY-MM'\)/);
+  // 补测授权月份必须与题卷月份一致
+  assert.match(SQL, /'MAKEUP_GRANT_MONTH_MISMATCH'/);
 });
 
-test('RPC-S11 回滚脚本可删净：两个函数 + 两张表，且明确标注数据保留口径', () => {
-  assert.match(RB_SQL, /DROP FUNCTION IF EXISTS public\.r5_child_record_assessment\(text, text, text, text, text, jsonb\)/);
+test('RPC-S11 回滚脚本可删净：两个函数 + 一张授权表，且明确标注数据保留口径', () => {
+  assert.match(RB_SQL, /DROP FUNCTION IF EXISTS public\.r5_child_record_assessment\(text, text, text, text, jsonb\)/);
   assert.match(RB_SQL, /DROP FUNCTION IF EXISTS public\.r5_child_assessment_best\(text, text, text, text\)/);
-  assert.match(RB_SQL, /DROP TABLE IF EXISTS public\.r5_exam_papers/);
   assert.match(RB_SQL, /DROP TABLE IF EXISTS public\.r5_makeup_grants/);
+  assert.ok(!/^\s*DROP TABLE IF EXISTS public\.r5_exam_papers/m.test(RB_SQL), '回滚不该删不存在的表');
+  // 回滚必须显式声明「生产既有答案键函数一个字节未改」
+  assert.match(RB_SQL, /r5_weekly_answer_key/);
   assert.match(RB_SQL, /不删除|保留/);
 });
 
@@ -201,7 +217,7 @@ function fakeRdb(handler) {
 }
 const GOOD = {
   status: 'RECORDED', record_id: 'v6-assess-monthly-synthetic-family-main-001-2026-12-ma-5of6',
-  kind: 'monthly', month: '2026-12', subject: 'ma', correct: 5, total: 6, score: 83.33,
+  kind: 'monthly', month: '2026-12', paper: '2026-12-30', subject: 'ma', correct: 5, total: 6, score: 83.33,
   ratio: 0.8333, gate: 0.8, passed: true, best_score: 83.33, zero_write: false,
 };
 
@@ -209,7 +225,7 @@ test('CL-1 未完成在线验证 → 不调用 RPC（fail-closed）', async () =
   const rdb = fakeRdb(() => ({ data: GOOD, error: null }));
   const r = await submitAssessment({
     rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
-    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: false,
+    paper: '2026-12-30', kind: 'monthly', answers: { 1: 0 }, uploadAllowed: false,
   });
   assert.equal(r.ok, false);
   assert.equal(r.status, 'OFFLINE_NO_UPLOAD');
@@ -220,12 +236,12 @@ test('CL-2 只发逐题作答，绝不发 correct/total/score', async () => {
   const rdb = fakeRdb(() => ({ data: GOOD, error: null }));
   await submitAssessment({
     rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
-    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A', q2: 'B' }, uploadAllowed: true,
+    paper: '2026-12-30', kind: 'monthly', answers: { 1: 0, 2: 1 }, uploadAllowed: true,
   });
   const call = rdb.calls[0];
   assert.equal(call.name, 'r5_child_record_assessment');
   const keys = Object.keys(call.args);
-  assert.deepEqual(keys.sort(), ['p_answers', 'p_family', 'p_kind', 'p_month', 'p_paper_version', 'p_subject']);
+  assert.deepEqual(keys.sort(), ['p_answers', 'p_family', 'p_kind', 'p_paper', 'p_subject']);
   for (const k of ['correct', 'total', 'score', 'passed', 'p_correct', 'p_total', 'p_score']) {
     assert.ok(!(k in call.args), '不应发送 ' + k);
   }
@@ -235,7 +251,7 @@ test('CL-3 服务端 RECORDED → 采纳服务端分数与达标（83.33，不�
   const rdb = fakeRdb(() => ({ data: GOOD, error: null }));
   const r = await submitAssessment({
     rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
-    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: true,
+    paper: '2026-12-30', kind: 'monthly', answers: { 1: 0 }, uploadAllowed: true,
   });
   assert.equal(r.ok, true);
   assert.equal(r.record.score, 83.33);
@@ -247,7 +263,7 @@ test('CL-4 服务端拒绝 → 不假装成功，且把状态透传', async () =
   const rdb = fakeRdb(() => ({ data: { status: 'FORBIDDEN_FAMILY', zero_write: true }, error: null }));
   const r = await submitAssessment({
     rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
-    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: true,
+    paper: '2026-12-30', kind: 'monthly', answers: { 1: 0 }, uploadAllowed: true,
   });
   assert.equal(r.ok, false);
   assert.equal(r.status, 'FORBIDDEN_FAMILY');
@@ -258,7 +274,7 @@ test('CL-5 网络/RPC 错误 → ok=false 并保留错误码（不降级到写�
   const rdb = fakeRdb(() => ({ data: null, error: { code: 'PERMISSION_DENIED_NO_IDENTITY', message: 'permission denied' } }));
   const r = await submitAssessment({
     rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
-    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: true,
+    paper: '2026-12-30', kind: 'monthly', answers: { 1: 0 }, uploadAllowed: true,
   });
   assert.equal(r.ok, false);
   assert.equal(r.status, 'PERMISSION_DENIED_NO_IDENTITY');
@@ -269,8 +285,8 @@ test('CL-6 服务端自称 RECORDED 但分数自相矛盾 → 不采信', async 
   const bad = { ...GOOD, score: 100 };
   const r = await submitAssessment({
     rdb: fakeRdb(() => ({ data: bad, error: null })), familyId: 'synthetic-family-main-001',
-    month: '2026-12', subject: 'ma', paperVersion: 'v1', kind: 'monthly',
-    answers: { q1: 'A' }, uploadAllowed: true,
+    month: '2026-12', subject: 'ma', paper: '2026-12-30', kind: 'monthly',
+    answers: { 1: 0 }, uploadAllowed: true,
   });
   assert.equal(r.ok, false);
   assert.equal(r.status, 'RPC_BAD_PAYLOAD');
@@ -278,8 +294,8 @@ test('CL-6 服务端自称 RECORDED 但分数自相矛盾 → 不采信', async 
   const liar = { ...GOOD, passed: false };
   const r2 = await submitAssessment({
     rdb: fakeRdb(() => ({ data: liar, error: null })), familyId: 'synthetic-family-main-001',
-    month: '2026-12', subject: 'ma', paperVersion: 'v1', kind: 'monthly',
-    answers: { q1: 'A' }, uploadAllowed: true,
+    month: '2026-12', subject: 'ma', paper: '2026-12-30', kind: 'monthly',
+    answers: { 1: 0 }, uploadAllowed: true,
   });
   assert.equal(r2.ok, false);
   assert.equal(r2.status, 'RPC_BAD_PAYLOAD');
@@ -311,13 +327,16 @@ test('CL-9 状态文案不得把未知状态说成成功', () => {
   assert.ok(!/成功|已保存/.test(describeStatus('RPC_BAD_PAYLOAD')));
 });
 
-test('CL-10 validateSubmission 拒绝空作答/数组/非字符串答案', () => {
-  const base = { familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma', paperVersion: 'v1', kind: 'monthly' };
+test('CL-10 validateSubmission 拒绝空作答/数组/非整数选项/非法题号', () => {
+  const base = { familyId: 'synthetic-family-main-001', subject: 'ma', paper: '2026-12-30', kind: 'monthly' };
   assert.equal(validateSubmission({ ...base, answers: {} }).ok, false);
   assert.equal(validateSubmission({ ...base, answers: ['A'] }).ok, false);
-  assert.equal(validateSubmission({ ...base, answers: { q1: 1 } }).ok, false);
-  assert.equal(validateSubmission({ ...base, answers: { q1: 'A' } }).ok, true);
-  assert.equal(validateSubmission({ ...base, kind: 'weekly', answers: { q1: 'A' } }).ok, false);
+  assert.equal(validateSubmission({ ...base, answers: { q1: 1 } }).ok, false);      // 题号必须是 1..N
+  assert.equal(validateSubmission({ ...base, answers: { 1: 3 } }).ok, false);        // 三选一，下标 0..2
+  assert.equal(validateSubmission({ ...base, answers: { 1: 'A' } }).ok, false);      // 不传字母，传下标
+  assert.equal(validateSubmission({ ...base, answers: { 1: 0 } }).ok, true);
+  assert.equal(validateSubmission({ ...base, paper: '2026-12' , answers: { 1: 0 } }).ok, false);
+  assert.equal(validateSubmission({ ...base, kind: 'weekly', answers: { 1: 0 } }).ok, false);
 });
 
 test('CL-11 rdb-client 的 rpc 打的是 /rpc/<name>，带 Bearer 与 JSON body', async () => {
