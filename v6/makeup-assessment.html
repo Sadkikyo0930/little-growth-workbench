@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V6 跨月补课测评 · 隔离候选（REWORK-08）</title>
 <style>body{margin:0;background:#eff8ff;color:#204761;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:820px;margin:auto;padding:14px}header{background:linear-gradient(120deg,#2077b8,#4bb3a0);color:#fff;border-radius:22px;padding:20px}h1{margin:6px 0}.card{background:#fff;border-radius:18px;padding:16px;margin:13px 0;box-shadow:0 5px 16px #1c66821a}.q{font-weight:800;line-height:1.6}.meta{color:#64861b;font-size:13px;background:#f0fbef;border-radius:10px;padding:5px 9px;display:inline-block}.opt{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border:2px solid #c9e2ef;border-radius:12px;background:#f7fcff;font:inherit;cursor:pointer}.opt.sel{border-color:#2b8fd0;background:#e5f4ff}.primary{border:0;border-radius:14px;background:#187cb2;color:#fff;padding:13px 18px;font-weight:800;cursor:pointer}.muted{color:#5e7b8c;font-size:14px}a{color:#1677ad}.warn{background:#fff3e0;border-radius:12px;padding:12px;line-height:1.6}.qrow{display:flex;gap:8px;align-items:flex-start}.qrow .q{flex:1;margin:0}.optrow{display:flex;gap:8px;align-items:stretch}.optrow .opt{flex:1;margin:7px 0}.spk{flex:0 0 auto;width:44px;min-width:44px;min-height:44px;align-self:center;border:2px solid #cfe6f3;border-radius:12px;background:#fff;color:#1677ad;font-size:19px;line-height:1;cursor:pointer;padding:0}.spk[data-speaking="1"]{border-color:#2b8fd0;background:#e5f4ff;color:#0b5f8f}.spk[data-voice-unavailable="1"]{opacity:.45}@media (max-width:420px){.spk{width:42px;min-width:42px;min-height:42px}}</style></head><body><main>
-<header><div>🏁 V6 · 跨月补课测评（隔离候选 · REWORK-08）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
+<header><div>🏁 V6 · 跨月补课测评（隔离候选 · REWORK-08）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p class="muted" id="xdev"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
 <script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./cn-daily-supplement.js"></script><script src="./english-day-bank.js"></script><script src="./monthly-assessment-core.js"></script><script src="./v6-voice.js"></script><script src="./v6-monthly-audio.js"></script>
 <script src="./v6-family-boot.js"></script>
@@ -12,13 +12,10 @@ const familyId=localStorage.getItem('v6-family-id')||null;
 // 未识别家庭身份 -> 拒绝读取/回写，绝不写生产数据。
 if(!familyId){title.textContent='未识别家庭身份（已拒绝读写）';mode.textContent='拒绝：未识别家庭身份——本页只认家长登录会话 + 家庭成员资格（服务端 RLS），不接受任何硬编码/URL 指定家庭。';host.innerHTML='请先到 <a href="./family-sync.html">家庭同步</a> 用爸爸/妈妈/外婆的账号登录，再回来补测。';return;}
 localStorage.setItem('v6-family-scope:active',familyId);
-// RESUME-09-C：页面初始化时若隔离网关可用，先按 kind 分流恢复独立补课记录（换设备可恢复，
-// 不串入月测 key）。无网关 fail-closed，不影响本机记录；本函数不写生产。
-(async function restoreMakeup(){
-  const base=globalThis.__V6_TEST_BASE_URL__||'',allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
-  const t=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:D.month||'2026-11'});
-  if(t.available===true){try{await C.restoreAndRender(t,localStorage,familyId,D.month||'2026-11');}catch(e){/*fail-closed，本机记录不受影响*/}}
-})();
+// MAKEUP-DETAIL 20261211：恢复动作移到下方 module（prod 通道要等会话装配完成才能建），
+// 这里只在模块挂载前把「跨设备明细」占位显示出来，避免空白被读成「没有历史」。
+const xdevEl=document.getElementById('xdev');
+if(xdevEl)xdevEl.textContent='跨设备补测明细：正在核对（本机记录已可用，网络恢复后自动合并）。';
 const cn=C.SUBJECT_CN[subject];
 if(!cn){title.textContent='科目不存在';return;}
 const entry=(SCH.days||[]).find(x=>Number(x.day)===day);
@@ -124,16 +121,22 @@ const submit=document.createElement('button');submit.className='primary';submit.
  else note.textContent=(gate.reason==='ASSESSMENT_NOT_PASSED'?'未达既有 80%：已按既有规则单独记录本次（'+attempt.attemptId+'），但不标达标、学习记录不变。':'未回写（'+(gate.reason||'UNKNOWN')+'）：学习记录保持不变。');
  out.append(note);
  // transport：仅推送 kind=makeup-attempt 的独立记录，携带 day/attemptId，绝不混入月测载荷。
+ // MAKEUP-DETAIL：优先用页面装配好的正式通道（record_type=makeup-exam）；没装配好才回退隔离网关；
+ // 两者都不可用 → fail-closed（只本机），绝不静默改道生产。
  const base=globalThis.__V6_TEST_BASE_URL__||'';
  const allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
- const transport=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:D.month||'2026-11'});
+ const prodMk=globalThis.__V6_MAKEUP_TRANSPORT__;
+ const transport=(prodMk&&prodMk.available===true)?prodMk:C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:D.month||'2026-11'});
+ const viaProd=transport===prodMk;
+ const chName=viaProd?'跨设备正式通道（makeup-exam）':'隔离网关';
  const syncInfo=document.createElement('p');syncInfo.className='muted';
  if(transport.available===true){
    try{const cls=C.classifySyncRecords([attempt.record],'makeup-attempt');
      const pushed=await transport.push(cls.accepted,D.month||'2026-11');
-     syncInfo.textContent='隔离网关同步：已提交 '+pushed.transmitted+' 条独立补课记录（家庭+月份+日+科目隔离，kind=makeup-attempt）。';}
-   catch(e){syncInfo.textContent='隔离网关同步失败，成绩仅保存在本机：'+String(e&&e.message||e);}
- }else syncInfo.textContent='隔离网关未配置（fail-closed）：成绩仅保存在本机，未写生产。';
+     syncInfo.textContent=chName+'同步：已提交 '+pushed.transmitted+' 条独立补测记录（含未达标；家庭+月份+日+科目隔离，仅更高分覆盖最佳成绩）'
+       +(pushed.deduped?'，'+pushed.deduped+' 条同分已存在（幂等跳过）':'')+'。';}
+   catch(e){syncInfo.textContent=chName+'同步失败，成绩仅保存在本机：'+String(e&&e.message||e);}
+ }else syncInfo.textContent='同步通道未启用（fail-closed）：成绩仅保存在本机，未写生产。';
  out.append(syncInfo);out.scrollIntoView({behavior:'smooth'});
 };host.append(submit);
 })();</script>
@@ -144,22 +147,71 @@ import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
 import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
 import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
+import { pickMakeupTransport } from './r5/makeup-records-client.mjs';
 window.V6MonthlyFlow = V6Flow;
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
 const fam = await ensureFamilyIdForPage();
 const fid = fam.ok ? fam.familyId : null;
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
+const month = (D && D.month) || '2026-11';
+const canUpload = fam.uploadAllowed === true && !fam.offline;
+const prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base && canUpload;
 let transport = null;
+let makeupTransport = null;
 if (C && fid) {
-  const canUpload = fam.uploadAllowed === true && !fam.offline, prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base && canUpload;
   if (prodOn) {
     try { const prod = await import('./r5/monthly-sync-prod.mjs');
-      transport = await prod.openProductionMonthlySync({ familyId: fid, month: (D && D.month) || '2026-11', deviceId: globalThis.__V6_DEVICE_ID__ || null, uploadAllowed: canUpload }); }
-    catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
+      transport = await prod.openProductionMonthlySync({ familyId: fid, month, deviceId: globalThis.__V6_DEVICE_ID__ || null, uploadAllowed: canUpload });
+      // MAKEUP-DETAIL：同一次会话装配里再开补测通道（record_type=makeup-exam），载荷与月测互不混装。
+      makeupTransport = await prod.openProductionMakeupSync({ familyId: fid, month, deviceId: globalThis.__V6_DEVICE_ID__ || null, uploadAllowed: canUpload });
+    }
+    catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' };
+      makeupTransport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
   } else {
     transport = pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
-      familyId: fid, month: (D && D.month) || '2026-11', uploadAllowed: canUpload });
+      familyId: fid, month, uploadAllowed: canUpload });
+    makeupTransport = pickMakeupTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
+      familyId: fid, month, uploadAllowed: canUpload });
+  }
+}
+// 交卷处理器（经典脚本）从这里取通道；未装配好时它自己回退隔离网关/fail-closed。
+globalThis.__V6_MAKEUP_TRANSPORT__ = makeupTransport;
+// 跨设备明细：先恢复到本机独立补课键（只写 v6-makeup-attempt-v1:*，不写月测键/日课键），再回显。
+const xdev = document.getElementById('xdev');
+if (xdev) {
+  if (!fid) xdev.textContent = '跨设备补测明细：未识别家庭身份，仅显示本机记录。';
+  else if (!makeupTransport || makeupTransport.available !== true)
+    xdev.textContent = '跨设备补测明细：同步通道未启用（' + ((makeupTransport && makeupTransport.reason) || 'NOT_READY') + '），仅显示本机记录。';
+  else {
+    try {
+      const res = await makeupTransport.restoreToStorage(localStorage);
+      const rows = [];
+      const prefix = 'v6-makeup-attempt-v1:' + month + ':' + fid + ':';
+      for (const k of Object.keys(localStorage)) {
+        if (String(k).indexOf(prefix) !== 0) continue;
+        if (String(k).endsWith(':best')) continue;
+        let arr = []; try { arr = JSON.parse(localStorage.getItem(k) || '[]'); } catch { arr = []; }
+        for (const r of (Array.isArray(arr) ? arr : [])) rows.push(r);
+      }
+      const papers = {};
+      for (const r of rows) {
+        if (!r || r.kind !== 'makeup-attempt') continue;
+        const key = r.day + ':' + r.subject;
+        const s = papers[key] || (papers[key] = { attempts: 0, best: null, below: 0 });
+        s.attempts++; if (!r.pass) s.below++;
+        if (!s.best || r.correct * s.best.total > s.best.correct * r.total) s.best = r;
+      }
+      const parts = Object.keys(papers).sort((a, b) => Number(a.split(':')[0]) - Number(b.split(':')[0]))
+        .map(k => { const s = papers[k]; const [d, sub] = k.split(':');
+          return '第' + d + '日' + (C.SUBJECT_CN[sub] || sub) + ' 最佳 ' + s.best.correct + '/' + s.best.total
+            + '（' + (s.best.pass ? '达标' : '未达标') + '，共 ' + s.attempts + ' 次' + (s.below ? '，其中未达标 ' + s.below + ' 次' : '') + '）'; });
+      xdev.textContent = parts.length
+        ? '跨设备补测明细（已恢复 ' + res.restored + ' 条）：' + parts.join('；')
+        : '跨设备补测明细：本月暂无补测记录' + (res.restored ? '（恢复 ' + res.restored + ' 条）' : '') + '。';
+    } catch (e) {
+      xdev.textContent = '跨设备补测明细读取失败（本机记录不受影响）：' + String(e && e.message || e);
+    }
   }
 }
 const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE, cnSupplement: window.V6_CN_DAILY_SUPPLEMENT });

@@ -12,26 +12,47 @@
 import { ENV_ID, REGION } from './identity.mjs';
 import { isRevoked } from './transport-registry.mjs';
 
-export async function openProductionMonthlySync({ familyId, month, deviceId, uploadAllowed }) {
+/**
+ * 会话装配：月测与补测两条通道共用同一次身份检查，避免页面为了补测再跑一遍 getSession。
+ * 返回 { ok, rdb, uid, reason }；任何一步失败都 fail-closed（不降级、不猜）。
+ */
+async function connect({ familyId, uploadAllowed }) {
   // M80-PRIORITY-CORRECTION（7614017595）：本轮在线身份验证完成前不得创建正式传输。
   // 调用方必须显式传 uploadAllowed===true（来自本轮 ensureFamilyId 的 online 成功结果）。
-  if (uploadAllowed !== true) return { available: false, reason: 'OFFLINE_NO_UPLOAD' };
-  if (isRevoked()) return { available: false, reason: 'TRANSPORT_REVOKED:' + isRevoked() };
-  if (!familyId) return { available: false, reason: 'FAMILY_ID_REQUIRED' };
+  if (uploadAllowed !== true) return { ok: false, reason: 'OFFLINE_NO_UPLOAD' };
+  if (isRevoked()) return { ok: false, reason: 'TRANSPORT_REVOKED:' + isRevoked() };
+  if (!familyId) return { ok: false, reason: 'FAMILY_ID_REQUIRED' };
   const cb = typeof window !== 'undefined' ? window.cloudbase : null;
-  if (!cb || typeof cb.init !== 'function') return { available: false, reason: 'SDK_NOT_READY' };
+  if (!cb || typeof cb.init !== 'function') return { ok: false, reason: 'SDK_NOT_READY' };
   const app = cb.init({ env: ENV_ID, region: REGION });
   const auth = app && app.auth;
-  if (!auth || typeof auth.getSession !== 'function') return { available: false, reason: 'AUTH_NOT_READY' };
+  if (!auth || typeof auth.getSession !== 'function') return { ok: false, reason: 'AUTH_NOT_READY' };
   let uid = null;
   try {
     const res = await auth.getSession();
     uid = res && res.data && res.data.session && res.data.session.user && String(res.data.session.user.id) || null;
   } catch { uid = null; }
-  if (!uid) return { available: false, reason: 'NO_SESSION' };
+  if (!uid) return { ok: false, reason: 'NO_SESSION' };
   const rdbMod = await import('./rdb-client.mjs');
   const db = rdbMod.makeRdb(auth);
-  if (!db) return { available: false, reason: 'RDB_NOT_READY' };
+  if (!db) return { ok: false, reason: 'RDB_NOT_READY' };
+  return { ok: true, rdb: db, uid };
+}
+
+export async function openProductionMonthlySync({ familyId, month, deviceId, uploadAllowed }) {
+  const c = await connect({ familyId, uploadAllowed });
+  if (!c.ok) return { available: false, reason: c.reason };
   const mrc = await import('./monthly-records-client.mjs');
-  return mrc.createProductionMonthlyTransport({ rdb: db, familyId, month, deviceId, createdBy: uid });
+  return mrc.createProductionMonthlyTransport({ rdb: c.rdb, familyId, month, deviceId, createdBy: c.uid });
+}
+
+/**
+ * MAKEUP-DETAIL 20261211：补测明细的正式通道（record_type='makeup-exam'）。
+ * 与月测通道**互不复用载荷**：补测行绝不写 monthly-exam，月测行也绝不含补测明细。
+ */
+export async function openProductionMakeupSync({ familyId, month, deviceId, uploadAllowed }) {
+  const c = await connect({ familyId, uploadAllowed });
+  if (!c.ok) return { available: false, reason: c.reason };
+  const mk = await import('./makeup-records-client.mjs');
+  return mk.createProductionMakeupTransport({ rdb: c.rdb, familyId, month, deviceId, createdBy: c.uid });
 }
