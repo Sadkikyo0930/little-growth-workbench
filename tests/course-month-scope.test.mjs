@@ -11,6 +11,15 @@
  *
  * 本测试直接运行真实代码（vm 载入 v6/family-auto-sync.js，注入 build 探针），
  * 用 V6_SYNC_SRC 可指向父版文件做 A/B 对照，不改生产导出、不改存档形状。
+ *
+ * ⚠️ 范围声明（SUPERVISOR-1717 `7615812740` 第 3 项要求，勿误解）：
+ *   本文件全部断言都是 **纯内存链路** — build() 产出记录数组 → 内存里的"云端行" →
+ *   family-progress-merge 的纯函数合并。它**没有**、也**不能**证明这些行在生产库里
+ *   真的落得下：不经过 PostgREST、不经过 RLS、不经过 `r5_record_write_guard` 触发器、
+ *   不经过 `r5_child_upload_rounds_v2` 的服务端算分与幂等校验。
+ *   → 结论只能表述为"客户端产出的形状正确"，**不得**表述为"数据库往返已验证"。
+ *   → 真正跨库往返的最小链路见 tests/prod-contract-20261211.test.mjs（仍是形状契约，
+ *     生产往返证据只有只读核查文档 docs/v6-prod-contract-readonly-20261211.md）。
  */
 import {strict as a} from 'node:assert';
 import {readFileSync} from 'node:fs';

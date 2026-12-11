@@ -1,12 +1,12 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261211-v6-upload-gate';
+const VERSION='20261212-v6-cross-month';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
 const ROOT=new URL(self.registration.scope);
 const CORE_FILES=[
 './','./index.html','./manifest.webmanifest','./app-icon.svg',
-'./weekly-exam.js','./clean-art.js','./chinese-attempt.js','./course-attempt.js','./chinese-classroom.js','./family-auto-sync.js','./pwa.js',
+'./weekly-exam.js','./clean-art.js','./chinese-attempt.js','./course-attempt.js','./chinese-classroom.js','./family-auto-sync.js','./family-progress-merge.mjs','./pwa.js',
 './chinese-classroom.css','./v6-home-clean.jpg','./v6-assessment-clean.jpg','./family-grades.html',
 './growth_background.png','./english-classroom-fixed.html',
 './science-classroom.html','./math-calendar-preview.html','./attempt-history.js','./science-course-quiz.js','./science-labs.js',
@@ -105,6 +105,7 @@ self.addEventListener('fetch',event=>{
  // 上传策略与补救模块同理：它们决定「这条成绩要不要传」，落后一个版本就会
  // 用旧规则把新的高分挡在外面。
  const freshSync = url.pathname.endsWith('/family-auto-sync.js')
+   || url.pathname.endsWith('/family-progress-merge.mjs')
    || url.pathname.endsWith('/r5-bridge.js')
    || url.pathname.endsWith('/pwa.js')
    || url.pathname.endsWith('/r5-parent-check.html')
