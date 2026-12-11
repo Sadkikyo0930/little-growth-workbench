@@ -1,0 +1,53 @@
+{
+  "task": "AGO-WB-REAL-002 / CONTRACT-LOCK-20261211",
+  "instruction": "7608613057 (SUPERVISOR-1120) — 既有服务端契约无法支持独立月测记录时须明确最小变更需求；本条为仓库内可证部分的契约锁",
+  "generated_at_utc": "2026-12-11T05:05:35Z",
+  "environment": {
+    "node": "v22.23.4",
+    "workspace": "E:/塔防/.workbuddy/tmp/r42_v6",
+    "parent_commit": "fe95dec04912 (= remote 582330d2df046a40b3b3e9547063c54cc8964dd5 tree 354c20a8)",
+    "v6_main": "f6981b0fa083522bb6aa753ce9f266124997e213",
+    "racing_main": "3b57b7ec0217"
+  },
+  "contract_sources": {
+    "grant_and_rls": "v6/family-member-insert-policy.sql:35-49",
+    "table_shape": "db/isolated/schema.sql:141-158",
+    "unknown_in_repo": "public.r5_guard_record_write() 真实函数体不在仓库内（仓库只有 tests/auto-day-rollover.test.mjs 的 RETURN NEW 测试桩）"
+  },
+  "changes": {
+    "v6/r5/monthly-records-client.mjs": {
+      "sha256": "fb956dfee4d11be29bd0dfbd1b8c8fbc3d946957d96d417f0854dff6871a2361",
+      "changes": [
+        "monthlyRowId 由「设备+保存时间」改为「家庭+月+科+答对数of总题数」：同分重传命中主键 23505 幂等合并，更高分才新增行，行数上限 = 每科每月 total+1（20 题卷 ≤21 行）",
+        "createProductionMonthlyTransport 新增 CREATED_BY_REQUIRED 前置校验（RLS WITH CHECK 要求 created_by = jwt sub，缺则必然 42501，不把权限错误伪装成网络错误）",
+        "pickMonthlyTransport：配置了隔离 base 但不在白名单时直接失败，禁止静默改道生产"
+      ]
+    },
+    "tests/monthly-record-server-contract.test.mjs": {
+      "sha256": "bab875225acdd25d34e6143c7cff8190fa82c7dc6fde727f3f42fe4d379f18f5",
+      "cases": "R1-R12（GRANT 列白名单逐字解析、REVOKE UPDATE/DELETE、RLS 谓词、表形状、行值形状、created_by fail-closed、行 id 有界、23505 幂等、pull 双过滤、恢复不降级、跨月、默认关闭）"
+    },
+    "db/preflight/20261211_monthly_exam_contract_readonly.sql": {
+      "sha256": "d12aa48271c2eeadd08543aafb76e24359c881ead61fd07a4acc0ba8fb42f6af",
+      "executed": false,
+      "note": "BEGIN READ ONLY，仅 SELECT / pg_get_*；用于有只读权限者取 r5_guard_record_write 真实函数体、触发器、CHECK 约束、列级权限、record_type 分布、monthly-exam 行数"
+    }
+  },
+  "measurements": {
+    "new_test_file": {"tests": 12, "pass": 12, "fail": 0},
+    "full_suite_candidate": {"tests": 183, "pass": 171, "fail": 12},
+    "full_suite_parent_fe95dec": {"tests": 171, "pass": 159, "fail": 12},
+    "failing_set_diff": "empty (identical 12 names, 0 newly introduced)",
+    "planA_isolated_probe": {"path": "tools/v6-monthly-planA-probe.mjs", "result": "12/12 PASS"},
+    "owner_entry_selfcheck": {"cmd": "node tools/v6-monthly-owner-entry.mjs --check", "result": "SELFCHECK PASS 13 files"}
+  },
+  "row_growth_bound": {
+    "before": "每次交卷一行（设备+时间入主键），跨设备同分不合并，行数随答题次数无界增长",
+    "after": "同分合并 + 分数入主键 → 每科每月 ≤ total+1 行（20 题卷 ≤21 行）"
+  },
+  "not_done": [
+    "未执行生产只读 SQL（无只读凭据）",
+    "未改任何生产代码路径的默认行为（生产传输仍 __V6_MONTHLY_PROD_SYNC__ 未开启 → fail-closed）",
+    "未合并、未部署、未写生产、未改 main、未改调度"
+  ]
+}

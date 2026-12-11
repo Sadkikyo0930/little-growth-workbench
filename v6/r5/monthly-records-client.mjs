@@ -14,6 +14,11 @@
  *   唯一无法在仓库内证实的是「生产插入触发器对未知 record_type 的处理」——本轮如实列为
  *   最小服务端确认项（见交付说明），不自建旁路、不写生产验证。
  *
+ * CONTRACT-LOCK（2026-12-11 补）：仓库内可证的那部分契约已锁进
+ * `tests/monthly-record-server-contract.test.mjs`——插入列必须 ⊆ SQL 里 GRANT 的列白名单、
+ * 不出现 UPDATE/DELETE（正式表只授 INSERT）、created_by 必须带、行 id 与分数绑定（有界增长）。
+ * 只读预检见 `db/preflight/20261211_monthly_exam_contract_readonly.sql`（本轮未执行）。
+ *
  * 本模块只写 record_type='monthly-exam' 的行，月测记录落在
  * `v6-<subject>-monthly-exam-v1:<month>:<family>` 键；**永不写 v6Course.subjects 日课键**。
  */
@@ -29,18 +34,35 @@ function pad(n) { return String(n).padStart(2, '0'); }
 function validMonth(m) { return typeof m === 'string' && MONTH_RE.test(m); }
 function rowKey(subject, month, fid) { return KEY_PREFIX + subject + RECORD_SUFFIX + ':' + month + ':' + fid; }
 
-/** 稳定且可读的 row id：设备+家庭+月+科+保存时间（≤160 字符，与既有 v6-*-* 口径一致）。 */
-export function monthlyRowId({ deviceId, familyId, month, subject, savedAt }) {
-  const dev = String(deviceId || 'nodev').replace(/[^a-z0-9]/gi, '').slice(0, 20) || 'nodev';
-  const ts = String(savedAt || '').replace(/[^0-9]/g, '').slice(0, 17) || String(Date.now());
-  return ['v6', dev, 'monthly', familyId, month, subject, ts].join('-').slice(0, 160);
+/**
+ * 稳定且可读的 row id：家庭+月+科+「答对数 of 总题数」（≤160 字符，字符集 [A-Za-z0-9-]）。
+ *
+ * 为什么不用「设备+保存时间」：
+ *   · 正式表只授 `INSERT`（`v6/family-member-insert-policy.sql:35-37` 撤销 UPDATE/DELETE），
+ *     覆盖高分只能「新增一条更高分的行，读取时取最高」，所以 id 必须随分数变化；
+ *   · 若再把「设备+时间」放进 id，每次交卷都新增一行且永不合并 → 行数随答题次数无界增长；
+ *   · 改为「分数入 id」后：同分重传命中主键 → 走 23505 幂等跳过（跨设备同分自动合并），
+ *     更高分才是新行 → 每科每月最多 total+1 行（20 题卷 ≤21 行），有界。
+ * 设备信息仍在 record_data.device_id 里，只做审计不参与主键。
+ */
+export function monthlyRowId({ familyId, month, subject, correct, total }) {
+  if (!FAMILY_RE.test(String(familyId || ''))) return null;
+  if (!validMonth(month)) return null;
+  if (!SUBJECT_IDS.includes(subject)) return null;
+  if (!Number.isInteger(correct) || !Number.isInteger(total) || total <= 0) return null;
+  if (correct < 0 || correct > total) return null;
+  return ('v6-monthly-' + familyId + '-' + month + '-' + subject + '-' + correct + 'of' + total).slice(0, 160);
 }
 
 /** 月测记录 → growth_learning_records 行（learning_day 不填：月测不是「第 N 日」）。 */
 export function toRow(record, { familyId, month, deviceId, createdBy }) {
   if (!record || record.familyId !== familyId || record.month !== month) return null;
   if (!SUBJECT_IDS.includes(record.subject)) return null;
-  const rowId = monthlyRowId({ deviceId, familyId, month, subject: record.subject, savedAt: record.savedAt });
+  const rowId = monthlyRowId({
+    familyId, month, subject: record.subject,
+    correct: Number(record.correct), total: Number(record.total),
+  });
+  if (!rowId) return null;
   return {
     record_id: rowId,
     family_id: familyId,
@@ -88,8 +110,11 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
   if (!rdb || typeof rdb.from !== 'function') return { available: false, reason: 'RDB_NOT_READY' };
   if (!FAMILY_RE.test(String(familyId || ''))) return { available: false, reason: 'FAMILY_ID_REQUIRED' };
   if (!validMonth(month)) return { available: false, reason: 'MONTH_INVALID' };
+  // RLS 的 WITH CHECK 要求 `created_by = auth.jwt()->>'sub'`（family-member-insert-policy.sql:46-
+  // 49）；created_by 缺失时行一定被 42501 拒绝，这里提前 fail-closed，避免把权限错误当成网络错。
+  if (!createdBy || typeof createdBy !== 'string') return { available: false, reason: 'CREATED_BY_REQUIRED' };
   return {
-    available: true, mode: 'production', familyId, month,
+    available: true, mode: 'production', familyId, month, createdBy,
     async push(records, m) {
       const mo = m || month;
       const rows = [];
@@ -155,8 +180,10 @@ export function pickMonthlyTransport({ core, baseUrl, fetchImpl, allowedBases, f
   if (base && allowed.includes(base) && core && typeof core.createCloudTransport === 'function') {
     return core.createCloudTransport({ baseUrl: base, fetchImpl, allowedBases: allowed, familyId, month });
   }
+  // 配了隔离 base 但不在白名单：直接失败，**不允许静默改道生产**（否则一次配置错误就会写正式表）。
+  if (base) return { available: false, reason: 'ISOLATED_BASE_NOT_ALLOWED' };
   if (prodEnabled === true && rdb) {
     return createProductionMonthlyTransport({ rdb, familyId, month, deviceId, createdBy });
   }
-  return { available: false, reason: base ? 'ISOLATED_BASE_NOT_ALLOWED' : 'MONTHLY_SYNC_NOT_ENABLED' };
+  return { available: false, reason: 'MONTHLY_SYNC_NOT_ENABLED' };
 }
