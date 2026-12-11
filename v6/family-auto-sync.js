@@ -18,6 +18,27 @@ function deviceId(){
 }
 
 function dayIndex(d){var x=Number(String(d||"").slice(-2));return Number.isInteger(x)&&x>=1&&x<=31?x:0}
+// 排课月份：数字日键 `subjects[5]` 只表示这个月的第 5 天（与 monthly-assessment-core 的 COURSE_MONTH 一致）。
+var COURSE_MONTH="2026-11";
+function validMonthDay(month,day){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month||"")))return false;
+ if(!Number.isInteger(day)||day<1||day>31)return false;
+ var last=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).getUTCDate();
+ return day<=last
+}
+/**
+ * 日课键三种历史形状（任何一种都代表真实完成，不能因为键不是纯数字就丢掉）：
+ *   数字 `24`          → COURSE_MONTH 的第 24 天（index.html / family-progress-merge 写）
+ *   ISO `2026-11-24`   → core 早期补课回写（自带月份）
+ *   作用域 `2026-12:5` → 跨月补课（core dayKeyFor 写，非排课月份专用）
+ */
+function courseDayOf(key){
+ var s=String(key==null?"":key),m,d;
+ if(/^\d{1,2}$/.test(s)){d=Number(s);return validMonthDay(COURSE_MONTH,d)?{month:COURSE_MONTH,day:d}:null}
+ if((m=/^(\d{4}-\d{2})-(\d{2})$/.exec(s))){d=Number(m[2]);return validMonthDay(m[1],d)?{month:m[1],day:d}:null}
+ if((m=/^(\d{4}-\d{2}):(\d{1,2})$/.exec(s))){d=Number(m[2]);return validMonthDay(m[1],d)?{month:m[1],day:d}:null}
+ return null
+}
 // 上海本地日期：逐题答案的 date 必须与同一轮摘要的答题日一致，否则云端会判为跨轮混用。
 function shDate(iso){try{var t=Date.parse(iso);if(!Number.isFinite(t))return '';return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date(t))}catch(e){return ''}}
 function build(s,b){
@@ -68,14 +89,27 @@ function build(s,b){
    });
   }
  }catch(e){saveStatus("成绩历史读取异常，保留本机记录",{state:"warning"})}
- var course=s.v6Course||{},subjs=course.subjects||{};
- Object.keys(subjs).forEach(function(day){var n=Number(day);if(!Number.isInteger(n)||n<1||n>30)return;
-  var m=subjs[day];if(!m||typeof m!=="object")return;
+ var course=s.v6Course||{},subjs=course.subjects||{},seenCourse={};
+ Object.keys(subjs).forEach(function(dayRaw){var pos=courseDayOf(dayRaw);if(!pos)return;
+  var m=subjs[dayRaw];if(!m||typeof m!=="object")return;
+  // 恢复来源可能记在规范键上（ISO `2026-12-05` 与作用域 `2026-12:5` 是同一天）。
+  var restored=course.remoteRestored||{},canon=pos.month===COURSE_MONTH?String(pos.day):pos.month+":"+pos.day;
+  var restoredDay=restored[dayRaw]||restored[canon];
   Object.keys(m).forEach(function(name){
    // Do not upload records previously restored from this family's cloud.
-   if(course.remoteRestored&&course.remoteRestored[day]&&course.remoteRestored[day][name])return;
+   if(restoredDay&&restoredDay[name])return;
    if(!m[name]||!Number.isFinite(Date.parse(m[name]))||Date.parse(m[name])<Date.parse(b.start))return;
-   arr.push({record_id:"v6-"+prefix+"-course-"+n+"-"+(map[name]||encodeURIComponent(name)),record_type:"course-complete",subject:name,learning_day:n,record_data:{version:1,source:"v6",day:n,completed_at:m[name]}})
+   var code=map[name]||encodeURIComponent(name);
+   // record_id 必须带月份：否则 12 月第 5 天与 11 月第 5 天同 id，云端 PK 冲突
+   // 返回 23505，被 push 当作幂等跳过 = 静默丢失。月份追加在末尾，
+   // 前 5 段仍是 v6-<设备>-course-<日号>-<科目码>，不改变既有序位解析。
+   var scoped=pos.month!==COURSE_MONTH;
+   var id="v6-"+prefix+"-course-"+pos.day+"-"+code+(scoped?"-m"+pos.month.replace("-",""):"");
+   if(seenCourse[id])return;seenCourse[id]=1;
+   // 同一状态里 `2026-12:5` 与 `2026-12-05` 指向同一天，只上传一条（上面按 id 去重）。
+   var data={version:1,source:"v6",day:pos.day,completed_at:m[name]};
+   if(scoped)data.month=pos.month;
+   arr.push({record_id:id,record_type:"course-complete",subject:name,learning_day:pos.day,record_data:data})
   })
  });
  Object.keys(s.weeklyExams||{}).forEach(function(week){var exam=s.weeklyExams[week];

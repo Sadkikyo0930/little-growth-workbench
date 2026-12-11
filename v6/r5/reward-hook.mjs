@@ -32,7 +32,7 @@ export const SEEN_KEY = 'v6-fragment-claim-seen-v2';
  *   3) v6.0 旧记录：v6-<hex16>-course-<day>-<cn|ma|en|sc>
  * 科目、天数与设备都来自 growth_learning_records 的落库记录；领取资格仍由服务端判定。
  */
-export const RECORD = /^(?:v6c-[A-Za-z0-9_-]{3,80}-complete-(?:语文|数学|英语|科学|cn|ma|en|sc)-d(?:[1-9]|[1-5][0-9]|60)(?:-[0-9]{6,20})?|v6-[a-f0-9]{16}-course-(?:[1-9]|[12][0-9]|30)-(?:cn|ma|en|sc))$/;
+export const RECORD = /^(?:v6c-[A-Za-z0-9_-]{3,80}-complete-(?:语文|数学|英语|科学|cn|ma|en|sc)-d(?:[1-9]|[1-5][0-9]|60)(?:-[0-9]{6,20})?|v6-[a-f0-9]{16}-course-(?:[1-9]|[12][0-9]|3[01])-(?:cn|ma|en|sc)(?:-m\d{6})?)$/;
 
 const take = (key) => {
   try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(-160) : []; }

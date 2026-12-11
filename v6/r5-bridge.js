@@ -23,7 +23,7 @@
   var r5RewardMod = null;
   var r5WeeklyMod = null;
   var r5FragmentsPromise = null;
-  var R5_FRAGMENT_RECORD = /^(?:v6c-[A-Za-z0-9_-]{3,80}-complete-(?:语文|数学|英语|科学|cn|ma|en|sc)-d(?:[1-9]|[1-5][0-9]|60)(?:-[0-9]{6,20})?|v6-[a-f0-9]{16}-course-(?:[1-9]|[12][0-9]|30)-(?:cn|ma|en|sc))$/;
+  var R5_FRAGMENT_RECORD = /^(?:v6c-[A-Za-z0-9_-]{3,80}-complete-(?:语文|数学|英语|科学|cn|ma|en|sc)-d(?:[1-9]|[1-5][0-9]|60)(?:-[0-9]{6,20})?|v6-[a-f0-9]{16}-course-(?:[1-9]|[12][0-9]|3[01])-(?:cn|ma|en|sc)(?:-m\d{6})?)$/;
   function r5LoadFragmentModules() {
     if (!r5FragmentsPromise) {
       r5FragmentsPromise = Promise.all([

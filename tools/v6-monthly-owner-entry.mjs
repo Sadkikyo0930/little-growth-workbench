@@ -73,6 +73,9 @@ const REQUIRED = [
   // 2026-12-11 (7614017595): upload gate depends on these three; missing them =
   // page opens but reject/revoke silently does nothing, so fail the self-check instead.
   'v6-family-boot.js', 'v6-family-identity.mjs', 'r5/transport-registry.mjs',
+  // 2026-12-11 跨月同步：少了 family-auto-sync.js 就完全不上传；少了
+  // family-progress-merge.mjs 则动态 import 失败 → 补全静默死掉（页面看起来正常）。
+  'family-auto-sync.js', 'family-progress-merge.mjs',
 ];
 
 /* ---- 老板试玩种子（--owner-try）：页面 HTML 响应内联注入，不改任何生产页面文件 ---- */
