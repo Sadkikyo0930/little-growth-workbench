@@ -15,6 +15,8 @@
   const RECORD_SUFFIX = '-monthly-exam-v1';
   const FAMILY_SCOPE_PREFIX = 'v6-family-scope:';
   const PASS_RATIO = 0.8; // V6 既有 80% 达标线；不新增 90 分，不改成绩覆盖。
+  /** 排课月份：数字日键 `subjects[1..30]` 的唯一归属月份（见 dayKeyFor 注释）。 */
+  const COURSE_MONTH = D.month || '2026-11';
   const capture = d => new Date(d instanceof Date ? d.getTime() : Date.now());
   function shToday(now) { return new Date(capture(now).getTime() + SHIFT).toISOString().slice(0, 10); }
   function isSundayShanghai(now) { return new Date(capture(now).getTime() + SHIFT).getUTCDay() === 0; }
@@ -64,10 +66,26 @@
   function dayKeyToIso(dayRaw, month) {
     const s = String(dayRaw);
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    // 跨月补课键：`2026-12:5`（月份作用域 + 日号），与 1..30 数字键互不覆盖。
+    if (/^\d{4}-\d{2}:\d{1,2}$/.test(s)) {
+      const p = s.split(':');
+      return p[0] + '-' + p[1].padStart(2, '0');
+    }
     if (/^\d{1,2}$/.test(s) && /^\d{4}-\d{2}$/.test(String(month || ''))) {
       return month + '-' + s.padStart(2, '0');
     }
     return s;
+  }
+  /**
+   * 数字日键 `subjects[5]` 只表示**排课月份**（D.month，当前 2026-11）的第 5 天；
+   * 其它月份的补课必须写月份作用域键 `subjects['2026-12:5']`，
+   * 否则 12 月第 5 天会覆盖 / 误判成 11 月第 5 天（SUPERVISOR 7610862634 第 4 项）。
+   */
+  function dayKeyFor(month, day) {
+    const d = Number(day);
+    if (!Number.isInteger(d)) return String(day);
+    if (!/^\d{4}-\d{2}$/.test(String(month || ''))) return String(d);
+    return month === COURSE_MONTH ? String(d) : month + ':' + d;
   }
   function normalizeCourseSubjects(state, month) {
     const v6Course = state && state.v6Course;
@@ -76,7 +94,8 @@
     const out = {};
     for (const [dayRaw, bySubject] of Object.entries(subs)) {
       if (!bySubject || typeof bySubject !== 'object') continue;
-      const day = dayKeyToIso(dayRaw, month); const set = new Set();
+      // 数字键永远归属排课月份；ISO 键与 `YYYY-MM:DD` 键自带月份。
+      const day = dayKeyToIso(dayRaw, COURSE_MONTH); const set = new Set();
       for (const id of SUBJECT_IDS) {
         const cn = SUBJECT_CN[id];
         if (lessonPassed(bySubject[cn]) || lessonPassed(bySubject[id])) set.add(cn);
@@ -399,7 +418,9 @@
     // PLAN-A-20261211：日课完成键统一写成**数字日键**（与 index.html v6MarkSubject、
     // family-auto-sync、family-progress-merge 只认 1..30 的口径一致），否则补课达标
     // 既不会被月测完成度判定读到，也永远不会作为 course-complete 跨设备同步。
-    const dayKey = String(d);
+    // IDENTITY-REJECT-GUARD（7610862634）：数字键只代表排课月份；其它月份写月份作用域键，
+    // 避免 12 月第 5 天覆盖 / 误判成 11 月第 5 天。
+    const dayKey = dayKeyFor(month, d);
     if (!plainObj(state.v6Course.subjects[dayKey])) state.v6Course.subjects[dayKey] = {};
     if (!plainObj(state.v6Course.makeupAudit)) state.v6Course.makeupAudit = {};
     const key = iso + '-' + subjectId;
@@ -407,6 +428,7 @@
     const verdict = {correct: recomputed, total, score: Number.isFinite(score) ? score : recomputed * (D.pointsPerQuestion || 5),
       submittedAt: at, source: 'assessment-submit', familyId: fid};
     // 旧档兼容：历史补课记录写在 ISO 日键下，读的时候也算「已完成」，但不再新写 ISO 键。
+    // 只在**同一月份**下才把 ISO 键当同一天的旧档（跨月的 ISO 键属于别的月，不能算已完成）。
     const legacy = plainObj(state.v6Course.subjects[iso]) ? state.v6Course.subjects[iso][cn] : null;
     // 幂等：已达标完成记录不可被覆盖；仅在审计里保留最佳成绩，不改既有成绩覆盖规则。
     if (state.v6Course.subjects[dayKey][cn] || legacy) {
@@ -418,7 +440,7 @@
       try { storage.setItem(STATE_KEY, JSON.stringify(state)); }
       catch { return {ok: false, saved: false, reason: 'STORAGE_WRITE_FAILED'}; }
       return {ok: true, saved: false, already: true, key,
-        reason: 'ALREADY_COMPLETE', iso, dayKey: d, subject: cn, completedAt: doneAt,
+        reason: 'ALREADY_COMPLETE', iso, dayKey, day: d, subject: cn, completedAt: doneAt,
         best: state.v6Course.makeupAudit[key].best};
     }
     state.v6Course.subjects[dayKey][cn] = at;
@@ -426,8 +448,8 @@
       source: 'assessment-submit', best: verdict, at: new Date().toISOString()};
     try { storage.setItem(STATE_KEY, JSON.stringify(state)); }
     catch { return {ok: false, saved: false, reason: 'STORAGE_WRITE_FAILED'}; }
-    return {ok: true, saved: true, key, iso, dayKey: d, subject: cn, completedAt: at, best: verdict,
-      note: '真实测评达 80% 后回写 v6Course.subjects[' + d + '][' + cn + ']（数字日键，跨设备可同步）'};
+    return {ok: true, saved: true, key, iso, dayKey, day: d, subject: cn, completedAt: at, best: verdict,
+      note: '真实测评达 80% 后回写 v6Course.subjects[' + dayKey + '][' + cn + ']（同月数字日键 / 跨月月份作用域键）'};
   }
   function plainObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
 

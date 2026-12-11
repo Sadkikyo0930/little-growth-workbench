@@ -220,7 +220,7 @@ test('R8 push：主键冲突 23505 计为幂等跳过；其它错误必须抛出
   assert.equal(rdb.calls.insert.length, 3, '只有三次真实插入请求，非法记录一条都没发');
 });
 
-test('R9 pull：只按 family_id + record_type 过滤，异构/异家/异月的行全部丢弃', async () => {
+test('R9 pull：家庭 + record_type + 月份三重过滤，异构/异家/异月的行全部丢弃', async () => {
   const good = mrc.toRow(rec('cn', 16, 20), {familyId: FID, month: MONTH, createdBy: 'uid-1'});
   const pullRows = [
     good,
@@ -236,7 +236,10 @@ test('R9 pull：只按 family_id + record_type 过滤，异构/异家/异月的�
   assert.equal(out.records.length, 1, '五条里只有一条合法月测记录');
   assert.equal(out.records[0].subject, 'cn');
   assert.equal(out.records[0].correct, 16);
-  assert.deepEqual(rdb.calls.eq, [['family_id', FID], ['record_type', 'monthly-exam']], '查询必须带家庭与 record_type 双过滤');
+  // 2026-12-11（7610862634）：pull 必须**按月份**过滤，否则历史行上限会把新月成绩挤掉。
+  // fakeRdb 没有 like/range 能力 → 走 `record_data->>month` 等价月份过滤（同一语义的降级路径）。
+  assert.deepEqual(rdb.calls.eq, [['family_id', FID], ['record_type', 'monthly-exam'], ['record_data->>month', MONTH]],
+    '查询必须带家庭 + record_type + 月份三重过滤');
   // 拉取失败必须抛出，不能当成功返回空
   const bad = mrc.createProductionMonthlyTransport({rdb: fakeRdb({pullError: {message: 'boom'}}), familyId: FID, month: MONTH, createdBy: 'uid-1'});
   await assert.rejects(() => bad.pull(), /MONTHLY_ROW_SELECT_FAILED:boom/);

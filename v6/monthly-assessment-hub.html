@@ -67,14 +67,14 @@ const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
 let transport = null;
 if (C && fid) {
-  const prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base;
+  const prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base && globalThis.__V6_FAMILY_UPLOAD_ALLOWED__ === true;
   if (prodOn) {
     try { const prod = await import('./r5/monthly-sync-prod.mjs');
       transport = await prod.openProductionMonthlySync({ familyId: fid, month: (D && D.month) || '2026-11', deviceId: globalThis.__V6_DEVICE_ID__ || null }); }
     catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
   } else {
     transport = pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
-      familyId: fid, month: (D && D.month) || '2026-11' });
+      familyId: fid, month: (D && D.month) || '2026-11', uploadAllowed: globalThis.__V6_FAMILY_UPLOAD_ALLOWED__ === true });
   }
 }
 

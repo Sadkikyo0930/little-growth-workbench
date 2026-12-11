@@ -101,6 +101,7 @@ class Query {
     this.filters = [];
     this.orderBy = null;
     this.limitCount = null;
+    this.offsetCount = null;
     this.method = 'GET';
     this.payload = null;
   }
@@ -112,6 +113,21 @@ class Query {
 
   eq(column, value) {
     this.filters.push([column, 'eq.' + encodeValue(value)]);
+    return this;
+  }
+
+  /** PostgREST `like` 过滤（用于按 record_id 前缀取某月记录，避免全表扫描）。 */
+  like(column, pattern) {
+    this.filters.push([column, 'like.' + encodeValue(pattern)]);
+    return this;
+  }
+
+  /** 分页区间（PostgREST `offset`/`limit`），闭区间 [from, to]。 */
+  range(from, to) {
+    const start = Number.isInteger(from) && from >= 0 ? from : 0;
+    const end = Number.isInteger(to) && to >= start ? to : start;
+    this.offsetCount = start;
+    this.limitCount = end - start + 1;
     return this;
   }
 
@@ -152,6 +168,7 @@ class Query {
     if (this.columns) url.searchParams.set('select', this.columns);
     for (const [column, expression] of this.filters) url.searchParams.append(column, expression);
     if (this.orderBy) url.searchParams.set('order', this.orderBy);
+    if (this.offsetCount) url.searchParams.set('offset', String(this.offsetCount));
     if (this.limitCount) url.searchParams.set('limit', String(this.limitCount));
 
     const init = {

@@ -184,5 +184,9 @@ test('the pages no longer use the app.rdb() transport', async () => {
 test('the service worker ships the new module', async () => {
   const sw = await readFile(path.join(ROOT, 'v6', 'sw.js'), 'utf8');
   assert.match(sw, /rdb-client\.mjs/);
-  assert.match(sw, /20261115-rdb-identity-v1/);
+  // 断言「版本是 2026-11-15 及之后的日期串」而不是钉死某个历史版本号：
+  // 任何后续 SW 升级（如 20261211-v6-identity-reject-guard）都不该让这条契约失效。
+  const v = sw.match(/const VERSION='(\d{8})-/);
+  assert.ok(v, 'sw.js 必须有带日期的 VERSION');
+  assert.ok(v[1] >= '20261115', 'sw.js VERSION 不得回退到 2026-11-15 之前');
 });

@@ -1,0 +1,75 @@
+{
+  "task": "AGO-WB-REAL-002 / IDENTITY-REJECT-GUARD",
+  "instruction": "7610862634",
+  "ack_comment": 7612011179,
+  "generated_at_utc": "2026-12-11T06:26:20Z",
+  "repo": "Sadkikyo0930/little-growth-workbench",
+  "base_commit": "94c472d7590ec687721d1ec641e0e52a08be7176",
+  "branch": "work/ago-wb-real-002-identity-reject-guard-20261211",
+  "scope": "仅隔离候选：身份拒绝语义 / fromRow 推导 / pull 月份分页 / 跨月日键隔离；不合并、不部署、不写生产",
+  "findings_fixed": [
+    {
+      "id": "ID-F1",
+      "file": "v6/v6-family-identity.mjs",
+      "defect": "NO_SESSION/NO_MEMBER 明确拒绝后仍回退 cachedVerified 并返回 ok:true；缓存未绑定 uid；注入 resolver 在正式路径被当作 growth_family_members 来源写缓存",
+      "fix": "REJECT_CODES 命中即清正式缓存并返回 ok:false；离线仅接受绑定 uid 的缓存且 uploadAllowed=false；注入 resolver 只在 __V6_TEST_BASE_URL__ 存在时采信；夹具缓存不因拒绝被清",
+      "assertions": ["IRG-I1", "IRG-I2", "IRG-I3", "IRG-I4", "IRG-I5", "IRG-I6", "IRG-I7", "IRG-I8"]
+    },
+    {
+      "id": "ID-F2",
+      "file": "v6/v6-family-boot.js",
+      "defect": "启动器只要 localStorage 有 id+来源+时间就 __V6_FAMILY_READY__=ok:true，等于「服务端已拒绝仍用旧家庭缓存」",
+      "fix": "删除无校验快路；上传闸门 __V6_FAMILY_UPLOAD_ALLOWED__ 默认 false，只有本轮在线验证成功才置 true（会话内 30 分钟 + uid 一致）；离线/拒绝一律关闭",
+      "assertions": ["IRG-I8"]
+    },
+    {
+      "id": "ID-F3",
+      "file": "v6/r5/monthly-records-client.mjs#fromRow",
+      "defect": "信任 record_data.score/passGate（可被写成 score:100 而 correct:5/total:6）；未校验行科目与数据科目一致；未拒绝带 learning_day 的异构行",
+      "fix": "分数由 correct/total 推导（5/6=83.33，2 位小数）；passGate 固定 0.8 并给 passed/ratio；行 subject 与 data.subject 不一致丢弃；learning_day 非空丢弃",
+      "assertions": ["IRG-R1", "IRG-R2", "IRG-R3", "IRG-R4", "IRG-R5"]
+    },
+    {
+      "id": "ID-F4",
+      "file": "v6/r5/monthly-records-client.mjs#pull + v6/r5/rdb-client.mjs",
+      "defect": "pull 只按 family+record_type 拉全部历史，历史行达到 PostgREST 上限后新月成绩被挤掉",
+      "fix": "record_id 月份前缀 like 过滤 + order + range 分页（200/页，最多 5 页）；无 like/range 的旧客户端降级为 record_data->>month 等价过滤；rdb-client 新增 like()/range()",
+      "assertions": ["IRG-P1", "IRG-P2"]
+    },
+    {
+      "id": "ID-F5",
+      "file": "v6/monthly-assessment-core.js",
+      "defect": "数字日键 1..30 被当成「排课月份」的日号，跨月补课会与上月同日键互相覆盖/误判 ALREADY_COMPLETE",
+      "fix": "数字键固定归属 COURSE_MONTH（2026-11）；其它月份写月份作用域键 2026-12:5；normalizeCourseSubjects 数字键按 COURSE_MONTH 归一，作用域键自带月份",
+      "assertions": ["IRG-C1", "IRG-C2", "IRG-C3"]
+    }
+  ],
+  "tests": {
+    "targeted_file": "tests/monthly-identity-reject-guard.test.mjs",
+    "targeted_result": "18/18 pass",
+    "full_suite_candidate": {"tests": 201, "pass": 190, "fail": 11},
+    "full_suite_parent_94c472d7": {"tests": 183, "pass": 171, "fail": 12},
+    "failure_set_diff": "候选失败集合 = 父集合 - ['the service worker ships the new module']；新增失败 0",
+    "updated_existing_assertions": [
+      "tests/monthly-record-server-contract.test.mjs R9：由「家庭+record_type 双过滤」改为「家庭+record_type+月份三重过滤」",
+      "tests/rdb-client-contract.test.mjs：SW 版本断言由钉死 '20261115-rdb-identity-v1' 改为「日期串且不早于 20261115」"
+    ]
+  },
+  "browser_evidence": null,
+  "browser_evidence_reason": "本机已无 Playwright 运行时（此前临时目录已回收），按授权不安装软件；本轮不伪造浏览器/真机证据",
+  "production_readonly": {
+    "status": "blocked",
+    "reason": "无既有授权只读入口（CloudBase normal-goose-… 只读成员/只读 DB 角色），r5_guard_record_write 触发器与列级权限仍为 null",
+    "material": "db/preflight/20261211_monthly_exam_contract_readonly.sql（本轮未执行）"
+  },
+  "limitations": [
+    "跨月作用域键 2026-12:5 不在 family-auto-sync 的 1..30 上传口径内 → 12 月补课完成目前只本机可见，跨设备同步需要服务端 learning_day 支持月份语义（属服务端契约变更，需裁定）",
+    "生产插入触发器行为未知，正式传输保持关闭（__V6_MONTHLY_PROD_SYNC__ 未置 true）"
+  ],
+  "tool_names": [
+    "GitHub REST API (curl): GET /repos/.../issues/30, GET .../comments?per_page=100&page=1,2, POST .../comments",
+    "git (clone/fetch/checkout/worktree/commit/push)",
+    "node --test"
+  ],
+  "model": "DeepSeek-V4.1-Flash（会话侧，不可自检；本轮无 quota/429）"
+}

@@ -25,6 +25,11 @@
 export const MONTHLY_RECORD_TYPE = 'monthly-exam';
 export const KEY_PREFIX = 'v6-';
 export const RECORD_SUFFIX = '-monthly-exam-v1';
+/** V6 既有 80% 达标线：读回时按「答对数/总题数」重算，不采信 record_data 里的自报值。 */
+export const PASS_RATIO = 0.8;
+/** 单页拉取行数；每科每月最多 total+1 行，正常远小于此值。 */
+export const PULL_PAGE_SIZE = 200;
+export const PULL_MAX_PAGES = 5;
 export const SUBJECT_IDS = ['cn', 'ma', 'en', 'sc'];
 export const SUBJECT_CN = { cn: '语文', ma: '数学', en: '英语', sc: '科学' };
 const FAMILY_RE = /^[A-Za-z0-9_-]{4,60}$/;
@@ -71,7 +76,8 @@ export function toRow(record, { familyId, month, deviceId, createdBy }) {
     learning_day: null,
     record_data: {
       version: 1, source: 'v6-monthly', month: record.month, subject: record.subject,
-      correct: record.correct, total: record.total, score: record.score,
+      correct: record.correct, total: record.total,
+      score: deriveScore(Number(record.correct), Number(record.total)) ?? record.score,
       savedAt: record.savedAt, familyId, device_id: deviceId || null,
       passGate: record.passGate === undefined ? null : record.passGate,
       note: '独立月测记录；不覆盖学习记录/周测/游戏存档',
@@ -80,25 +86,52 @@ export function toRow(record, { familyId, month, deviceId, createdBy }) {
   };
 }
 
+/** 月测行 id 前缀：`v6-monthly-<家庭>-<月>-`，用于服务端按月份过滤（不扫全部历史）。 */
+export function rowIdPrefix(familyId, month) {
+  if (!FAMILY_RE.test(String(familyId || ''))) return null;
+  if (!validMonth(month)) return null;
+  return KEY_PREFIX + 'monthly-' + familyId + '-' + month + '-';
+}
+
+/** 分数只由「答对数/总题数」推导（保留 2 位小数），不采信调用方或 record_data 的自报分数。 */
+export function deriveScore(correct, total) {
+  if (!Number.isInteger(correct) || !Number.isInteger(total) || total <= 0) return null;
+  if (correct < 0 || correct > total) return null;
+  return Math.round((correct / total) * 10000) / 100;
+}
+
 /** 行 → 月测记录（严格校验；任何字段不符就丢弃，不臆造）。 */
 export function fromRow(row, { familyId, month }) {
   if (!row || row.record_type !== MONTHLY_RECORD_TYPE) return null;
   if (row.family_id !== familyId) return null;
+  // 月测不是「第 N 日」：learning_day 必须为空（family-auto-sync 旧的英语月测行带 learning_day=30，
+  // 形状不同，交给它自己的读取路径，不能混进独立月测记录）。
+  if (row.learning_day !== null && row.learning_day !== undefined) return null;
   let d = row.record_data;
   if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = null; } }
   if (!d || typeof d !== 'object') return null;
   if (d.familyId !== familyId || d.month !== month) return null;
   if (!SUBJECT_IDS.includes(d.subject)) return null;
+  // 科目必须与行上的科目一致（行 subject 写的是中文名）；不一致视为脏行丢弃，不做「以谁为准」的猜测。
+  if (row.subject !== null && row.subject !== undefined && row.subject !== ''
+      && row.subject !== SUBJECT_CN[d.subject]) return null;
   const total = Number(d.total), correct = Number(d.correct);
   if (!Number.isInteger(total) || total <= 0) return null;
   if (!Number.isInteger(correct) || correct < 0 || correct > total) return null;
   if (typeof d.savedAt !== 'string' || !Number.isFinite(Date.parse(d.savedAt))) return null;
+  // 分数与达标一律重算：record_data.score / passGate 只是历史留痕，不能当权威
+  // （否则一条 score:100、correct:5、total:6 的脏行会被当成满分）。
+  const score = deriveScore(correct, total);
+  if (score === null) return null;
+  const ratio = correct / total;
   return {
     kind: undefined, month, subject: d.subject, correct, total,
-    score: Number.isFinite(Number(d.score)) ? Number(d.score) : correct * 5,
+    score, ratio: Math.round(ratio * 10000) / 10000,
+    passed: ratio >= PASS_RATIO, passGate: PASS_RATIO,
     savedAt: d.savedAt, familyId, familyScope: 'v6-family-scope:' + familyId,
-    passGate: d.passGate === null || d.passGate === undefined ? undefined : Number(d.passGate),
     note: '独立月测记录；不改写学习记录、周测成绩或游戏存档',
+    derived: {scoreFrom: 'correct/total', gate: PASS_RATIO,
+      ignoredRecordData: ['score', 'passGate']},
   };
 }
 
@@ -136,16 +169,36 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
     },
     async pull(m) {
       const mo = m || month;
-      const out = await rdb.from('growth_learning_records')
-        .select('record_id,family_id,record_type,subject,learning_day,record_data,created_at')
-        .eq('family_id', familyId).eq('record_type', MONTHLY_RECORD_TYPE);
-      if (!out || out.error) throw new Error('MONTHLY_ROW_SELECT_FAILED:' + (out && out.error && out.error.message));
+      const prefix = rowIdPrefix(familyId, mo);
+      const columns = 'record_id,family_id,record_type,subject,learning_day,record_data,created_at';
+      const data = [];
+      // 按月份过滤 + 分页：只取本家庭本月的月测行，不依赖「一次 select 就拿到全部历史」。
+      // 旧实现只按 family+record_type 拉，生产历史行超过 PostgREST 默认上限时，
+      // 新月份的成绩会被旧行挤掉（表现为「刚考的分数同步不回来」）。
+      for (let page = 0; page < PULL_MAX_PAGES; page++) {
+        const from = page * PULL_PAGE_SIZE;
+        let q = rdb.from('growth_learning_records')
+          .select(columns)
+          .eq('family_id', familyId)
+          .eq('record_type', MONTHLY_RECORD_TYPE);
+        if (prefix && typeof q.like === 'function') q = q.like('record_id', prefix + '%');
+        else q = q.eq('record_data->>month', mo); // 没有 like 的旧客户端：至少按 JSON 月份过滤
+        if (typeof q.order === 'function') q = q.order('record_id', { ascending: true });
+        if (typeof q.range === 'function') q = q.range(from, from + PULL_PAGE_SIZE - 1);
+        else if (typeof q.limit === 'function') q = q.limit(PULL_PAGE_SIZE);
+        const out = await q;
+        if (!out || out.error) throw new Error('MONTHLY_ROW_SELECT_FAILED:' + (out && out.error && out.error.message));
+        const batch = out.data || [];
+        for (const row of batch) data.push(row);
+        if (batch.length < PULL_PAGE_SIZE) break;
+        if (typeof q.range !== 'function') break; // 不支持分页的旧客户端：只能取一页
+      }
       const records = [];
-      for (const row of (out.data || [])) {
+      for (const row of data) {
         const rec = fromRow(row, { familyId, month: mo });
         if (rec) records.push(rec);
       }
-      return { ok: true, familyId, month: mo, records };
+      return { ok: true, familyId, month: mo, records, scanned: data.length };
     },
     /** 只写月测键；按「首次写入 / 更高分覆盖 / 低分不降级」合并，永不触碰日课键。 */
     async restoreToStorage(storage, m, mergePaperRecord) {
@@ -174,9 +227,15 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
  *   · 正式（显式开启 + rdb 就绪）→ 本轮新增的 growth_learning_records 适配；
  *   · 其余 → fail-closed（只本机），绝不回退到生产。
  */
-export function pickMonthlyTransport({ core, baseUrl, fetchImpl, allowedBases, familyId, month, rdb, prodEnabled, deviceId, createdBy }) {
+export function pickMonthlyTransport({ core, baseUrl, fetchImpl, allowedBases, familyId, month, rdb, prodEnabled, deviceId, createdBy, uploadAllowed }) {
   const allowed = Array.isArray(allowedBases) ? allowedBases : [];
   const base = (baseUrl || '').replace(/\/$/, '');
+  // 离线闸门：本轮没有完成在线身份验证时一律不上传（本机只读）。
+  // 显式传参优先；未传时读启动器写入的全局标记（页面脚本早于异步解析执行，故用同步标记）。
+  const canUpload = uploadAllowed !== undefined
+    ? uploadAllowed === true
+    : !(typeof globalThis !== 'undefined' && globalThis.__V6_FAMILY_UPLOAD_ALLOWED__ === false);
+  if (!canUpload) return { available: false, reason: 'OFFLINE_NO_UPLOAD' };
   if (base && allowed.includes(base) && core && typeof core.createCloudTransport === 'function') {
     return core.createCloudTransport({ baseUrl: base, fetchImpl, allowedBases: allowed, familyId, month });
   }
