@@ -35,6 +35,18 @@ export const SUBJECT_CN = { cn: '语文', ma: '数学', en: '英语', sc: '科�
 const FAMILY_RE = /^[A-Za-z0-9_-]{4,60}$/;
 const MONTH_RE = /^\d{4}-\d{2}$/;
 
+import { register as registerTransport, isRevoked } from './transport-registry.mjs';
+
+/** 已撤销的传输：push/pull 一律拒绝（拒绝身份后不给「已建立的通道继续写」的机会）。 */
+function assertLive(t) {
+  const code = (t && t.revoked && (t.revokeCode || 'REVOKED')) || isRevoked();
+  if (code) {
+    const err = new Error('TRANSPORT_REVOKED:' + code);
+    err.code = 'TRANSPORT_REVOKED';
+    throw err;
+  }
+}
+
 function pad(n) { return String(n).padStart(2, '0'); }
 function validMonth(m) { return typeof m === 'string' && MONTH_RE.test(m); }
 function rowKey(subject, month, fid) { return KEY_PREFIX + subject + RECORD_SUFFIX + ':' + month + ':' + fid; }
@@ -143,12 +155,18 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
   if (!rdb || typeof rdb.from !== 'function') return { available: false, reason: 'RDB_NOT_READY' };
   if (!FAMILY_RE.test(String(familyId || ''))) return { available: false, reason: 'FAMILY_ID_REQUIRED' };
   if (!validMonth(month)) return { available: false, reason: 'MONTH_INVALID' };
+  // 身份已被明确拒绝 → 不得再建正式传输（撤销后的 realm 内禁止「重建即复活」）。
+  if (isRevoked()) return { available: false, reason: 'TRANSPORT_REVOKED:' + isRevoked() };
   // RLS 的 WITH CHECK 要求 `created_by = auth.jwt()->>'sub'`（family-member-insert-policy.sql:46-
   // 49）；created_by 缺失时行一定被 42501 拒绝，这里提前 fail-closed，避免把权限错误当成网络错。
   if (!createdBy || typeof createdBy !== 'string') return { available: false, reason: 'CREATED_BY_REQUIRED' };
-  return {
+  const transport = {
     available: true, mode: 'production', familyId, month, createdBy,
+    revoked: false, revokeCode: null,
+    /** 显式撤销：被拒绝后即使调用方还握着这个对象也写不进去。 */
+    revoke(code) { this.revoked = true; this.revokeCode = String(code || 'REVOKED'); return true; },
     async push(records, m) {
+      assertLive(this);
       const mo = m || month;
       const rows = [];
       for (const r of (records || [])) {
@@ -157,6 +175,7 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
       }
       let inserted = 0;
       for (const row of rows) {
+        assertLive(this);
         const out = await rdb.from('growth_learning_records').insert(row);
         if (out && out.error) {
           const code = String(out.error.code || '');
@@ -168,6 +187,7 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
       return { ok: true, transmitted: inserted, familyId, month: mo };
     },
     async pull(m) {
+      assertLive(this);
       const mo = m || month;
       const prefix = rowIdPrefix(familyId, mo);
       const columns = 'record_id,family_id,record_type,subject,learning_day,record_data,created_at';
@@ -219,6 +239,7 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
       return { ok: true, restored, kept, familyId, month: mo, records: pulled.records.length };
     },
   };
+  return registerTransport(transport);
 }
 
 /**
@@ -230,14 +251,13 @@ export function createProductionMonthlyTransport({ rdb, familyId, month, deviceI
 export function pickMonthlyTransport({ core, baseUrl, fetchImpl, allowedBases, familyId, month, rdb, prodEnabled, deviceId, createdBy, uploadAllowed }) {
   const allowed = Array.isArray(allowedBases) ? allowedBases : [];
   const base = (baseUrl || '').replace(/\/$/, '');
-  // 离线闸门：本轮没有完成在线身份验证时一律不上传（本机只读）。
-  // 显式传参优先；未传时读启动器写入的全局标记（页面脚本早于异步解析执行，故用同步标记）。
-  const canUpload = uploadAllowed !== undefined
-    ? uploadAllowed === true
-    : !(typeof globalThis !== 'undefined' && globalThis.__V6_FAMILY_UPLOAD_ALLOWED__ === false);
+  // 上传闸门（7614017595）：必须是**本轮在线身份验证成功**后显式传 `uploadAllowed: true`。
+  // 旧实现在「未传参 + 全局标记不存在」时默认放行 —— 等价于「没验证也能建传输」，现改为默认拒绝。
+  const canUpload = uploadAllowed === true;
   if (!canUpload) return { available: false, reason: 'OFFLINE_NO_UPLOAD' };
+  if (isRevoked()) return { available: false, reason: 'TRANSPORT_REVOKED:' + isRevoked() };
   if (base && allowed.includes(base) && core && typeof core.createCloudTransport === 'function') {
-    return core.createCloudTransport({ baseUrl: base, fetchImpl, allowedBases: allowed, familyId, month });
+    return registerTransport(core.createCloudTransport({ baseUrl: base, fetchImpl, allowedBases: allowed, familyId, month }));
   }
   // 配了隔离 base 但不在白名单：直接失败，**不允许静默改道生产**（否则一次配置错误就会写正式表）。
   if (base) return { available: false, reason: 'ISOLATED_BASE_NOT_ALLOWED' };

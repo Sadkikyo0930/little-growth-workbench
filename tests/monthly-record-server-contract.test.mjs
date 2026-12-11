@@ -292,15 +292,18 @@ test('R11 跨月：record.month 与目标月份不符即不产行（补测写回
 });
 
 test('R12 生产传输默认关闭：未显式开启时 pickMonthlyTransport 一律 fail-closed', () => {
+  // 2026-12-11（7614017595）：uploadAllowed 必须显式 true（本轮在线身份验证成功）才建传输，
+  // 故这三个「看 prodEnabled 语义」的用例显式带 uploadAllowed: true。
+
   const coreLike = {createCloudTransport: () => ({available: true, mode: 'isolated'})};
-  const off = mrc.pickMonthlyTransport({core: coreLike, baseUrl: '', fetchImpl: null, allowedBases: [], familyId: FID, month: MONTH, rdb: fakeRdb(), prodEnabled: false, createdBy: 'u'});
+  const off = mrc.pickMonthlyTransport({core: coreLike, baseUrl: '', fetchImpl: null, allowedBases: [], familyId: FID, month: MONTH, rdb: fakeRdb(), prodEnabled: false, createdBy: 'u', uploadAllowed: true});
   assert.equal(off.available, false);
   assert.equal(off.reason, 'MONTHLY_SYNC_NOT_ENABLED');
   // 隔离 base 未在白名单 → 不得回退到生产
-  const notAllowed = mrc.pickMonthlyTransport({core: coreLike, baseUrl: 'https://evil.example', fetchImpl: null, allowedBases: ['http://127.0.0.1:8787'], familyId: FID, month: MONTH, rdb: fakeRdb(), prodEnabled: true, createdBy: 'u'});
+  const notAllowed = mrc.pickMonthlyTransport({core: coreLike, baseUrl: 'https://evil.example', fetchImpl: null, allowedBases: ['http://127.0.0.1:8787'], familyId: FID, month: MONTH, rdb: fakeRdb(), prodEnabled: true, createdBy: 'u', uploadAllowed: true});
   assert.equal(notAllowed.available, false);
   assert.equal(notAllowed.reason, 'ISOLATED_BASE_NOT_ALLOWED');
-  const on = mrc.pickMonthlyTransport({core: coreLike, baseUrl: '', fetchImpl: null, allowedBases: [], familyId: FID, month: MONTH, rdb: fakeRdb(), prodEnabled: true, createdBy: 'u'});
+  const on = mrc.pickMonthlyTransport({core: coreLike, baseUrl: '', fetchImpl: null, allowedBases: [], familyId: FID, month: MONTH, rdb: fakeRdb(), prodEnabled: true, createdBy: 'u', uploadAllowed: true});
   assert.equal(on.available, true);
   assert.equal(on.mode, 'production');
 });

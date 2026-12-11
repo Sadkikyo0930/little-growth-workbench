@@ -70,6 +70,9 @@ const REQUIRED = [
   'english-monthly-assessment.html', 'monthly-assessment-core.js', 'monthly-assessment-data.js',
   'november-subject-schedule.js', 'monthly-80-gate.mjs', 'v6-monthly-hub-entry.mjs', 'sw.js',
   'manifest.webmanifest', 'cn-daily-supplement.js', 'english-day-bank.js',
+  // 2026-12-11 (7614017595): upload gate depends on these three; missing them =
+  // page opens but reject/revoke silently does nothing, so fail the self-check instead.
+  'v6-family-boot.js', 'v6-family-identity.mjs', 'r5/transport-registry.mjs',
 ];
 
 /* ---- 老板试玩种子（--owner-try）：页面 HTML 响应内联注入，不改任何生产页面文件 ---- */

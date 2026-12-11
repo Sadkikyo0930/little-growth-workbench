@@ -10,8 +10,13 @@
  * 不创建账号、不新建 Token、不写任何非月测记录。
  */
 import { ENV_ID, REGION } from './identity.mjs';
+import { isRevoked } from './transport-registry.mjs';
 
-export async function openProductionMonthlySync({ familyId, month, deviceId }) {
+export async function openProductionMonthlySync({ familyId, month, deviceId, uploadAllowed }) {
+  // M80-PRIORITY-CORRECTION（7614017595）：本轮在线身份验证完成前不得创建正式传输。
+  // 调用方必须显式传 uploadAllowed===true（来自本轮 ensureFamilyId 的 online 成功结果）。
+  if (uploadAllowed !== true) return { available: false, reason: 'OFFLINE_NO_UPLOAD' };
+  if (isRevoked()) return { available: false, reason: 'TRANSPORT_REVOKED:' + isRevoked() };
   if (!familyId) return { available: false, reason: 'FAMILY_ID_REQUIRED' };
   const cb = typeof window !== 'undefined' ? window.cloudbase : null;
   if (!cb || typeof cb.init !== 'function') return { available: false, reason: 'SDK_NOT_READY' };

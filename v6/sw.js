@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261211-v6-identity-reject-guard';
+const VERSION='20261211-v6-upload-gate';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -18,7 +18,7 @@ const CORE_FILES=[
 /* 三科朗读（7606070744 授权增量）：语音桥 + 朗读模块必须在首屏缓存内，否则离线时按钮点了没声。 */
 './v6-voice.js','./v6-monthly-audio.js','./makeup-assessment.html',
 /* PLAN-A 7608613057：身份入口 + 月测同步适配器 + 补测真实题库（此前漏打包导致 404）。 */
-'./v6-family-boot.js','./v6-family-identity.mjs','./r5/monthly-records-client.mjs','./r5/monthly-sync-prod.mjs',
+'./v6-family-boot.js','./v6-family-identity.mjs','./r5/monthly-records-client.mjs','./r5/monthly-sync-prod.mjs','./r5/transport-registry.mjs',
 './cn-daily-supplement.js','./english-day-bank.js',
 /* 碎片车库：新页面与模块。缺文件由 Promise.allSettled 容忍，不会阻断安装。 */
 './assemble-center.html','./fragment-reward.html',
