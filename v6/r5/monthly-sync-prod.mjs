@@ -56,3 +56,32 @@ export async function openProductionMakeupSync({ familyId, month, deviceId, uplo
   const mk = await import('./makeup-records-client.mjs');
   return mk.createProductionMakeupTransport({ rdb: c.rdb, familyId, month, deviceId, createdBy: c.uid });
 }
+
+/**
+ * ASSESSMENT-RPC 20261211（SUPERVISOR-1915 `7618654023`）：月测/补测成绩改走**服务端 RPC**。
+ *
+ * 与上面两条传输的区别（不是重复实现，是权限现实）：
+ *   · 生产 `authenticated` 对 `growth_learning_records` 只有 SELECT（实测），
+ *     `monthly-records-client` / `makeup-records-client` 的「拼行直插」在正式库写不进去；
+ *   · 服务端 RPC 接受**逐题作答**而不是自报 correct/total，算分与 80% 判定都在服务端。
+ * 因此本函数返回的是「提交器」，供页面在**发布授权后**显式开启时调用；
+ * 默认路径（未开 `__V6_MONTHLY_PROD_SYNC__` / 未拿到在线身份）一律 fail-closed。
+ */
+export async function openProductionAssessment({ familyId, month, uploadAllowed }) {
+  const c = await connect({ familyId, uploadAllowed });
+  if (!c.ok) return { available: false, reason: c.reason };
+  const ac = await import('./assessment-client.mjs');
+  return {
+    available: true,
+    mode: 'rpc',
+    familyId,
+    month,
+    uid: c.uid,
+    submit: (args) => ac.submitAssessment({
+      rdb: c.rdb, familyId, month, uploadAllowed: true, ...args,
+    }),
+    readBest: (args) => ac.readBest({
+      rdb: c.rdb, familyId, month, uploadAllowed: true, ...args,
+    }),
+  };
+}

@@ -1,0 +1,342 @@
+/**
+ * tests/assessment-rpc-contract.test.mjs —— 月测/补测 RPC 候选的契约锁
+ *
+ * 这一层做三件事（互相不替代）：
+ *   ① 静态锁：候选 SQL 的形状必须满足指令的每条硬要求（SECURITY DEFINER / 固定 search_path /
+ *      成员校验在写之前 / 不信任客户端 correct、total / 80% 写死 / 幂等 / EXECUTE 只授 authenticated）；
+ *   ② 生成物锁：碎片补丁必须「相对仓库原文只改一行」，回滚必须逐字节还原；
+ *   ③ 客户端锁：`assessment-client` 不得本地算分、不得在服务端拒绝时假装成功、不得把
+ *      correct/total 发给服务端（用假 rdb 验证实际发出的参数）。
+ *
+ * 真实数据库往返不在这里 —— 见 `db/isolated/run-assessment-rpc.mjs` 与
+ * `db/isolated/run-fragment-derived-claim.mjs`（PGlite）。两个脚本都跑绿才算「验过」。
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..');
+const read = (p) => readFileSync(path.resolve(ROOT, p), 'utf8');
+
+const SQL = read('db/candidates/20261211_r5_assessment_rpc.sql');
+const RB_SQL = read('db/candidates/20261211_r5_assessment_rpc_rollback.sql');
+const PATCH_SQL = read('db/candidates/20261211_fragment_derived_claim.sql');
+const PATCH_RB = read('db/candidates/20261211_fragment_derived_claim_rollback.sql');
+const GUARD = read('db/20261114_fragment_scope_guard.sql');
+
+const { submitAssessment, readBest, validateSubmission, normalizeRecord, describeStatus } =
+  await import('../v6/r5/assessment-client.mjs');
+const { makeRdb } = await import('../v6/r5/rdb-client.mjs');
+
+/* ============================ ① 候选 RPC 静态契约 ============================ */
+
+test('RPC-S1 函数为 SECURITY DEFINER 且固定 search_path', () => {
+  const body = SQL.slice(SQL.indexOf('FUNCTION public.r5_child_record_assessment'));
+  assert.match(body, /SECURITY DEFINER/);
+  assert.match(body, /SET search_path TO 'public', 'pg_temp'/);
+});
+
+test('RPC-S2 入参里没有 correct / total / score（客户端无法自报分数）', () => {
+  const sig = SQL.match(/r5_child_record_assessment\(\s*([\s\S]*?)\n\) RETURNS jsonb/);
+  assert.ok(sig, '函数签名未找到');
+  const params = sig[1].toLowerCase();
+  for (const forbidden of ['correct', 'total', 'score', 'passed', 'gate']) {
+    assert.ok(!new RegExp('p_' + forbidden + '\\b').test(params),
+      '入参不应包含 p_' + forbidden + '：' + params);
+  }
+  assert.match(params, /p_answers\s+jsonb/);
+  assert.match(params, /p_paper_version\s+text/);
+});
+
+test('RPC-S3 身份取 auth.jwt()，家庭成员校验在第一次写之前', () => {
+  const fn = SQL.slice(SQL.indexOf('CREATE OR REPLACE FUNCTION public.r5_child_record_assessment'));
+  const jwtIdx = fn.indexOf("auth.jwt() ->> 'sub'");
+  const memberIdx = fn.indexOf('FROM public.growth_family_members');
+  const insertIdx = fn.indexOf('INSERT INTO public.growth_learning_records');
+  assert.ok(jwtIdx > 0, '缺少 auth.jwt() 身份读取');
+  assert.ok(memberIdx > jwtIdx, '成员校验必须在身份读取之后');
+  assert.ok(insertIdx > memberIdx, '成员校验必须在写入之前');
+  assert.match(fn, /'FORBIDDEN_FAMILY'/);
+  assert.match(fn, /zero_write/);
+});
+
+test('RPC-S4 题卷/题量/答案集三重校验，且答案键只在服务端', () => {
+  assert.match(SQL, /FROM public\.r5_exam_papers x[\s\S]*?x\.version = p_paper_version/);
+  assert.match(SQL, /'PAPER_MISMATCH'/);
+  assert.match(SQL, /'ANSWER_SET_MISMATCH'/);
+  assert.match(SQL, /v_submitted <> v_expected OR v_expected <> v_total/);
+  // 答对数由服务端比对答案键得出
+  assert.match(SQL, /SELECT count\(\*\) INTO v_correct[\s\S]*?p_answers ->> k = v_key ->> k/);
+});
+
+test('RPC-S5 80% 阈值写死在函数内，不从入参/客户端取', () => {
+  assert.match(SQL, /v_gate\s+numeric := 0\.8/);
+  assert.match(SQL, /v_passed := v_ratio >= v_gate/);
+  assert.ok(!/p_gate|p_pass|p_threshold/i.test(SQL), '不应存在可传入的阈值参数');
+});
+
+test('RPC-S6 幂等：主键冲突不新增行；行 id 由家庭+月+科+类+分数确定', () => {
+  assert.match(SQL, /ON CONFLICT \(record_id\) DO NOTHING/);
+  assert.match(SQL, /v_prefix := 'v6-assess-' \|\| v_kind \|\| '-' \|\| p_family/);
+  assert.match(SQL, /v_record_id := v_prefix \|\| v_correct::text \|\| 'of' \|\| v_total::text/);
+  assert.match(SQL, /'ALREADY_RECORDED'/);
+});
+
+test('RPC-S7 首次未达标可存，且不原地 UPDATE（只写更高分新行、读取取最大）', () => {
+  const fn = SQL.slice(SQL.indexOf('CREATE OR REPLACE FUNCTION public.r5_child_record_assessment'));
+  assert.ok(!/UPDATE\s+public\.growth_learning_records/i.test(fn), '候选不应 UPDATE 学习记录表');
+  assert.match(fn, /max\(\(r\.record_data ->> 'score'\)::numeric\)/);
+  assert.ok(!/WHERE[^;]*v_passed/i.test(fn.split('INSERT INTO public.growth_learning_records')[0]),
+    '达标与否不得作为写入前置条件（未达标也要留档）');
+});
+
+test('RPC-S8 补测必须持独立授权行，正常日课规则未被改写', () => {
+  assert.match(SQL, /FROM public\.r5_makeup_grants g/);
+  assert.match(SQL, /'MAKEUP_NOT_GRANTED'/);
+  assert.match(SQL, /'MAKEUP_GRANT_EXPIRED'/);
+  assert.match(SQL, /v_grant\.source_month/);
+  // 不放宽正常日课校验：候选里不得出现对日课/周测规则的修改
+  assert.ok(!/UPDATE\s+public\.r5_[\w]*plan/i.test(SQL));
+  // 注释里说明「不改 NOT_TODAY」是允许的；禁的是把该判据搬进本 RPC（规则变更需另行裁决）
+  assert.ok(!/v_day\s*<>\s*v_today/.test(SQL), 'RPC 不得把 NOT_TODAY 判据搬进来');
+  assert.ok(!/'NOT_TODAY'/.test(SQL), 'RPC 不得返回 NOT_TODAY 状态（那是领奖函数据的事）');
+});
+
+test('RPC-S9 权限：新表开 RLS 且对 anon/authenticated 收权；函数 EXECUTE 只授 authenticated', () => {
+  assert.match(SQL, /ALTER TABLE public\.r5_exam_papers ENABLE ROW LEVEL SECURITY/);
+  assert.match(SQL, /ALTER TABLE public\.r5_makeup_grants ENABLE ROW LEVEL SECURITY/);
+  assert.match(SQL, /REVOKE ALL ON public\.r5_exam_papers FROM anon, authenticated/);
+  assert.match(SQL, /REVOKE ALL ON public\.r5_makeup_grants FROM anon, authenticated/);
+  assert.match(SQL, /REVOKE ALL ON FUNCTION public\.r5_child_record_assessment[\s\S]*?FROM PUBLIC/);
+  assert.match(SQL, /GRANT EXECUTE ON FUNCTION public\.r5_child_record_assessment[\s\S]*?TO authenticated;/);
+  assert.ok(!/GRANT EXECUTE ON FUNCTION public\.r5_child_record_assessment[\s\S]{0,200}?TO anon/.test(SQL));
+});
+
+test('RPC-S10 learning_day 一律 NULL，但月份/资格/证据都是显式校验（不靠 NULL 绕过）', () => {
+  assert.match(SQL, /p_subject, NULL, v_detail, v_uid, now\(\)/);
+  assert.match(SQL, /'MONTH_NOT_CURRENT'/);
+  assert.match(SQL, /'EVIDENCE_MISSING'/);
+});
+
+test('RPC-S11 回滚脚本可删净：两个函数 + 两张表，且明确标注数据保留口径', () => {
+  assert.match(RB_SQL, /DROP FUNCTION IF EXISTS public\.r5_child_record_assessment\(text, text, text, text, text, jsonb\)/);
+  assert.match(RB_SQL, /DROP FUNCTION IF EXISTS public\.r5_child_assessment_best\(text, text, text, text\)/);
+  assert.match(RB_SQL, /DROP TABLE IF EXISTS public\.r5_exam_papers/);
+  assert.match(RB_SQL, /DROP TABLE IF EXISTS public\.r5_makeup_grants/);
+  assert.match(RB_SQL, /不删除|保留/);
+});
+
+/* ============================ ② 碎片补丁生成物 ============================ */
+
+test('FR-1 生成物与源文件一致（--check 无漂移）', () => {
+  const out = execFileSync(process.execPath, ['tools/gen-fragment-derived-claim.mjs', '--check'],
+    { cwd: ROOT, encoding: 'utf8' });
+  assert.match(out, /OK generated artifacts match source/);
+});
+
+test('FR-2 补丁相对原文只改一行判定，其余逐字节相同', () => {
+  // 仓库工作树是 CRLF（Windows + autocrlf），比较前统一成 LF，否则每个行尾都会被算成差异
+  const norm = (x) => x.replace(/\r\n/g, '\n');
+  const start = GUARD.indexOf('CREATE OR REPLACE FUNCTION public.r5_fragment_claim(');
+  const original = norm(GUARD.slice(start, GUARD.indexOf('$function$;', start) + '$function$;'.length));
+  const pStart = PATCH_SQL.indexOf('CREATE OR REPLACE FUNCTION public.r5_fragment_claim(');
+  const patched = norm(PATCH_SQL.slice(pStart, PATCH_SQL.indexOf('$function$;', pStart) + '$function$;'.length));
+
+  // 逐行索引比较会被「插入 2 行注释」整体错位，所以反过来做：把替换块还原成原行，
+  // 要求结果与原文**逐字节**相等 —— 这比"数差异行数"严格得多。
+  const PATCHED_PREDICATE = '  IF NOT public.r5_record_reward_eligible(p_family, p_record_id, v_kind, v_cfg) THEN';
+  const ORIGINAL_PREDICATE = '  IF NOT (v_kind = ANY (v_cfg.eligible_record_types)) THEN';
+  assert.ok(original.includes(ORIGINAL_PREDICATE), '原文缺少待替换判定行');
+  const lines = patched.split('\n');
+  const predIdx = lines.findIndex((l) => l === PATCHED_PREDICATE);
+  assert.ok(predIdx > 0, '补丁里找不到替换后的判定行');
+  // 判定行前必须是两行「候选唯一改动」注释
+  assert.match(lines[predIdx - 2], /^  --\s*▼\s*派生达标兼容（候选唯一改动行）/);
+  assert.match(lines[predIdx - 1], /^  --\s{2,}course-attempt 才放行/);
+  const restored = [...lines.slice(0, predIdx - 2), ORIGINAL_PREDICATE, ...lines.slice(predIdx + 1)].join('\n');
+  assert.equal(restored, original, '除替换块之外，函数体必须与原文逐字节相同');
+  // 规则常量与去重分支必须一字未动
+  for (const keep of ['v_day <> v_today', "'NOT_TODAY'", 'v_daily >= v_cap',
+    'v_cfg.drop_percent', "'ALREADY_CLAIMED'", 'duplicate_course']) {
+    assert.ok(patched.includes(keep), '补丁丢了原有分支：' + keep);
+  }
+});
+
+test('FR-3 回滚逐字节还原原函数并删除判定函数', () => {
+  const norm = (x) => x.replace(/\r\n/g, '\n'); // 同上：工作树 CRLF，仓库存 LF
+  const start = GUARD.indexOf('CREATE OR REPLACE FUNCTION public.r5_fragment_claim(');
+  const original = norm(GUARD.slice(start, GUARD.indexOf('$function$;', start) + '$function$;'.length));
+  const rb = norm(PATCH_RB);
+  assert.ok(rb.includes(original), '回滚脚本必须包含原文函数（逐字节）');
+  assert.match(rb, /DROP FUNCTION IF EXISTS public\.r5_record_reward_eligible\(text, text, text, public\.r5_reward_config\)/);
+  // 顺序：先还原函数，再删判定函数
+  assert.ok(rb.indexOf(original) < rb.indexOf('DROP FUNCTION IF EXISTS public.r5_record_reward_eligible'));
+});
+
+test('FR-4 判定函数 fail-closed：算分函数不存在或抛错都不放行', () => {
+  const helper = PATCH_SQL.slice(PATCH_SQL.indexOf('FUNCTION public.r5_record_reward_eligible'),
+    PATCH_SQL.indexOf('REVOKE ALL ON FUNCTION public.r5_record_reward_eligible'));
+  assert.match(helper, /to_regprocedure\('public\.r5_round_score_unified\(text\)'\) IS NOT NULL/);
+  assert.match(helper, /RETURN false;\s+-- 判据函数不存在/);
+  assert.match(helper, /EXCEPTION WHEN OTHERS THEN\s+RETURN false;/);
+  assert.match(helper, /RETURN v_derived = 'true'/);
+  // 不得把这些规则塞进补丁（规则变更需另行裁决）
+  for (const forbidden of ['daily_cap =', 'pity_target =', 'drop_percent =', 'NOT_TODAY']) {
+    assert.ok(!helper.includes(forbidden), '判定函数不得改动规则：' + forbidden);
+  }
+});
+
+/* ============================ ③ 客户端 ============================ */
+
+function fakeRdb(handler) {
+  const calls = [];
+  return {
+    calls,
+    rpc(name, args) { calls.push({ name, args }); return Promise.resolve(handler(name, args)); },
+  };
+}
+const GOOD = {
+  status: 'RECORDED', record_id: 'v6-assess-monthly-synthetic-family-main-001-2026-12-ma-5of6',
+  kind: 'monthly', month: '2026-12', subject: 'ma', correct: 5, total: 6, score: 83.33,
+  ratio: 0.8333, gate: 0.8, passed: true, best_score: 83.33, zero_write: false,
+};
+
+test('CL-1 未完成在线验证 → 不调用 RPC（fail-closed）', async () => {
+  const rdb = fakeRdb(() => ({ data: GOOD, error: null }));
+  const r = await submitAssessment({
+    rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
+    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: false,
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 'OFFLINE_NO_UPLOAD');
+  assert.equal(rdb.calls.length, 0);
+});
+
+test('CL-2 只发逐题作答，绝不发 correct/total/score', async () => {
+  const rdb = fakeRdb(() => ({ data: GOOD, error: null }));
+  await submitAssessment({
+    rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
+    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A', q2: 'B' }, uploadAllowed: true,
+  });
+  const call = rdb.calls[0];
+  assert.equal(call.name, 'r5_child_record_assessment');
+  const keys = Object.keys(call.args);
+  assert.deepEqual(keys.sort(), ['p_answers', 'p_family', 'p_kind', 'p_month', 'p_paper_version', 'p_subject']);
+  for (const k of ['correct', 'total', 'score', 'passed', 'p_correct', 'p_total', 'p_score']) {
+    assert.ok(!(k in call.args), '不应发送 ' + k);
+  }
+});
+
+test('CL-3 服务端 RECORDED → 采纳服务端分数与达标（83.33，不是 80）', async () => {
+  const rdb = fakeRdb(() => ({ data: GOOD, error: null }));
+  const r = await submitAssessment({
+    rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
+    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: true,
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.record.score, 83.33);
+  assert.equal(r.record.passed, true);
+  assert.equal(r.record.authority, 'server');
+});
+
+test('CL-4 服务端拒绝 → 不假装成功，且把状态透传', async () => {
+  const rdb = fakeRdb(() => ({ data: { status: 'FORBIDDEN_FAMILY', zero_write: true }, error: null }));
+  const r = await submitAssessment({
+    rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
+    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: true,
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 'FORBIDDEN_FAMILY');
+  assert.match(r.message, /不属于这个家庭/);
+});
+
+test('CL-5 网络/RPC 错误 → ok=false 并保留错误码（不降级到写表）', async () => {
+  const rdb = fakeRdb(() => ({ data: null, error: { code: 'PERMISSION_DENIED_NO_IDENTITY', message: 'permission denied' } }));
+  const r = await submitAssessment({
+    rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma',
+    paperVersion: 'v1', kind: 'monthly', answers: { q1: 'A' }, uploadAllowed: true,
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 'PERMISSION_DENIED_NO_IDENTITY');
+});
+
+test('CL-6 服务端自称 RECORDED 但分数自相矛盾 → 不采信', async () => {
+  // 5/6 = 83.33，服务端却报 100 分：宁可当没拿到，也不能显示凭空的满分
+  const bad = { ...GOOD, score: 100 };
+  const r = await submitAssessment({
+    rdb: fakeRdb(() => ({ data: bad, error: null })), familyId: 'synthetic-family-main-001',
+    month: '2026-12', subject: 'ma', paperVersion: 'v1', kind: 'monthly',
+    answers: { q1: 'A' }, uploadAllowed: true,
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 'RPC_BAD_PAYLOAD');
+  // 反过来：passed 与 gate 不一致时必须拒绝
+  const liar = { ...GOOD, passed: false };
+  const r2 = await submitAssessment({
+    rdb: fakeRdb(() => ({ data: liar, error: null })), familyId: 'synthetic-family-main-001',
+    month: '2026-12', subject: 'ma', paperVersion: 'v1', kind: 'monthly',
+    answers: { q1: 'A' }, uploadAllowed: true,
+  });
+  assert.equal(r2.ok, false);
+  assert.equal(r2.status, 'RPC_BAD_PAYLOAD');
+});
+
+test('CL-7 normalizeRecord 对缺字段/类型错误一律返回 null（不编分数）', () => {
+  assert.equal(normalizeRecord({ correct: 5 }, {}), null);
+  assert.equal(normalizeRecord({ correct: 5, total: 6, score: 83.33 }, {}), null); // 缺 passed
+  assert.equal(normalizeRecord({ correct: '5', total: 6, score: 83.33, passed: true }, {}), null);
+  assert.equal(normalizeRecord({ correct: 0, total: 0, score: 0, passed: false }, {}), null);
+});
+
+test('CL-8 readBest 透传 attempts 与 best（含未达标明细）', async () => {
+  const rdb = fakeRdb(() => ({
+    data: { status: 'OK', attempts: 3, gate: 0.8, best: { record_id: 'x', correct: 5, total: 6, score: 83.33, passed: true } },
+    error: null,
+  }));
+  const r = await readBest({
+    rdb, familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma', kind: 'monthly', uploadAllowed: true,
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.attempts, 3);
+  assert.equal(r.best.score, 83.33);
+});
+
+test('CL-9 状态文案不得把未知状态说成成功', () => {
+  assert.match(describeStatus('ANSWER_SET_MISMATCH'), /不匹配/);
+  assert.ok(!/成功|已保存/.test(describeStatus('SOMETHING_NEW')));
+  assert.ok(!/成功|已保存/.test(describeStatus('RPC_BAD_PAYLOAD')));
+});
+
+test('CL-10 validateSubmission 拒绝空作答/数组/非字符串答案', () => {
+  const base = { familyId: 'synthetic-family-main-001', month: '2026-12', subject: 'ma', paperVersion: 'v1', kind: 'monthly' };
+  assert.equal(validateSubmission({ ...base, answers: {} }).ok, false);
+  assert.equal(validateSubmission({ ...base, answers: ['A'] }).ok, false);
+  assert.equal(validateSubmission({ ...base, answers: { q1: 1 } }).ok, false);
+  assert.equal(validateSubmission({ ...base, answers: { q1: 'A' } }).ok, true);
+  assert.equal(validateSubmission({ ...base, kind: 'weekly', answers: { q1: 'A' } }).ok, false);
+});
+
+test('CL-11 rdb-client 的 rpc 打的是 /rpc/<name>，带 Bearer 与 JSON body', async () => {
+  const seen = {};
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    seen.url = String(url);
+    seen.init = init;
+    return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'RECORDED' }) };
+  };
+  try {
+    const db = makeRdb({ getAccessToken: async () => ({ accessToken: 'test-token' }) });
+    const out = await db.rpc('r5_child_record_assessment', { p_family: 'f-0001' });
+    assert.equal(out.error, null);
+    assert.match(seen.url, /\/rpc\/r5_child_record_assessment$/);
+    assert.equal(seen.init.method, 'POST');
+    assert.equal(seen.init.headers.authorization, 'Bearer test-token');
+    assert.deepEqual(JSON.parse(seen.init.body), { p_family: 'f-0001' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
