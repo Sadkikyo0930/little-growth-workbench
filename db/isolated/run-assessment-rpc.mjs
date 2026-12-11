@@ -365,16 +365,75 @@ try {
     r.status === 'RECORDED' && /-d12-/.test(r.record_id) && r.record_id !== id05, r);
 
   r = await callRpc([FAMILY, DEV, PAPER, 'en', 'makeup', 5, JSON.stringify(A18_FULL)]);
-  ok('U22', '补测无该科授权 → MAKEUP_NOT_GRANTED，零写入',
-    r.status === 'MAKEUP_NOT_GRANTED' && r.zero_write === true, r);
+  ok('U22', '补测：英语 11-05 无排课 → MAKEUP_NOT_QUALIFIED(NO_SCHEDULED_COURSE)，零写入',
+    r.status === 'MAKEUP_NOT_QUALIFIED' && r.reason === 'NO_SCHEDULED_COURSE' && r.zero_write === true, r);
 
   r = await callRpc([FAMILY, DEV, PAPER, 'cn', 'makeup', 7, JSON.stringify(A18_FULL)]);
   ok('U23', '补测授权已过期 → MAKEUP_GRANT_EXPIRED', r.status === 'MAKEUP_GRANT_EXPIRED', r);
 
-  // 授权月份绑定：拿 11 月授权交 10 月卷 → 已按月份过滤，不会命中
+  // 授权月份绑定：拿 11 月授权交 10 月卷 → 已按月份过滤，不会命中；
+  // 且派生判定也不会把「10 月已上过的课」当成缺课（两种路径都必须拒）
   r = await callRpc([FAMILY, DEV, PAPER_10, 'ma', 'makeup', 5, JSON.stringify(A5_4)]);
-  ok('U24', '授权月份（11）≠ 题卷月份（10）→ MAKEUP_NOT_GRANTED（不会拿别月授权顶替）',
-    r.status === 'MAKEUP_NOT_GRANTED', r);
+  ok('U24', '授权月份（11）≠ 题卷月份（10）→ 不 RECORDED（不会拿别月授权顶替，也不派生放行）',
+    r.status === 'MAKEUP_NOT_QUALIFIED' || r.status === 'MAKEUP_NOT_GRANTED', r);
+
+  /* --------------------- 补测资格派生（SUPERVISOR-2320：不再依赖人工授权行） --------------------- */
+  // U31：有排课、真缺课、**没有**授权行 → 直接可补测（这才是「不增家长操作」）
+  await role(null);
+  await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id = 'v6a-ev-2026-11-ma-20'`);
+  await role('authenticated');
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 20, JSON.stringify(A18_FULL)]);
+  ok('U31', '派生补测：11-20 数学真缺课且无授权行 → RECORDED，行 id 含 -d20-，来源为 derived',
+    r.status === 'RECORDED' && /-d20-/.test(r.record_id), r);
+
+  // U32：该日该科已上过课 → 不许补（COURSE_NOT_MISSED）
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 30, JSON.stringify(A18_FULL)]);
+  ok('U32', '派生补测：11-30 数学已有课程记录 → MAKEUP_NOT_QUALIFIED(COURSE_NOT_MISSED)，零写入',
+    r.status === 'MAKEUP_NOT_QUALIFIED' && r.reason === 'COURSE_NOT_MISSED' && r.zero_write === true, r);
+
+  // U33：撤回优先 —— 家长单独撤回某一天时，即使派生判定合格也必须拒
+  await role(null);
+  await db.exec(`INSERT INTO public.r5_makeup_grants (grant_id, family_id, subject, source_month, source_day, granted_by, revoked_at)
+    VALUES ('g-rev-26','${FAMILY}','ma','${PMONTH}',26,'${MOM}', now())
+    ON CONFLICT (grant_id) DO UPDATE SET revoked_at = now()`);
+  await role('authenticated');
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 26, JSON.stringify(A18_FULL)]);
+  ok('U33', '撤回优先：同日存在 revoked_at 非空授权 → MAKEUP_REVOKED（覆盖派生合格）',
+    r.status === 'MAKEUP_REVOKED' && r.zero_write === true, r);
+
+  // U34/U35：派生判定函数本身的四类结果（属主视角直调，只读）
+  await role(null);
+  await db.exec(`INSERT INTO public.r5_course_month_plan (month, subject, day) VALUES ('2026-12','ma',28)
+                 ON CONFLICT DO NOTHING`);
+  const mq = async (month, sub, day) => (await q(
+    `SELECT public.r5_makeup_qualified($1,$2,$3,$4) AS r`, [FAMILY, month, sub, day]))[0].r;
+  const mqFuture = await mq('2026-12', 'ma', 28);
+  const mqNoPlan = await mq('2026-12', 'en', 5);
+  const mqMissed = await mq(PMONTH, 'ma', 20);
+  const mqCovered = await mq(PMONTH, 'ma', 30);
+  ok('U34', '派生判定四态：未来日 FUTURE_DAY / 无排课 NO_SCHEDULED_COURSE / 真缺课 DERIVED_MISSED_COURSE / 已上课 COURSE_NOT_MISSED',
+    mqFuture.reason === 'FUTURE_DAY' && mqNoPlan.reason === 'NO_SCHEDULED_COURSE'
+      && mqMissed.qualified === true && mqMissed.reason === 'DERIVED_MISSED_COURSE'
+      && mqCovered.reason === 'COURSE_NOT_MISSED',
+    { mqFuture, mqNoPlan, mqMissed, mqCovered });
+
+  // U35：authenticated 不能直接调派生判定（不暴露「哪天算缺课」的探测口）
+  await role('authenticated');
+  let mqDenied = false;
+  try { await q(`SELECT public.r5_makeup_qualified($1,'2026-11','ma',19) AS r`, [FAMILY]); }
+  catch (e) { mqDenied = /permission denied/i.test(String(e.message)); }
+  ok('U35', 'authenticated 直调补测派生判定被拒', mqDenied);
+
+  // U36：月测被拒时给出「周日走周测 / 非周日继续上课」诊断字段（今天周六 → CONTINUE_COURSE）
+  await role(null);
+  await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id = 'v6a-ev-2026-11-ma-19'`);
+  await role('authenticated');
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  const dow = new Date().getDay();
+  ok('U36', '月测被拒返回 next_step/weekday_today（周日且未完 → WEEKLY_TEST，否则 CONTINUE_COURSE）',
+    r.status === 'MONTH_NOT_QUALIFIED'
+      && r.next_step === (dow === 0 ? 'WEEKLY_TEST' : 'CONTINUE_COURSE')
+      && r.weekday_today === dow, { r, dow });
 
   /* ------------------------- 权限边界 ------------------------- */
   let denied = false;

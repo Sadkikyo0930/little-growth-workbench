@@ -42,6 +42,20 @@ const put = (key, values) => { try { localStorage.setItem(key, JSON.stringify(va
 
 let busy = false;
 let bootstrapped = false;
+/** 单次会话内「未达标」轮转计数：只用于让步，不持久化（下次打开会重新尝试，服务端幂等）。 */
+export const DEFER_LIMIT = 3;
+const deferCounts = new Map();
+
+/**
+ * 未达标时的队列重排（纯函数，便于单测）：把该记录移到队尾，其它顺序不变。
+ * 目的：resumeRewardQueue() 每次只结算 items[0]，若未达标的记录原地不动，整条队列会被它卡死。
+ * 注意：不写 SEEN —— 那条记录算分达标后仍要能被重新结算。
+ */
+export function rotateForDefer(queue, recordId) {
+  const rest = (Array.isArray(queue) ? queue : []).filter(x => x !== recordId);
+  rest.push(recordId);
+  return rest;
+}
 
 /** 同步持久化一条待领取任务；返回是否新入队。不做任何网络请求。 */
 export function enqueuePending(recordId) {
@@ -80,6 +94,19 @@ export async function resumeRewardQueue() {
         await showFragmentReward({ recordId, claimImpl: async () => response });
       }
       return { status, recordId };
+    }
+    // 服务端判定「这条记录还没达标」（SUPERVISOR-2320）：不视为过期、也不发奖，
+    // 但要**让出队首**，否则一条暂未达标的记录会把整条队列卡死（每轮只结算 items[0]）。
+    // 处理：移到队尾，最多轮转 DEFER_LIMIT 次；期间不写 SEEN，算分达标后仍可正常领取。
+    // 服务端该路径零写入（不落奖励账本行），所以后续重试不会重复发奖。
+    if (status === 'INELIGIBLE') {
+      const seen = take(SEEN_KEY);
+      const deferCount = (deferCounts.get(recordId) || 0) + 1;
+      deferCounts.set(recordId, deferCount);
+      const canRetry = deferCount < DEFER_LIMIT && !seen.includes(recordId);
+      put(QUEUE_KEY, canRetry ? rotateForDefer(take(QUEUE_KEY), recordId)
+                              : take(QUEUE_KEY).filter(x => x !== recordId));
+      return { status: canRetry ? 'DEFERRED' : 'DEFERRED_DROPPED', recordId, deferCount };
     }
     // 服务端判定为无效/过期：移出队列，避免永久卡住；不下发奖励。
     if (['RECORD_NOT_FOUND', 'LEARNING_RECORD_NOT_FOUND', 'BAD_RECORD_ID',

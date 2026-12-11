@@ -27,6 +27,14 @@ const RB_SQL = read('db/candidates/20261211_r5_assessment_rpc_rollback.sql');
 const PATCH_SQL = read('db/candidates/20261211_fragment_derived_claim.sql');
 const PATCH_RB = read('db/candidates/20261211_fragment_derived_claim_rollback.sql');
 const GUARD = read('db/20261114_fragment_scope_guard.sql');
+// 替换常量由生成器导出（仅被 import 时不写盘），FR-2 用它们**反向重建**原文再逐字节比对
+const GEN = await import('../tools/gen-fragment-derived-claim.mjs');
+const PATCH_REPLACEMENTS = [
+  [GEN.REPLACEMENT_PREDICATE_BLOCK, GEN.ORIGINAL_PREDICATE_BLOCK],
+  [GEN.REPLACEMENT_DEDUP_LINE, GEN.ORIGINAL_DEDUP_LINE],
+  [GEN.REPLACEMENT_DEDUP_WHERE, GEN.ORIGINAL_DEDUP_WHERE],
+  [GEN.REPLACEMENT_STATE_INIT, GEN.ORIGINAL_STATE_INIT],
+];
 
 const { submitAssessment, readBest, validateSubmission, normalizeRecord, describeStatus } =
   await import('../v6/r5/assessment-client.mjs');
@@ -102,9 +110,12 @@ test('RPC-S7 首次未达标可存，且不原地 UPDATE（只写更高分新行
     '达标与否不得作为写入前置条件（未达标也要留档）');
 });
 
-test('RPC-S8 补测必须持独立授权行，正常日课规则未被改写', () => {
+test('RPC-S8 补测资格按真实历史缺课派生（人工授权只作特批/撤回），正常日课规则未被改写', () => {
+  // SUPERVISOR-2320：不再要求家长手工写授权行；授权表降级为「个案特批 / 单日撤回」覆盖层
+  assert.match(SQL, /r5_makeup_qualified\(p_family, v_paper_month, p_subject, p_source_day\)/);
+  assert.match(SQL, /'MAKEUP_NOT_QUALIFIED'/);
+  assert.match(SQL, /'MAKEUP_REVOKED'/);
   assert.match(SQL, /FROM public\.r5_makeup_grants g/);
-  assert.match(SQL, /'MAKEUP_NOT_GRANTED'/);
   assert.match(SQL, /'MAKEUP_GRANT_EXPIRED'/);
   assert.match(SQL, /v_grant\.source_month/);
   // 不放宽正常日课校验：候选里不得出现对日课/周测规则的修改
@@ -137,9 +148,38 @@ test('RPC-S10 learning_day 一律 NULL，但月份/资格/证据都是显式校�
   // 补测授权必须**按月 + 按原课程日**精确命中（不再有"月份不符"的中间态）
   assert.match(SQL, /AND g\.source_month = v_paper_month/);
   assert.match(SQL, /AND g\.source_day = p_source_day/);
-  assert.match(SQL, /'MAKEUP_NOT_GRANTED'/);
+  assert.match(SQL, /'MAKEUP_NOT_QUALIFIED'/);
   assert.match(SQL, /'BAD_SOURCE_DAY'/);
   assert.match(SQL, /'MAKEUP_GRANT_EXPIRED'/);
+});
+
+test('RPC-S13 补测派生 helper 只读、不授 authenticated，且「撤回优先」在派生之前', () => {
+  const fn = SQL.slice(SQL.indexOf('FUNCTION public.r5_makeup_qualified'));
+  const body = fn.slice(0, fn.indexOf('$function$;'));
+  assert.match(body, /STABLE/);
+  assert.match(body, /SECURITY DEFINER/);
+  assert.match(body, /SET search_path TO 'public', 'pg_temp'/);
+  assert.ok(!/\b(INSERT|UPDATE|DELETE|TRUNCATE)\b/.test(body), '补测派生判定必须只读');
+  assert.match(body, /'FUTURE_DAY'/);
+  assert.match(body, /'NO_SCHEDULED_COURSE'/);
+  assert.match(body, /'COURSE_NOT_MISSED'/);
+  assert.match(body, /'DERIVED_MISSED_COURSE'/);
+  assert.match(SQL, /REVOKE ALL ON FUNCTION public\.r5_makeup_qualified\(text, text, text, int\) FROM anon, authenticated;/);
+  assert.ok(!/GRANT EXECUTE[^;]*r5_makeup_qualified/.test(SQL), '补测派生判定不得对外授权');
+  assert.match(SQL, /REVOKE ALL ON FUNCTION public\.r5_course_day_covered\(text, text, text, int\) FROM anon, authenticated;/);
+
+  // 撤回必须在授权命中之前判（家长单独关掉某天时不能被派生路径放行）
+  const branch = SQL.slice(SQL.indexOf('-- 补测资格（SUPERVISOR-2320'), SQL.indexOf('IF p_answers IS NULL'));
+  const revokeAt = branch.indexOf("'MAKEUP_REVOKED'");
+  const grantAt = branch.indexOf('SELECT * INTO v_grant');
+  const deriveAt = branch.indexOf('r5_makeup_qualified(');
+  assert.ok(revokeAt > 0 && grantAt > 0 && deriveAt > 0, '补测分支缺三态之一');
+  assert.ok(revokeAt < grantAt, '撤回判定必须先于授权命中');
+  assert.ok(grantAt < deriveAt, '人工特批优先于派生（个案例外仍可用）');
+  // 证据按科目（日级证据与「缺课」定义互斥，见候选文件注释）
+  const ev = SQL.slice(SQL.indexOf('-- ▼ 7. 真实答题证据'), SQL.indexOf('-- ▼ 8. 幂等写入'));
+  assert.ok(!/v_src_day\)\)\)|v_src_month \|\| '-' \|\| lpad/.test(ev.split('ELSE')[1] || ''),
+    '补测证据不得再按「正好那一天」要求（与缺课定义互斥）');
 });
 
 test('RPC-S12 月测资格按科目 + 完整排课日覆盖自动判定，不新增家长手工审批', () => {
@@ -158,7 +198,13 @@ test('RPC-S12 月测资格按科目 + 完整排课日覆盖自动判定，不新
   assert.match(body, /'PLAN_MISSING'/);
   assert.match(body, /'COURSE_INCOMPLETE'/);
   assert.match(body, /r5_course_month_plan/);
-  assert.match(body, /AND r\.subject = p_subject/, '证据必须按科目');
+  // 单日「是否已上课」的解析收敛到 r5_course_day_covered（资格与补测派生共用一份，防漂移）
+  assert.match(body, /public\.r5_course_day_covered\(p_family, p_month, p_subject, pl\.day\)/,
+    '资格判定必须走共用的单日覆盖函数');
+  const covFn = SQL.slice(SQL.indexOf('FUNCTION public.r5_course_day_covered'), SQL.indexOf('COMMENT ON FUNCTION public.r5_course_day_covered'));
+  assert.match(covFn, /AND r\.subject = p_subject/, '证据必须按科目');
+  assert.match(covFn, /r\.family_id = p_family/, '证据必须按家庭');
+  assert.match(covFn, /r\.record_type IN \('course-attempt', 'answer'\)/);
   assert.ok(!/approval|家长审批|parent_correction/.test(body), '不得引入家长手工审批依赖');
 
   // 闸门：未来月拒；当月与历史月都必须先过资格（"任意一次作答"不再能替代完整历史课程）
@@ -217,7 +263,7 @@ test('FR-1 生成物与源文件一致（--check 无漂移）', () => {
   assert.match(out, /OK generated artifacts match source/);
 });
 
-test('FR-2 补丁相对原文只改两处，其余逐字节相同', () => {
+test('FR-2 补丁相对原文只改四处替换块，其余逐字节相同', () => {
   // 仓库工作树是 CRLF（Windows + autocrlf），比较前统一成 LF，否则每个行尾都会被算成差异
   const norm = (x) => x.replace(/\r\n/g, '\n');
   const start = GUARD.indexOf('CREATE OR REPLACE FUNCTION public.r5_fragment_claim(');
@@ -225,32 +271,16 @@ test('FR-2 补丁相对原文只改两处，其余逐字节相同', () => {
   const pStart = PATCH_SQL.indexOf('CREATE OR REPLACE FUNCTION public.r5_fragment_claim(');
   const patched = norm(PATCH_SQL.slice(pStart, PATCH_SQL.indexOf('$function$;', pStart) + '$function$;'.length));
 
-  // 逐行索引比较会被「插入注释行」整体错位，所以反过来做：把两处替换块还原成原行，
-  // 要求结果与原文**逐字节**相等 —— 这比"数差异行数"严格得多。
-  const PATCHED_PREDICATE = '  IF NOT public.r5_record_reward_eligible(p_family, p_record_id, v_kind, v_cfg) THEN';
-  const ORIGINAL_PREDICATE = '  IF NOT (v_kind = ANY (v_cfg.eligible_record_types)) THEN';
-  const PATCHED_DEDUP = "  IF v_kind IN ('course-complete', 'course-attempt') THEN";
-  const ORIGINAL_DEDUP = "  IF v_kind = 'course-complete' THEN";
-  assert.ok(original.includes(ORIGINAL_PREDICATE), '原文缺少待替换判定行');
-  assert.ok(original.includes(ORIGINAL_DEDUP), '原文缺少待替换去重行');
+  // 反向重建：把每个替换块换回原文块（每块必须恰好命中 1 次），要求结果与原文**逐字节**相等。
+  // 这比「数差异行数」严格得多；替换表由生成器导出，改一处忘改文件会被 --check 与这里同时抓住。
+  let rebuilt = patched;
+  for (const [from, to] of PATCH_REPLACEMENTS) {
+    const hits = rebuilt.split(from).length - 1;
+    assert.equal(hits, 1, '替换块命中次数必须恰好 1：' + from.split('\n')[0]);
+    rebuilt = rebuilt.replace(from, to);
+  }
+  assert.equal(rebuilt, original, '除四处替换块之外，函数体必须与原文逐字节相同');
 
-  let lines = patched.split('\n');
-  // ① 达标来源判定：替换行前必须是两行「候选改动 1/2」注释
-  const predIdx = lines.findIndex((l) => l === PATCHED_PREDICATE);
-  assert.ok(predIdx > 0, '补丁里找不到替换后的判定行');
-  assert.match(lines[predIdx - 2], /^  --\s*▼\s*派生达标兼容（候选改动 1\/2）/);
-  assert.match(lines[predIdx - 1], /^  --\s{2,}course-attempt 才放行/);
-  lines = [...lines.slice(0, predIdx - 2), ORIGINAL_PREDICATE, ...lines.slice(predIdx + 1)];
-
-  // ② 同日同科去重：替换行前必须是三行「候选改动 2/2」注释
-  const dedupIdx = lines.findIndex((l) => l === PATCHED_DEDUP);
-  assert.ok(dedupIdx > 0, '补丁里找不到替换后的去重行');
-  assert.match(lines[dedupIdx - 3], /^  --\s*▼\s*同日同科去重（候选改动 2\/2/);
-  assert.match(lines[dedupIdx - 2], /course-attempt 可被多台设备重复抽奖/);
-  assert.match(lines[dedupIdx - 1], /FOR UPDATE.*家庭锁内/);
-  lines = [...lines.slice(0, dedupIdx - 3), ORIGINAL_DEDUP, ...lines.slice(dedupIdx + 1)];
-
-  assert.equal(lines.join('\n'), original, '除两处替换块之外，函数体必须与原文逐字节相同');
   // 规则常量与其它分支必须一字未动
   for (const keep of ['v_day <> v_today', "'NOT_TODAY'", 'v_daily >= v_cap',
     'v_cfg.drop_percent', "'ALREADY_CLAIMED'", 'duplicate_course', 'r5_fragment_scope_ok']) {
@@ -258,18 +288,31 @@ test('FR-2 补丁相对原文只改两处，其余逐字节相同', () => {
   }
 });
 
-test('FR-5 同日同科去重覆盖两种课程类记录，且仍在家庭存档锁之后', () => {
+test('FR-5 同日同科去重跨类型且只认有效抽奖行，并且仍在家庭存档锁之后', () => {
   const lockAt = PATCH_SQL.indexOf('FROM public.r5_racing_saves s\n   WHERE s.family_id = p_family FOR UPDATE');
   const fnAt = PATCH_SQL.indexOf('CREATE OR REPLACE FUNCTION public.r5_fragment_claim(');
   const dedupAt = PATCH_SQL.indexOf("IF v_kind IN ('course-complete', 'course-attempt') THEN", fnAt);
   assert.ok(lockAt > 0, '找不到家庭存档行 FOR UPDATE 加锁点');
   assert.ok(dedupAt > 0, '找不到统一去重分支');
   assert.ok(lockAt < dedupAt, '去重必须发生在家庭存档行加锁之后（否则并发设备仍可重复抽奖）');
-  // 去重查询仍按 (day, kind, subject) 三键，不因为扩类型而放宽
-  const block = PATCH_SQL.slice(dedupAt, dedupAt + 700);
-  for (const k of ['d.record_day = v_day', 'd.record_kind = v_kind', 'd.subject = v_subject']) {
-    assert.ok(block.includes(k), '去重条件丢失：' + k);
-  }
+
+  // 去重键从 (day, kind, subject) 收紧为 (day, subject) + 只认有效抽奖行：
+  // 旧 complete 与新 attempt 属同一次学习，各抽一次就是 SUPERVISOR-2320 指出的缺陷。
+  const block = PATCH_SQL.slice(dedupAt, dedupAt + 900);
+  assert.ok(block.includes('d.record_day = v_day'), '去重丢失日键');
+  assert.ok(block.includes('d.subject = v_subject'), '去重丢失科目键');
+  assert.ok(block.includes("d.record_kind IN ('course-complete', 'course-attempt')"), '去重必须跨两种课程类记录');
+  assert.ok(!block.includes('d.record_kind = v_kind'), '去重不得再按「同类型」过滤（那会让旧/新各抽一次）');
+  assert.ok(/d\.pity_after > d\.pity_before/.test(block), '去重必须排除保底未变的未达标审计行');
+
+  // 未达标（不在白名单 / 算分未达标）必须在家庭锁之前零写入早退，不落奖励账本行
+  const gateAt = PATCH_SQL.indexOf('IF NOT public.r5_record_reward_eligible(p_family, p_record_id, v_kind, v_cfg) THEN', fnAt);
+  assert.ok(gateAt > fnAt, '找不到达标判定调用');
+  assert.ok(gateAt < lockAt, '未达标判定必须在家庭锁之前（否则会写状态表，无法声明零写入）');
+  const gateBlock = PATCH_SQL.slice(gateAt, gateAt + 420);
+  assert.match(gateBlock, /'status', 'INELIGIBLE'/);
+  assert.match(gateBlock, /'zero_write', true/);
+  assert.ok(!/INSERT INTO public\.r5_fragment_drops/.test(gateBlock), '未达标路径不得插入奖励账本行');
 });
 
 test('FR-6 判定 helper 不向 authenticated 暴露：ACL 只授 service_role + 自查归属与类型', () => {

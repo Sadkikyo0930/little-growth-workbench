@@ -169,41 +169,23 @@ BEGIN
   END IF;
 
   -- ② 该月该科**真实课程记录**覆盖到的排课日
-  --    记录归属月/日的解析顺序：record_data.date（'YYYY-MM-DD' 或跨月键 'YYYY-MM:dd'）
-  --    → 退化用 created_at 的北京月 + learning_day(1..31)。不做猜测，解析不出来就不计入。
-  -- 注意：CTE 的作用域只在本条语句内，所以「已覆盖日数」与「缺失日清单」
-  -- 必须在**同一条** SQL 里算完（分成两条会在第二条报 relation "scoped" does not exist）。
-  WITH scoped AS (
-    SELECT
-      CASE
-        WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
-          THEN left(r.record_data ->> 'date', 7)
-        WHEN r.learning_day BETWEEN 1 AND 31
-          THEN to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM')
-        ELSE NULL
-      END AS m,
-      CASE
-        WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
-          THEN (regexp_replace(r.record_data ->> 'date', '^[0-9]{4}-[0-9]{2}[-:]', ''))::int
-        WHEN r.learning_day BETWEEN 1 AND 31 THEN r.learning_day
-        ELSE NULL
-      END AS d
-      FROM public.growth_learning_records r
-     WHERE r.family_id = p_family
-       AND r.record_type IN ('course-attempt', 'answer')
-       AND r.subject = p_subject
-  ), plan AS (
+  --    单日判定统一走 public.r5_course_day_covered（与补测派生共用同一份解析，避免两处漂移）。
+  --    解析顺序：record_data.date（'YYYY-MM-DD' 或跨月键 'YYYY-MM:dd'）→ 退化 created_at 北京月 +
+  --    learning_day(1..31)；解析不出来不计入。
+  WITH plan AS (
     SELECT p.day FROM public.r5_course_month_plan p
      WHERE p.month = p_month AND p.subject = p_subject
+  ), cov AS (
+    SELECT pl.day,
+           public.r5_course_day_covered(p_family, p_month, p_subject, pl.day) AS ok
+      FROM plan pl
   )
   SELECT
-    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM scoped s WHERE s.m = p_month AND s.d = plan.day)),
-    count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM scoped s WHERE s.m = p_month AND s.d = plan.day)),
-    coalesce(jsonb_agg(plan.day ORDER BY plan.day)
-             FILTER (WHERE NOT EXISTS (SELECT 1 FROM scoped s WHERE s.m = p_month AND s.d = plan.day)),
-             '[]'::jsonb)
+    count(*) FILTER (WHERE ok),
+    count(*) FILTER (WHERE NOT ok),
+    coalesce(jsonb_agg(day ORDER BY day) FILTER (WHERE NOT ok), '[]'::jsonb)
     INTO v_covered, v_missing_n, v_missing
-    FROM plan;
+    FROM cov;
 
   IF v_covered < v_scheduled THEN
     RETURN jsonb_build_object('qualified', false, 'reason', 'COURSE_INCOMPLETE',
@@ -225,6 +207,125 @@ COMMENT ON FUNCTION public.r5_month_course_qualification(text, text, text) IS
   '月测「完整历史课程资格」按科目判定（只读）：该科该月排课日必须全部有同科真实课程记录；'
   '缺计划 → PLAN_MISSING；缺课日 → COURSE_INCOMPLETE（带 missing_days）。'
   '仅供 SECURITY DEFINER 的成绩 RPC 内部调用，不授权 authenticated/anon 直接查询。';
+
+-- ---------------------------------------------------------------------------
+-- 1b. 「某月某科某日是否已有真实课程记录」——单一实现，供资格判定与补测派生共用
+--     （SUPERVISOR-2320 `7625134036`：补测不得再依赖家长手工写授权行，须按真实历史缺课派生。
+--      两条判定若各写一份解析，必然漂移，所以只留这一份。）
+--     解析顺序与 r5_month_course_qualification 完全一致：
+--       record_data.date（'YYYY-MM-DD' 或跨月键 'YYYY-MM:dd'）→ 退化 created_at 北京月 + learning_day(1..31)。
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.r5_course_day_covered(
+  p_family  text,
+  p_month   text,
+  p_subject text,
+  p_day     int
+) RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+      FROM public.growth_learning_records r
+     WHERE r.family_id = p_family
+       AND r.record_type IN ('course-attempt', 'answer')
+       AND r.subject = p_subject
+       AND (
+         CASE
+           WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
+             THEN left(r.record_data ->> 'date', 7) = p_month
+              AND (regexp_replace(r.record_data ->> 'date', '^[0-9]{4}-[0-9]{2}[-:]', ''))::int = p_day
+           WHEN r.learning_day BETWEEN 1 AND 31
+             THEN to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM') = p_month
+              AND r.learning_day = p_day
+           ELSE false
+         END
+       )
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION public.r5_course_day_covered(text, text, text, int) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.r5_course_day_covered(text, text, text, int) FROM anon, authenticated;
+
+COMMENT ON FUNCTION public.r5_course_day_covered(text, text, text, int) IS
+  '某家庭某月某科某日是否已有真实课程记录（course-attempt/answer）。只读、仅内部调用。';
+
+-- ---------------------------------------------------------------------------
+-- 1c. 补测资格派生（SUPERVISOR-2320）：不新增家长操作，按真实历史缺课判定
+--     合格 = ①该月该科该日**有排课**（有课才谈补）②该日不在未来
+--            ③该日该科**确实没有**课程记录（真缺课；做过就不需要补）
+--     不合格原因分层，便于前端给出准确提示；一律 fail-closed，不静默放行。
+--     人工授权表 r5_makeup_grants 保留为「个案特批 / 撤回」覆盖层，不再是前提条件。
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.r5_makeup_qualified(
+  p_family  text,
+  p_month   text,
+  p_subject text,
+  p_day     int
+) RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_today  date := (now() AT TIME ZONE 'Asia/Shanghai')::date;
+  v_target date;
+  v_sched  boolean;
+  v_cov    boolean;
+BEGIN
+  IF p_family IS NULL OR p_family = '' THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_FAMILY');
+  END IF;
+  IF p_month IS NULL OR p_month !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_MONTH');
+  END IF;
+  IF p_subject IS NULL OR p_subject NOT IN ('cn','ma','en','sc') THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_SUBJECT');
+  END IF;
+  IF p_day IS NULL OR p_day NOT BETWEEN 1 AND 31 THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_DAY');
+  END IF;
+
+  BEGIN
+    v_target := (p_month || '-' || lpad(p_day::text, 2, '0'))::date;
+  EXCEPTION WHEN others THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_DAY');   -- 02-31 之类
+  END;
+
+  IF v_target > v_today THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'FUTURE_DAY',
+      'day', p_day, 'month', p_month, 'today', v_today::text);
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.r5_course_month_plan p
+     WHERE p.month = p_month AND p.subject = p_subject AND p.day = p_day
+  ) INTO v_sched;
+  IF NOT v_sched THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'NO_SCHEDULED_COURSE',
+      'month', p_month, 'subject', p_subject, 'day', p_day);
+  END IF;
+
+  v_cov := public.r5_course_day_covered(p_family, p_month, p_subject, p_day);
+  IF v_cov THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'COURSE_NOT_MISSED',
+      'month', p_month, 'subject', p_subject, 'day', p_day);
+  END IF;
+
+  RETURN jsonb_build_object('qualified', true, 'reason', 'DERIVED_MISSED_COURSE',
+    'month', p_month, 'subject', p_subject, 'day', p_day, 'source', 'derived');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.r5_makeup_qualified(text, text, text, int) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.r5_makeup_qualified(text, text, text, int) FROM anon, authenticated;
+
+COMMENT ON FUNCTION public.r5_makeup_qualified(text, text, text, int) IS
+  '补测资格按真实历史缺课派生（该日有排课、未到未来、该日该科确无记录）。'
+  '人工授权表只作特批/撤回覆盖层；仅内部调用，不授 authenticated。';
 
 -- ---------------------------------------------------------------------------
 -- 2. 成绩提交（月测 / 补测共用；唯一写入入口。答案键来自生产既有函数，不建表）
@@ -349,9 +450,18 @@ BEGIN
     END IF;
     v_qual := public.r5_month_course_qualification(p_family, v_paper_month, p_subject);
     IF coalesce((v_qual ->> 'qualified')::boolean, false) IS NOT TRUE THEN
+      -- 「课程未完」时给的是诊断，不是放行：周日且未完 → 当天该走周测；非周日 → 继续上课。
+      -- 两种情形都**不进月测**（SUPERVISOR-2320：不是 30 天全勤，也不是任意一次作答）。
       RETURN jsonb_build_object('status', 'MONTH_NOT_QUALIFIED',
         'server_month', v_now_month, 'paper_month', v_paper_month, 'subject', p_subject,
         'reason', v_qual ->> 'reason',
+        'next_step', CASE
+                       WHEN v_qual ->> 'reason' = 'COURSE_INCOMPLETE'
+                            AND extract(dow FROM (now() AT TIME ZONE 'Asia/Shanghai')) = 0
+                         THEN 'WEEKLY_TEST'
+                       ELSE 'CONTINUE_COURSE'
+                     END,
+        'weekday_today', extract(dow FROM (now() AT TIME ZONE 'Asia/Shanghai'))::int,
         'scheduled_days', coalesce(v_qual -> 'scheduled_days', 'null'::jsonb),
         'covered_days', coalesce(v_qual -> 'covered_days', 'null'::jsonb),
         'missing_days', coalesce(v_qual -> 'missing_days', 'null'::jsonb),
@@ -369,6 +479,21 @@ BEGIN
     IF p_source_day IS NULL OR p_source_day NOT BETWEEN 1 AND 31 THEN
       RETURN jsonb_build_object('status', 'BAD_SOURCE_DAY', 'zero_write', true);
     END IF;
+    -- 补测资格（SUPERVISOR-2320 `7625134036`）：不再要求家长手工写授权行。
+    --   ① 撤回优先：同键存在 revoked_at 非空的行 → 拒（家长可以单独关掉某一天）
+    --   ② 显式授权行仍有效 → 放行（向后兼容历史人工授权，也可用于个案特批）
+    --   ③ 否则按**真实历史缺课**派生（该日该科有排课、该日未到未来、该日该科确无课程记录）
+    IF EXISTS (
+      SELECT 1 FROM public.r5_makeup_grants g
+       WHERE g.family_id = p_family
+         AND g.subject = p_subject
+         AND g.source_month = v_paper_month
+         AND g.source_day = p_source_day
+         AND g.revoked_at IS NOT NULL
+    ) THEN
+      RETURN jsonb_build_object('status', 'MAKEUP_REVOKED',
+        'paper_month', v_paper_month, 'source_day', p_source_day, 'zero_write', true);
+    END IF;
     SELECT * INTO v_grant
       FROM public.r5_makeup_grants g
      WHERE g.family_id = p_family
@@ -377,16 +502,23 @@ BEGIN
        AND g.source_day = p_source_day
        AND g.revoked_at IS NULL
      LIMIT 1;
-    IF NOT FOUND THEN
-      RETURN jsonb_build_object('status', 'MAKEUP_NOT_GRANTED',
-        'paper_month', v_paper_month, 'source_day', p_source_day, 'zero_write', true);
+    IF FOUND THEN
+      IF v_grant.expires_at <= now() THEN
+        RETURN jsonb_build_object('status', 'MAKEUP_GRANT_EXPIRED',
+          'grant_id', v_grant.grant_id, 'zero_write', true);
+      END IF;
+      v_src_month := v_grant.source_month;
+      v_src_day   := v_grant.source_day;
+    ELSE
+      v_qual := public.r5_makeup_qualified(p_family, v_paper_month, p_subject, p_source_day);
+      IF coalesce((v_qual ->> 'qualified')::boolean, false) IS NOT TRUE THEN
+        RETURN jsonb_build_object('status', 'MAKEUP_NOT_QUALIFIED',
+          'paper_month', v_paper_month, 'source_day', p_source_day, 'subject', p_subject,
+          'reason', v_qual ->> 'reason', 'detail', v_qual, 'zero_write', true);
+      END IF;
+      v_src_month := v_paper_month;
+      v_src_day   := p_source_day;
     END IF;
-    IF v_grant.expires_at <= now() THEN
-      RETURN jsonb_build_object('status', 'MAKEUP_GRANT_EXPIRED',
-        'grant_id', v_grant.grant_id, 'zero_write', true);
-    END IF;
-    v_src_month := v_grant.source_month;
-    v_src_day   := v_grant.source_day;
   END IF;
 
   IF p_answers IS NULL OR jsonb_typeof(p_answers) <> 'object' THEN
@@ -451,13 +583,16 @@ BEGIN
              AND to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM') = v_paper_month)
        );
   ELSE
+    -- 补测证据（SUPERVISOR-2320 纠正）：**科目级**，不再要求「正好那一天有记录」。
+    -- 为什么必须改：补测的资格定义就是「该日缺课」＝那天**没有**该科记录；
+    -- 原实现又要求「该日存在该科作答行」才算有证据，两条互为否定 → 真缺课永远交不上补测
+    -- （本轮 L3 实测 EVIDENCE_MISSING）。改成科目级后仍不可能跨科伪造背书，
+    -- 且成绩本身由服务端按答案键逐题打分（客户端自报分数一律不采信），造假无收益。
     SELECT count(*) INTO v_evidence
       FROM public.growth_learning_records r
      WHERE r.family_id = p_family
        AND r.record_type IN ('course-attempt', 'answer')
-       AND r.subject = p_subject
-       AND (r.record_data ->> 'date' = v_src_month || '-' || lpad(v_src_day::text, 2, '0')
-            OR r.record_data ->> 'date' = v_src_month || ':' || v_src_day::text);
+       AND r.subject = p_subject;
   END IF;
   IF v_evidence = 0 THEN
     RETURN jsonb_build_object('status', 'EVIDENCE_MISSING',

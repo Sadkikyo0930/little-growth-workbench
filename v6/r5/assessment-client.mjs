@@ -53,6 +53,8 @@ const STATUS_TEXT = {
   BAD_DEVICE: '设备标识不合法，成绩未发送',
   DEVICE_REVOKED: '这台设备已被家长移除，请先重新绑定',
   BAD_SOURCE_DAY: '补测必须指明要补的是哪一天的课',
+  MAKEUP_NOT_QUALIFIED: '这一天不是可补测的缺课日（已上过课 / 未排课 / 还没到那天），成绩未保存',
+  MAKEUP_REVOKED: '家长已撤回这一天的补测，成绩未保存',
   MAKEUP_NOT_GRANTED: '这一次补测没有获得家长授权',
   MAKEUP_GRANT_EXPIRED: '补测授权已过期，请家长重新授权',
   MAKEUP_GRANT_MONTH_MISMATCH: '补测授权不覆盖这份题卷的月份，已拒绝',

@@ -30,6 +30,9 @@ DROP FUNCTION IF EXISTS public.r5_child_record_assessment(text, text, text, text
 -- 跨月/当月月测资格判定（SUPERVISOR-2116/2213；只读函数）
 DROP FUNCTION IF EXISTS public.r5_month_course_qualification(text, text, text);
 DROP FUNCTION IF EXISTS public.r5_month_course_qualification(text, text);
+-- 单日课程覆盖判定 + 补测资格派生（SUPERVISOR-2320；只读函数）
+DROP FUNCTION IF EXISTS public.r5_makeup_qualified(text, text, text, int);
+DROP FUNCTION IF EXISTS public.r5_course_day_covered(text, text, text, int);
 
 -- 函数已删，授权表对 anon/authenticated 仍然收权且无策略；若确认不再需要，再执行第二段。
 
