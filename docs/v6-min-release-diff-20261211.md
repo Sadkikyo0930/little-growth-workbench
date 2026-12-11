@@ -152,3 +152,48 @@
 
 回滚口径不变（§四 R1–R6）；新增的 7 个文件**全部是静态模块，无数据库副作用**，
 R1 整包回退时一并回退即可，不需要单独步骤。
+
+---
+
+## 七、2026-12-11 第二轮（SUPERVISOR-2213）增量：数据库部署集 + 1 个运行时文件
+
+### 7.1 运行时（浏览器侧）本轮只改 1 个文件
+
+| 文件 | 变更要点 |
+|---|---|
+| `v6/r5/assessment-client.mjs` | 题卷 id 改 `month-YYYY-MM` 命名空间；新增 `p_device` / `p_source_day` 入参；补测必须指明原课程日；达标复核改整数口径（`correct*100 >= total*80`）；新增 `BAD_DEVICE`/`DEVICE_REVOKED`/`MONTH_NOT_QUALIFIED`/`BAD_SOURCE_DAY` 文案 |
+
+→ §六 的 33 个运行时文件**集合不变**，只是这一份的 sha256 变了（发布时按包内 manifest 复核）。
+`v6/sw.js` 本轮**未**升版：本轮没有新增/改名的运行时模块需要进预缓存（只改了已有模块内容，
+预缓存列表不变）；若主管要求「内容变更也升版」以便强制刷新，请在批准时说明，我再补一版。
+
+### 7.2 数据库部署集（4 个正向 + 2 个回滚，全部为候选，未执行）
+
+| 文件 | 作用 | 是否必须在生产存在 |
+|---|---|---|
+| `db/candidates/20261211_r5_monthly_paper_registry.sql` | 月测题库 `r5_exam_papers` + 排课日 `r5_course_month_plan` + `r5_exam_paper_key()` + 校验触发器 | **必须**（否则月测 RPC 一律 UNKNOWN_PAPER / PLAN_MISSING） |
+| `db/candidates/20261211_r5_assessment_rpc.sql` | `r5_child_record_assessment`（6 参）+ `r5_child_assessment_best` + `r5_month_course_qualification`（3 参）+ `r5_makeup_grants` | **必须** |
+| `db/candidates/20261211_r5_monthly_paper_registry_rollback.sql` | 只撤本轮新增对象（无孩子数据） | 回滚用 |
+| `db/candidates/20261211_r5_assessment_rpc_rollback.sql` | 撤 RPC（保留授权行） | 回滚用 |
+| `db/candidates/20261211_weekly_paper_fallback.sql` | 12-13 缺卷兜底（**需裁决**，见 §7.4） | 可选 |
+| `db/candidates/20261211_weekly_paper_fallback_rollback.sql` | 逐字还原生产原映射函数 | 回滚用 |
+
+部署顺序：registry → rpc →（可选）weekly fallback。回滚顺序相反。
+
+### 7.3 逐项仍为未验（null，不得在发布说明里写成已验证）
+
+- 生产触发器 `r5_record_write_guard` 对 `record_type IN ('monthly-exam','makeup-exam')` 且
+  `learning_day IS NULL` 的插入是否放行 —— **null**（本轮会话内无只读入口）。若触发器拦截，
+  症状是 RPC 抛异常而不是返回 jsonb 状态，需在受控探针里先跑一次再谈上线。
+- 生产 `r5_assert_member(text,boolean)` 与 `r5_device` 的**函数体/权限**本轮未复验（只按调用契约复用）。
+- 生产属主：注册表与 RPC 必须由 `r5_weekly_answer_key_all()` 的属主创建（月测已不读周测键，
+  但**兜底候选**要读，需属主）。
+- 12 月课表 / 月底题卷内容：缺。
+- 真机 Safari / PWA 三设备：null。
+
+### 7.4 需裁决的两件事（本轮只准备、未执行）
+
+1. **12-13 缺卷兜底**：接受「连续几周复用 2026-11-29 同一份卷」这一临时口径吗？
+   接受 → 可立刻避免整周周测断掉；不接受 → 必须由内容侧补 12 月卷（老板批准）。
+2. **当月月测是否要求 100% 排课日覆盖**：本轮按既有前端闸门实现「全部覆盖」；
+   若要放宽为某个比例，属阈值裁决，等老板定。

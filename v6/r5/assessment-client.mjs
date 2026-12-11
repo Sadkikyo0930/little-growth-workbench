@@ -30,7 +30,10 @@ export const SUBJECT_IDS = ['cn', 'ma', 'en', 'sc'];
 export const KINDS = ['monthly', 'makeup'];
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
-const PAPER_RE = /^\d{4}-\d{2}-\d{2}$/;
+/* 月测题库是**独立命名空间** month-YYYY-MM（见 db/candidates/20261211_r5_monthly_paper_registry.sql）：
+   周测的日期 id（2026-11-15）不是合法月测卷，本地就先拦一道。 */
+const PAPER_RE = /^month-\d{4}-\d{2}$/;
+const DEVICE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/;
 const FAMILY_RE = /^[A-Za-z0-9_-]{4,60}$/;
 const OPTION_COUNT = 3; // 三选一：选项下标 0..2
 
@@ -45,7 +48,11 @@ const STATUS_TEXT = {
   BAD_SUBJECT: '科目不在支持范围内',
   BAD_KIND: '测评类型不正确',
   BAD_ANSWERS: '作答内容不是有效数据',
-  MONTH_NOT_CURRENT: '只能提交本月的测评',
+  MONTH_NOT_CURRENT: '这份题卷还没到可以提交的时候（未来月）',
+  MONTH_NOT_QUALIFIED: '这个月的课程还没有全部完成，月测暂不能提交',
+  BAD_DEVICE: '设备标识不合法，成绩未发送',
+  DEVICE_REVOKED: '这台设备已被家长移除，请先重新绑定',
+  BAD_SOURCE_DAY: '补测必须指明要补的是哪一天的课',
   MAKEUP_NOT_GRANTED: '这一次补测没有获得家长授权',
   MAKEUP_GRANT_EXPIRED: '补测授权已过期，请家长重新授权',
   MAKEUP_GRANT_MONTH_MISMATCH: '补测授权不覆盖这份题卷的月份，已拒绝',
@@ -60,11 +67,20 @@ export function describeStatus(status) {
 }
 
 /** 本地只做**形状**检查，防止把明显不合法的载荷发出去；它不是判分依据。 */
-export function validateSubmission({ familyId, paper, subject, kind, answers }) {
+export function validateSubmission({ familyId, deviceId, paper, subject, kind, sourceDay, answers }) {
   if (!FAMILY_RE.test(String(familyId || ''))) return { ok: false, reason: 'FAMILY_ID_REQUIRED' };
+  if (!DEVICE_RE.test(String(deviceId || ''))) return { ok: false, reason: 'DEVICE_ID_INVALID' };
   if (!PAPER_RE.test(String(paper || ''))) return { ok: false, reason: 'PAPER_INVALID' };
   if (!SUBJECT_IDS.includes(subject)) return { ok: false, reason: 'SUBJECT_INVALID' };
   if (!KINDS.includes(kind)) return { ok: false, reason: 'KIND_INVALID' };
+  // 补测必须指明原课程日；月测不得带（服务端同样拒绝，这里是本地早退）
+  if (kind === 'makeup') {
+    if (!Number.isInteger(sourceDay) || sourceDay < 1 || sourceDay > 31) {
+      return { ok: false, reason: 'SOURCE_DAY_REQUIRED' };
+    }
+  } else if (sourceDay !== undefined && sourceDay !== null) {
+    return { ok: false, reason: 'SOURCE_DAY_NOT_ALLOWED' };
+  }
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return { ok: false, reason: 'ANSWERS_INVALID' };
   const keys = Object.keys(answers);
   if (!keys.length) return { ok: false, reason: 'ANSWERS_EMPTY' };
@@ -86,7 +102,7 @@ export function validateSubmission({ familyId, paper, subject, kind, answers }) 
  *   `ok` 只有服务端明确 RECORDED / ALREADY_RECORDED 才为 true；
  *   其它情况一律 false（页面按「未保存」提示，不显示分数变化）。
  */
-export async function submitAssessment({ rdb, familyId, paper, subject, kind, answers, uploadAllowed }) {
+export async function submitAssessment({ rdb, familyId, deviceId, paper, subject, kind, sourceDay, answers, uploadAllowed }) {
   // 上传闸门：本轮在线身份验证未成功时不允许建任何写通道（与 monthly/makeup 传输同一口径）
   if (uploadAllowed !== true) {
     return { ok: false, status: 'OFFLINE_NO_UPLOAD', message: '当前不在线或未完成身份验证，成绩只留本机', record: null };
@@ -94,16 +110,18 @@ export async function submitAssessment({ rdb, familyId, paper, subject, kind, an
   if (!rdb || typeof rdb.rpc !== 'function') {
     return { ok: false, status: 'RDB_NOT_READY', message: '云端组件未就绪，成绩只留本机', record: null };
   }
-  const shape = validateSubmission({ familyId, paper, subject, kind, answers });
+  const shape = validateSubmission({ familyId, deviceId, paper, subject, kind, sourceDay, answers });
   if (!shape.ok) {
     return { ok: false, status: shape.reason, message: '提交内容不完整，未发送', record: null };
   }
 
   const out = await rdb.rpc(ASSESSMENT_RPC, {
     p_family: familyId,
+    p_device: deviceId,
     p_paper: paper,
     p_subject: subject,
     p_kind: kind,
+    p_source_day: kind === 'makeup' ? sourceDay : null,
     p_answers: answers,
   });
   if (!out || out.error) {
@@ -125,7 +143,7 @@ export async function submitAssessment({ rdb, familyId, paper, subject, kind, an
     return { ok: false, status: payload.status, message: describeStatus(payload.status), record: null };
   }
   // 服务端说「已保存」但返回的分数/达标字段自相矛盾 → 不能当成功（页面不能显示一个编出来的分数）
-  const record = normalizeRecord(payload, { familyId, paper, subject, kind });
+  const record = normalizeRecord(payload, { familyId, paper, subject, kind, sourceDay });
   if (!record) {
     return { ok: false, status: 'RPC_BAD_PAYLOAD', message: '云端返回的成绩字段不一致，未采信', record: null };
   }
@@ -142,7 +160,7 @@ export async function submitAssessment({ rdb, familyId, paper, subject, kind, an
  * 服务端字段缺失时返回 null（宁可当没拿到，也不编一个分数出来）。
  * 月份只采信服务端返回（由题卷推导）；与服务端不一致时宁可返回 null。
  */
-export function normalizeRecord(payload, { familyId, paper, subject, kind }) {
+export function normalizeRecord(payload, { familyId, paper, subject, kind, sourceDay }) {
   const { correct, total, score, passed, gate, record_id: recordId, best_score: bestScore } = payload || {};
   if (!Number.isInteger(correct) || !Number.isInteger(total) || total <= 0) return null;
   if (!Number.isFinite(score)) return null;
@@ -150,11 +168,18 @@ export function normalizeRecord(payload, { familyId, paper, subject, kind }) {
   const month = String((payload && payload.month) || '');
   if (!MONTH_RE.test(month)) return null;
   // 自证：题卷 id 的月份必须等于服务端返回的月份（防止把别的月的分数记到本月）
-  if (String(paper || '').slice(0, 7) !== month) return null;
+  if (String(paper || '').slice(6) !== month) return null;
+  // 自证：补测记录的来源日必须与服务端返回一致（跨月/跨日隔离能被客户端复核）
+  if (kind === 'makeup') {
+    const srvDay = payload.source_day;
+    if (Number(srvDay) !== Number(sourceDay)) return null;
+  }
   const ratio = Math.round((correct / total) * 10000) / 10000;
   // 自证：服务端给的 passed 必须与「服务端给的 gate」一致，否则视为脏返回（不采信任一方）
   const gateValue = Number.isFinite(gate) ? gate : PASS_RATIO;
-  if (passed !== (ratio >= gateValue)) return null;
+  // 服务端用**整数**比较（correct*100 >= total*80）；这里按同一口径复核，
+  // 避免小数舍入把 14/18=77.78% 判成「差一点就算达标」
+  if (passed !== (correct * 100 >= total * 80)) return null;
   // 自证：score 必须与 correct/total 一致（容差 0.01）。这不是"本地算分"，而是拒绝自相矛盾的返回：
   // 5/6 却报 100 分那种行，宁可当没拿到，也不能让孩子看到凭空的满分。
   const derived = Math.round((correct / total) * 10000) / 100;
@@ -164,6 +189,7 @@ export function normalizeRecord(payload, { familyId, paper, subject, kind }) {
     kind, month, subject, familyId, paper,
     correct, total, ratio,
     score, passed, gate: gateValue,
+    sourceDay: kind === 'makeup' ? Number(sourceDay) : null,
     bestScore: Number.isFinite(bestScore) ? bestScore : score,
     authority: 'server',
   };

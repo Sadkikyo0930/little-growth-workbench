@@ -1,25 +1,30 @@
 /**
  * db/isolated/run-assessment-rpc.mjs —— 月测/补测 RPC 的**真实数据库往返**验证（PGlite / WASM PG17）
  *
- * 为什么要有这个文件：
- *   SUPERVISOR-1915 明确要求「报告只读不是数据库往返证据」。前几轮的契约测试只解析 SQL 文本，
- *   证明不了函数能建、能跑、能挡住伪造。这里在一个**一次性内存库**里把候选 SQL 真跑一遍：
- *   建表 → 建函数 → 换 authenticated 角色 → 调 RPC → 查行数与返回值。
+ * SUPERVISOR-1915 要求「报告只读不是数据库往返证据」。这里在一个**一次性内存库**里把
+ * 两份候选 SQL 真跑一遍：`20261211_r5_monthly_paper_registry.sql`（独立月测命名空间 +
+ * 课程计划注册表）+ `20261211_r5_assessment_rpc.sql`（成绩 RPC），然后换角色调用。
+ *
+ * 本轮（SUPERVISOR-2213 `7623200409`）新增断言：
+ *   · W→M 类型绑定：周测日期 id 当用测卷交 → BAD_PAPER；未登记月测卷 → UNKNOWN_PAPER；
+ *   · 题号严格化：`'018'` 顶替 `'18'` 凑够题数也不得通过；少号/多号全拒；
+ *   · 证据按科目：语文课记录被删时，数学记录不能替语文月测背书；
+ *   · 完整历史课程资格：少 1 个排课日 → COURSE_INCOMPLETE（带 missing_days）；缺计划 → PLAN_MISSING；
+ *   · 补测行 id 带原课程日：同科同分不同历史日 = 两行，不互相吞；
+ *   · 整数 80%：4/5 恰好达标、14/18（77.78%）不达标、15/18（83.33%）达标；
+ *   · 复用生产身份/设备守卫：非成员 FORBIDDEN_FAMILY、设备已撤销/未绑定 DEVICE_REVOKED。
  *
  * 边界（必须如实转述，不要扩大）：
  *   · 只连 PGlite 内存库，**不连生产、不读任何密钥、不装任何软件**；
  *   · PGlite 是既有依赖（`db/isolated/package.json` 已有 `@electric-sql/pglite@0.5.16`），
- *     本机若没有 node_modules，本脚本会打印 ISOLATED_DB_UNAVAILABLE 并以退出码 2 结束
- *     （= 未验，不是通过）。
+ *     本机若没有该依赖，脚本打印 ISOLATED_DB_UNAVAILABLE 并以退出码 2 结束（= 未验，不是通过）。
  *   · 生产触发器 `r5_record_write_guard` 不在 schema.sql 副本里 → 本脚本**不验证触发器行为**，
  *     该项仍为 null。
- *   · 答案键用**桩函数** `r5_weekly_answer_key(_all)` 模拟生产既有注册表（本轮只读实测其真实
- *     形状与权限：属主可执行、authenticated/anon 一律无 EXECUTE）。桩只用于隔离验证，
- *     不代表生产题卷内容（生产当前只有 3 份 11 月周测卷，没有月底卷）。
+ *   · `r5_assert_member` 是**按生产语义写的桩**（会话 JWT + 家庭成员，否则抛错），不是生产原文；
+ *     生产原文本轮仍缺只读入口，故「复用生产守卫」只在调用层面成立，函数体未被复验。
  *
  * 用法：node db/isolated/run-assessment-rpc.mjs
- *   PGLITE_DIR=<@electric-sql/pglite 目录> 可显式指定依赖位置；
- *   未设置时依次尝试 `@electric-sql/pglite` 与本机既有缓存路径。
+ *   PGLITE_DIR=<@electric-sql/pglite 目录> 可显式指定依赖位置。
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,7 +48,7 @@ async function loadPGlite() {
     try {
       const mod = await import(spec);
       if (mod && mod.PGlite) return { PGlite: mod.PGlite, from: c };
-    } catch { /* 试下一个 */ }
+    } catch { /* next */ }
   }
   return null;
 }
@@ -59,82 +64,67 @@ console.log('PGlite: ' + loaded.from);
 
 let pass = 0, fail = 0;
 const fails = [];
-function ok(id, desc, cond, extra) {
-  if (cond) { pass++; console.log('  PASS ' + id + ' ' + desc); }
-  else { fail++; fails.push(id + ' ' + desc + (extra ? ' :: ' + JSON.stringify(extra) : '')); console.log('  FAIL ' + id + ' ' + desc + (extra ? ' :: ' + JSON.stringify(extra) : '')); }
-}
+const ok = (id, desc, cond, extra) => {
+  if (cond) { pass++; console.log(`  PASS ${id} ${desc}`); }
+  else {
+    fail++; fails.push(id + ' ' + desc + (extra ? ' :: ' + JSON.stringify(extra) : ''));
+    console.log(`  FAIL ${id} ${desc}${extra ? ' :: ' + JSON.stringify(extra) : ''}`);
+  }
+};
 
 const FAMILY = 'synthetic-family-main-001';
-const OTHER_FAMILY = 'synthetic-family-other-001';
 const MOM = 'test-parent-member-002';
 const OUTSIDER = 'r5-selftest-parent';
+const DEV = 'r5dev_11111111111111111111111111111111';
+const DEV_REVOKED = 'r5dev_revoked_0000000000000000000001';
+const DEV_UNBOUND = 'r5dev_notbound_00000000000000000001';
 
-const bjMonth = () => {
-  const now = new Date();
-  const bj = new Date(now.getTime() + 8 * 3600 * 1000);
-  return bj.toISOString().slice(0, 7);
-};
-const MONTH = bjMonth();
-const prev = (() => {
-  const [y, m] = MONTH.split('-').map(Number);
-  const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
-  return `${py}-${String(pm).padStart(2, '0')}`;
-})();
-/* 生产题卷 id 就是日期字符串；月测卷落当月月底，补测卷落授权月份的历史日 */
-const PAPER_CUR = `${MONTH}-30`;
-const PAPER_PREV = `${prev}-25`;
-
-/* 题卷答案键形状与生产一致：{ <code>: [ {question, options, answer}, ... ] } */
-const keyRows = (tag) => ([
-  { question: `${tag}-q1`, options: ['甲', '乙', '丙'], answer: 0 },
-  { question: `${tag}-q2`, options: ['甲', '乙', '丙'], answer: 1 },
-  { question: `${tag}-q3`, options: ['甲', '乙', '丙'], answer: 2 },
-  { question: `${tag}-q4`, options: ['甲', '乙', '丙'], answer: 0 },
-  { question: `${tag}-q5`, options: ['甲', '乙', '丙'], answer: 1 },
-  { question: `${tag}-q6`, options: ['甲', '乙', '丙'], answer: 2 },
-]);
-const PAPER_KEY = (tag) => ({ ma: keyRows(tag) });
-/* 题号 1..6 对应答案键数组下标 0..5；值是选项下标 0..2 */
-const ANS_5 = { 1: 0, 2: 1, 3: 2, 4: 0, 5: 1, 6: 0 }; // 5/6 = 83.33%（旧报告误写 80%）
-const ANS_2 = { 1: 0, 2: 1, 3: 0, 4: 1, 5: 2, 6: 0 }; // 2/6 = 33.33%
-const ANS_0 = { 1: 1, 2: 2, 3: 0, 4: 1, 5: 2, 6: 0 }; // 0/6
+const PMONTH = '2026-11';                 // 有真实排课表的月份（语文17/数学17/英语17/科学9 天）
+const PAPER = `month-${PMONTH}`;
+const PAPER_10 = 'month-2026-10';         // 5 题小卷，只为本轮「恰好 80%」边界（隔离库夹具）
+const PAPER_09 = 'month-2026-09';         // 无排课表 → PLAN_MISSING
 
 const db = new PGlite();
 
-async function asUser(sub) {
-  await db.exec(`SELECT set_config('request.jwt.claims', '${JSON.stringify({ sub })}', false)`);
-}
-async function asAnon() {
-  await db.exec(`SELECT set_config('request.jwt.claims', '', false)`);
+async function setClaims(sub) {
+  await db.exec(`SELECT set_config('request.jwt.claims', '${JSON.stringify(sub ? { sub } : {})}', false)`);
 }
 async function role(r) {
-  // 每次回到 postgres 再切，避免上一次 SET ROLE 残留
   await db.exec('RESET ROLE;');
   if (r) await db.exec('SET ROLE ' + r + ';');
 }
-async function q(sql, params) {
-  const r = await db.query(sql, params || []);
-  return r.rows;
-}
-async function callRpc(args) {
-  const rows = await q(
-    `SELECT public.r5_child_record_assessment($1,$2,$3,$4,$5::jsonb) AS r`,
-    args);
-  return rows[0].r;
-}
-async function countAssess(kind) {
-  const rows = await q(
-    `SELECT count(*)::int AS n FROM public.growth_learning_records
-      WHERE family_id=$1 AND record_type=$2 AND record_data->>'source'='r5-assessment-rpc'`,
-    [FAMILY, kind === 'monthly' ? 'monthly-exam' : 'makeup-exam']);
-  return rows[0].n;
-}
+const q = async (sql, params) => (await db.query(sql, params || [])).rows;
+const callRpc = async (args) =>
+  (await q(`SELECT public.r5_child_record_assessment($1,$2,$3,$4,$5,$6,$7::jsonb) AS r`, args))[0].r;
+const countAssess = async (type) =>
+  (await q(`SELECT count(*)::int AS n FROM public.growth_learning_records
+             WHERE family_id=$1 AND record_type=$2 AND record_data->>'source'='r5-assessment-rpc'`,
+           [FAMILY, type]))[0].n;
+
+/** 取月测卷某科的答案键数组（数组下标 = 题号-1）。
+ *  答案键只授属主，所以这里临时回属主角色读，读完切回 authenticated（测试夹具需要真键）。 */
+const getKey = async (paper, subject) => {
+  await role(null);
+  const k = (await q(`SELECT public.r5_exam_paper_key($1,$2) AS k`, [paper, subject]))[0].k;
+  await role('authenticated');
+  return k;
+};
+
+/** 按「前 n 题抄正确答案、其余故意选错」生成逐题作答 */
+const answersWithScore = (key, n) => {
+  const out = {};
+  key.forEach((item, i) => {
+    const correct = Number(item.answer);
+    const wrong = correct === 0 ? 1 : 0;
+    out[String(item.q)] = i < n ? correct : wrong;
+  });
+  return out;
+};
 
 try {
-  /* ---------------- 建库：仓库副本 schema + 生产形状的答案键桩 + 候选 SQL（真实执行） ---------------- */
+  /* ------------------------- 建库 ------------------------- */
   await db.exec(read('db/isolated/schema.sql'));
   await db.exec(`
-    -- 生产既有标量工具函数（本轮只读实测原文，逐字复制，保证隔离库与生产同口径）
     CREATE OR REPLACE FUNCTION public.r5_safe_int(p_text text) RETURNS integer
       LANGUAGE plpgsql IMMUTABLE AS $fn$
       BEGIN
@@ -142,197 +132,288 @@ try {
         RETURN p_text::integer;
       EXCEPTION WHEN others THEN RETURN NULL; END;
       $fn$;
-    CREATE TABLE IF NOT EXISTS public.r5_weekly_answer_key_store (
-      paper_week text PRIMARY KEY,
-      key        jsonb NOT NULL
-    );
-    CREATE OR REPLACE FUNCTION public.r5_weekly_answer_key_all() RETURNS jsonb
-      LANGUAGE sql STABLE AS $$
-        SELECT coalesce(jsonb_object_agg(paper_week, key), '{}'::jsonb)
-          FROM public.r5_weekly_answer_key_store $$;
-    CREATE OR REPLACE FUNCTION public.r5_weekly_answer_key(paper_week text) RETURNS jsonb
-      LANGUAGE sql STABLE AS $$ SELECT public.r5_weekly_answer_key_all() -> paper_week $$;
-    -- 生产实测：两支函数 SECURITY INVOKER 且 ACL 只授属主，authenticated/anon 均无 EXECUTE
-    REVOKE ALL ON FUNCTION public.r5_weekly_answer_key_all() FROM PUBLIC;
-    REVOKE ALL ON FUNCTION public.r5_weekly_answer_key_all() FROM anon, authenticated;
-    REVOKE ALL ON FUNCTION public.r5_weekly_answer_key(text) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION public.r5_weekly_answer_key(text) FROM anon, authenticated;
+
+    -- 生产既有身份守卫的桩：语义（会话 JWT + 家庭成员，否则抛错），不是生产原文
+    CREATE OR REPLACE FUNCTION public.r5_assert_member(p_family text, p_require_parent boolean)
+      RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $fn$
+      DECLARE v_uid text := nullif(auth.jwt() ->> 'sub','');
+      BEGIN
+        IF v_uid IS NULL THEN RAISE EXCEPTION 'R5_NOT_AUTHENTICATED'; END IF;
+        IF NOT EXISTS (SELECT 1 FROM public.growth_family_members m
+                        WHERE m.family_id = p_family AND m.user_id = v_uid) THEN
+          RAISE EXCEPTION 'R5_NOT_MEMBER';
+        END IF;
+        RETURN v_uid;
+      END;
+      $fn$;
+    GRANT EXECUTE ON FUNCTION public.r5_assert_member(text, boolean) TO authenticated;
   `);
+
+  // 两份候选 SQL：先注册表，再成绩 RPC（真实执行，不是解析文本）
+  await db.exec(read('db/candidates/20261211_r5_monthly_paper_registry.sql'));
   await db.exec(read('db/candidates/20261211_r5_assessment_rpc.sql'));
-  ok('S1', '候选 SQL 在隔离库内成功执行（建表 + 建函数 + 授权）', true);
+  ok('S1', '两份候选 SQL 在隔离库内成功执行（建表 + 触发器 + 函数 + 授权）', true);
 
-  /* 题卷与证据：全部由 SQL 直接种入（模拟服务端侧数据，不是客户端可写的东西） */
+  /* ------------------------- 种子数据（服务端侧，非客户端可写） ------------------------- */
+  // 1) 2026-11 全月真实课程记录（按排课表逐日逐科），使「完整历史课程资格」成立
+  await db.exec(`
+    INSERT INTO public.growth_learning_records
+      (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+    SELECT 'v6a-ev-'||p.month||'-'||p.subject||'-'||p.day, '${FAMILY}', 'course-attempt',
+           p.subject, NULL,
+           jsonb_build_object('date', p.month||'-'||lpad(p.day::text,2,'0'), 'subject', p.subject),
+           '${MOM}'
+      FROM public.r5_course_month_plan p
+     WHERE p.month = '${PMONTH}';
+  `);
+  // 2) 2026-10 排课表 + 5 题小卷（只为本轮「恰好 80%」边界；隔离库夹具，不进仓库数据）
+  await db.exec(`
+    INSERT INTO public.r5_course_month_plan (month, subject, day)
+    VALUES ('2026-10','ma',1),('2026-10','ma',2),('2026-10','ma',3),('2026-10','ma',4),('2026-10','ma',5);
+    INSERT INTO public.growth_learning_records
+      (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+    SELECT 'v6a-ev-2026-10-ma-'||d, '${FAMILY}', 'course-attempt', 'ma', NULL,
+           jsonb_build_object('date','2026-10-'||lpad(d::text,2,'0'),'subject','ma'), '${MOM}'
+      FROM generate_series(1,5) d;
+  `);
+  const smallKey = [0, 1, 2, 0, 1].map((answer, i) => ({
+    q: i + 1, src: '2026-11-15#1', opt: 3, answer, stem_sha256: 'x', opt_sha256: 'y',
+  }));
   await db.query(
-    `INSERT INTO public.r5_weekly_answer_key_store (paper_week, key) VALUES ($1,$2::jsonb), ($3,$4::jsonb)`,
-    [PAPER_CUR, JSON.stringify(PAPER_KEY('cur')), PAPER_PREV, JSON.stringify(PAPER_KEY('prev'))]);
-  await db.query(
-    `INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
-     VALUES ($1,$2,'course-attempt','ma',NULL,$3::jsonb,$4)`,
-    [`v6a-evidence-${MONTH}`, FAMILY, JSON.stringify({ date: `${MONTH}-05`, subject: 'ma' }), MOM]);
-  // 补测授权的历史日证据（上个月 25 日）
-  await db.query(
-    `INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
-     VALUES ($1,$2,'course-attempt','ma',NULL,$3::jsonb,$4)`,
-    [`v6a-evidence-${prev}-25`, FAMILY, JSON.stringify({ date: `${prev}-25`, subject: 'ma' }), MOM]);
+    `INSERT INTO public.r5_exam_papers (paper_id, kind, month, subject, item_count, answer_key, source_digest)
+     VALUES ($1,'monthly','2026-10','ma',5,$2::jsonb,'fixture')`,
+    [PAPER_10, JSON.stringify(smallKey)]);
+  // 3) 补测授权（候选不提供写入 RPC；属主侧数据）
+  await db.exec(`
+    INSERT INTO public.r5_makeup_grants (grant_id, family_id, subject, source_month, source_day, granted_by)
+    VALUES ('g-11-05','${FAMILY}','ma','${PMONTH}',5,'${MOM}'),
+           ('g-11-12','${FAMILY}','ma','${PMONTH}',12,'${MOM}'),
+           ('g-expired','${FAMILY}','cn','${PMONTH}',7,'${MOM}');
+    UPDATE public.r5_makeup_grants SET expires_at = now() - interval '1 day' WHERE grant_id='g-expired';
+  `);
 
-  /* ---------------- 身份 / 权限 ---------------- */
+  // 4) 两个夹具月测卷：只为测「已登记但无排课表」与「已登记但是未来月」两条分支
+  const fixKey = (n) => Array.from({ length: n }, (_, i) => ({
+    q: i + 1, src: '2026-11-15#1', opt: 3, answer: 0, stem_sha256: 'x', opt_sha256: 'y',
+  }));
+  await db.query(
+    `INSERT INTO public.r5_exam_papers (paper_id, kind, month, subject, item_count, answer_key, source_digest)
+     VALUES ('month-2026-09','monthly','2026-09','ma',2,$1::jsonb,'fixture'),
+            ('month-2027-01','monthly','2027-01','ma',2,$1::jsonb,'fixture')`,
+    [JSON.stringify(fixKey(2))]);
+
+  const keyMa = await getKey(PAPER, 'ma');
+  ok('S2', '月测卷 month-2026-11/ma 从注册表取到 18 题（真实生成物，非桩）',
+    Array.isArray(keyMa) && keyMa.length === 18, Array.isArray(keyMa) ? keyMa.length : typeof keyMa);
+  const A18_FULL = answersWithScore(keyMa, 18);
+  const A18_15 = answersWithScore(keyMa, 15);
+  const A18_14 = answersWithScore(keyMa, 14);
+
+  /* ------------------------- 身份 / 设备（复用生产守卫） ------------------------- */
   await role('authenticated');
-  await asAnon();
-  let r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A1', '未登录（无 claims）→ UNAUTHENTICATED 且零写入',
-    r.status === 'UNAUTHENTICATED' && r.zero_write === true && await countAssess('monthly') === 0, r);
 
-  await asUser(OUTSIDER);
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A2', '非本家庭成员 → FORBIDDEN_FAMILY 且零写入（拒绝跨家庭）',
-    r.status === 'FORBIDDEN_FAMILY' && await countAssess('monthly') === 0, r);
+  await setClaims(null);
+  let r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U1', '未登录 → UNAUTHENTICATED 且零写入',
+    r.status === 'UNAUTHENTICATED' && r.zero_write === true && await countAssess('monthly-exam') === 0, r);
 
-  await asUser(MOM);
-  r = await callRpc([FAMILY, `${MONTH}-29`, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A3', '未在答案键注册表登记的题卷 → UNKNOWN_PAPER（fail-closed，不按 0 分记）',
+  await setClaims(OUTSIDER);
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U2', '非本家庭成员 → FORBIDDEN_FAMILY（走 r5_assert_member），零写入',
+    r.status === 'FORBIDDEN_FAMILY' && r.zero_write === true, r);
+
+  await setClaims(MOM);
+  r = await callRpc([FAMILY, DEV_REVOKED, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U3', '设备已撤销 → DEVICE_REVOKED（复用 r5_device.revoked_at），零写入',
+    r.status === 'DEVICE_REVOKED' && r.zero_write === true, r);
+
+  r = await callRpc([FAMILY, DEV_UNBOUND, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U3b', '设备未绑定本家庭 → DEVICE_REVOKED', r.status === 'DEVICE_REVOKED', r);
+
+  r = await callRpc([FAMILY, 'bad dev', PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U3c', '设备 uid 形状非法 → BAD_DEVICE', r.status === 'BAD_DEVICE', r);
+
+  /* ------------------------- 类型绑定（W→M / 未登记） ------------------------- */
+  r = await callRpc([FAMILY, DEV, '2026-11-15', 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U4', '周测日期 id（2026-11-15）当用测卷交 → BAD_PAPER(not_monthly_namespace)，入口即拒',
+    r.status === 'BAD_PAPER' && r.reason === 'not_monthly_namespace', r);
+
+  r = await callRpc([FAMILY, DEV, 'month-2026-08', 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U5', '未登记的月测卷 → UNKNOWN_PAPER（fail-closed，不按 0 分记）',
     r.status === 'UNKNOWN_PAPER' && r.zero_write === true, r);
 
-  const ans5Minus = { ...ANS_5 }; delete ans5Minus[6];
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ans5Minus)]);
-  ok('A4', '少提交一题 → ANSWER_SET_MISMATCH（不能只交会做的）',
-    r.status === 'ANSWER_SET_MISMATCH' && r.submitted === 5, r);
+  /* ------------------------- 题号严格化 ------------------------- */
+  const dup = { ...A18_FULL };
+  delete dup['18'];
+  dup['018'] = 0;            // '018' 顶替 '18'：数量仍是 18，但题号不是规范十进制
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(dup)]);
+  ok('U6', "题号 '018' 顶替 '18'（数量凑够 18）→ ANSWER_SET_MISMATCH(non_canonical)",
+    r.status === 'ANSWER_SET_MISMATCH' && /non_canonical/.test(String(r.reason)), r);
 
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify({ ...ANS_5, 7: 0 })]);
-  ok('A5', '多一个未知题号 → ANSWER_SET_MISMATCH', r.status === 'ANSWER_SET_MISMATCH', r);
+  const miss = { ...A18_FULL };
+  delete miss['6'];
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(miss)]);
+  ok('U7', '少一题 → ANSWER_SET_MISMATCH（不能只交会做的）',
+    r.status === 'ANSWER_SET_MISMATCH' && r.submitted === 17, r);
 
-  /* ---------------- 服务端算分（本轮核心：不信任客户端） ---------------- */
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ANS_0)]);
-  ok('A6', '全错也落库（首次未达标可存），correct=0 / passed=false',
-    r.status === 'RECORDED' && r.correct === 0 && r.passed === false && r.score === 0, r);
-  ok('A6b', '落库行的 learning_day 为 NULL（月测不是第 N 日）',
-    (await q(`SELECT learning_day FROM public.growth_learning_records WHERE record_id=$1`, [r.record_id]))[0].learning_day === null);
+  const extra = { ...A18_FULL, 19: 0 };
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(extra)]);
+  ok('U8', '多一个未知题号 19 → ANSWER_SET_MISMATCH', r.status === 'ANSWER_SET_MISMATCH', r);
 
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A7', '5/6 → 服务端算出 83.33 且 passed（不是 80.00）',
-    r.status === 'RECORDED' && r.correct === 5 && r.total === 6 && r.score === 83.33 && r.passed === true, r);
+  /* ------------------------- 服务端算分 / 整数 80% ------------------------- */
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U9', '18/18 → RECORDED，score=100，passed=true',
+    r.status === 'RECORDED' && r.correct === 18 && r.total === 18 && r.score === 100 && r.passed === true, r);
+  ok('U9b', '落库行 learning_day 为 NULL（月测不是第 N 日）',
+    (await q(`SELECT learning_day FROM public.growth_learning_records WHERE record_id=$1`, [r.record_id]))
+      [0].learning_day === null);
 
-  const before = await countAssess('monthly');
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A8', '同一份卷重放 → ALREADY_RECORDED，行数不增（幂等）',
-    r.status === 'ALREADY_RECORDED' && await countAssess('monthly') === before, r);
+  const scoreId = r.record_id;
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U10', '同卷重放 → ALREADY_RECORDED，行数不增（幂等）',
+    r.status === 'ALREADY_RECORDED' && r.record_id === scoreId, r);
 
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ANS_2)]);
-  ok('A9', '更低分 2/6 落库但不降级：best_score 仍 83.33',
-    r.status === 'RECORDED' && r.score === 33.33 && r.best_score === 83.33, r);
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_15)]);
+  ok('U11', '15/18 = 83.33% → passed=true（整数 15*100 >= 18*80 成立）',
+    r.status === 'RECORDED' && r.correct === 15 && r.score === 83.33 && r.passed === true, r);
+
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_14)]);
+  ok('U12', '14/18 = 77.78% → passed=false（不四舍五入成达标）',
+    r.status === 'RECORDED' && r.correct === 14 && r.score === 77.78 && r.passed === false, r);
+
+  // 恰好 80% 的边界：5 题卷 4/5
+  const smallKeyLive = await getKey(PAPER_10, 'ma');
+  const A5_4 = answersWithScore(smallKeyLive, 4);
+  r = await callRpc([FAMILY, DEV, PAPER_10, 'ma', 'monthly', null, JSON.stringify(A5_4)]);
+  ok('U13', '4/5 = 80.00% → passed=true（整数比较的边界：恰好达标）',
+    r.status === 'RECORDED' && r.correct === 4 && r.score === 80 && r.passed === true, r);
+
+  const A5_3 = answersWithScore(smallKeyLive, 3);
+  r = await callRpc([FAMILY, DEV, PAPER_10, 'ma', 'monthly', null, JSON.stringify(A5_3)]);
+  ok('U13b', '3/5 = 60% → passed=false 但仍落库（首次未达标可存）',
+    r.status === 'RECORDED' && r.correct === 3 && r.passed === false, r);
 
   const best = await q(`SELECT public.r5_child_assessment_best($1,$2,$3,$4) AS r`,
-    [FAMILY, MONTH, 'ma', 'monthly']);
-  ok('A10', '回读：attempts=3、best=83.33（跨设备明细含未达标）',
-    best[0].r.status === 'OK' && best[0].r.attempts === 3 && Number(best[0].r.best.score) === 83.33, best[0].r);
+    [FAMILY, PMONTH, 'ma', 'monthly']);
+  ok('U14', '回读：best 取最高分（100），attempts ≥ 3（含未达标）',
+    best[0].r.status === 'OK' && best[0].r.attempts >= 3 && Number(best[0].r.best.score) === 100, best[0].r);
 
-  /* ---------------- 补测：独立授权通道 + 授权月份绑定 ---------------- */
-  r = await callRpc([FAMILY, PAPER_PREV, 'ma', 'makeup', JSON.stringify(ANS_5)]);
-  ok('A11', '补测无授权行 → MAKEUP_NOT_GRANTED 且零写入',
-    r.status === 'MAKEUP_NOT_GRANTED' && await countAssess('makeup') === 0, r);
-
-  // 授权行属于服务端/属主侧数据（候选不提供写入 RPC），因此种数据必须回到属主角色再做
+  /* ------------------------- 证据按科目 + 完整课程资格 ------------------------- */
   await role(null);
-  await db.query(
-    `INSERT INTO public.r5_makeup_grants (grant_id, family_id, subject, source_month, source_day, granted_by, expires_at)
-     VALUES ('g-expired',$1,'ma',$2,25,$3, now() - interval '1 day')`, [FAMILY, prev, MOM]);
+  await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id = 'v6a-ev-2026-11-ma-10'`);
   await role('authenticated');
-  r = await callRpc([FAMILY, PAPER_PREV, 'ma', 'makeup', JSON.stringify(ANS_5)]);
-  ok('A12', '授权已过期 → MAKEUP_GRANT_EXPIRED', r.status === 'MAKEUP_GRANT_EXPIRED', r);
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U15', '少 1 个排课日 → MONTH_NOT_QUALIFIED(COURSE_INCOMPLETE) + missing_days 含 10',
+    r.status === 'MONTH_NOT_QUALIFIED' && r.reason === 'COURSE_INCOMPLETE'
+      && JSON.stringify(r.missing_days).includes('10') && r.zero_write === true, r);
 
   await role(null);
-  await db.query(`UPDATE public.r5_makeup_grants SET expires_at = now() + interval '10 days' WHERE grant_id='g-expired'`);
-  await db.query(`DELETE FROM public.growth_learning_records WHERE record_id=$1`, [`v6a-evidence-${prev}-25`]);
+  await db.exec(`INSERT INTO public.growth_learning_records
+    (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+    VALUES ('v6a-ev-2026-11-ma-10','${FAMILY}','course-attempt','ma',NULL,
+            '{"date":"2026-11-10","subject":"ma"}'::jsonb,'${MOM}')`);
   await role('authenticated');
-  r = await callRpc([FAMILY, PAPER_PREV, 'ma', 'makeup', JSON.stringify(ANS_5)]);
-  ok('A13', '授权有效但历史日无作答证据 → EVIDENCE_MISSING 且零写入',
-    r.status === 'EVIDENCE_MISSING' && await countAssess('makeup') === 0, r);
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]);
+  ok('U15b', '补回该日课后恢复合格（RECORDED / ALREADY_RECORDED）',
+    r.status === 'RECORDED' || r.status === 'ALREADY_RECORDED', r);
 
-  // 授权只覆盖写明的那一个月：拿历史月授权交当月卷一律拒（新增，锁住「授权月份绑定」）
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'makeup', JSON.stringify(ANS_5)]);
-  ok('A13b', '授权月份 ≠ 题卷月份 → MAKEUP_GRANT_MONTH_MISMATCH 且零写入',
-    r.status === 'MAKEUP_GRANT_MONTH_MISMATCH' && await countAssess('makeup') === 0, r);
-
+  // 证据按科目：语文卷只认语文课记录；数学记录不能替语文背书
+  const keyCn = await getKey(PAPER, 'cn');
+  const A18_CN = answersWithScore(keyCn, 18);
   await role(null);
-  await db.query(
-    `INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
-     VALUES ($1,$2,'course-attempt','ma',NULL,$3::jsonb,$4)`,
-    [`v6a-evidence-${prev}-25`, FAMILY, JSON.stringify({ date: `${prev}-25`, subject: 'ma' }), MOM]);
+  await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id LIKE 'v6a-ev-2026-11-cn-%'`);
   await role('authenticated');
-  r = await callRpc([FAMILY, PAPER_PREV, 'ma', 'makeup', JSON.stringify(ANS_5)]);
-  ok('A14', '授权有效 + 历史证据齐 → RECORDED（record_type=makeup-exam）',
-    r.status === 'RECORDED' && r.grant_id === 'g-expired' &&
-    (await q(`SELECT record_type FROM public.growth_learning_records WHERE record_id=$1`, [r.record_id]))[0].record_type === 'makeup-exam', r);
+  r = await callRpc([FAMILY, DEV, PAPER, 'cn', 'monthly', null, JSON.stringify(A18_CN)]);
+  ok('U16', '语文课记录全删、数学记录仍在 → 语文月测被拒（证据按科目，不被别科背书）',
+    r.status === 'MONTH_NOT_QUALIFIED' && r.reason === 'COURSE_INCOMPLETE' && r.zero_write === true, r);
 
-  /* ---------------- 月份资格 / 权限边界 ---------------- */
-  // SUPERVISOR-2116：跨月月测不得只允许当前自然月 —— 历史月按「已批准历史课程资格」自动判定
-  r = await callRpc([FAMILY, PAPER_PREV, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A15a', '上月题卷 + 该月有真实课程记录 → 自动资格成立，月测放行（RECORDED，record_type=monthly-exam）',
-    r.status === 'RECORDED' && r.month === prev &&
-    (await q(`SELECT record_type FROM public.growth_learning_records WHERE record_id=$1`, [r.record_id]))[0].record_type === 'monthly-exam',
-    r);
+  // 无排课计划的月份 → PLAN_MISSING（12 月课表缺的真实形态）
+  const A2 = { 1: 0, 2: 0 };
+  r = await callRpc([FAMILY, DEV, PAPER_09, 'ma', 'monthly', null, JSON.stringify(A2)]);
+  ok('U17', '该月无排课计划 → MONTH_NOT_QUALIFIED(PLAN_MISSING)，fail-closed 不静默放行',
+    r.status === 'MONTH_NOT_QUALIFIED' && r.reason === 'PLAN_MISSING', r);
 
-  // 更早的月、该家庭一条课程记录都没有 → 不能凭空往前交卷（自动资格不成立，且不需要家长手工审批）
-  const far = (() => { const [y, m] = MONTH.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 - 3, 1)); return d.toISOString().slice(0, 7); })();
-  await role(null);
-  await db.query(`INSERT INTO public.r5_weekly_answer_key_store (paper_week, key) VALUES ($1,$2::jsonb)`,
-    [`${far}-28`, JSON.stringify({ ma: keyRows('far') })]);
-  await role('authenticated');
-  r = await callRpc([FAMILY, `${far}-28`, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A15b', '无课程历史的历史月 → MONTH_NOT_QUALIFIED + reason=NO_COURSE_HISTORY 且零写入',
-    r.status === 'MONTH_NOT_QUALIFIED' && r.reason === 'NO_COURSE_HISTORY' && r.zero_write === true, r);
-
-  // 未来月一律拒（资格函数与 RPC 双层都挡）
-  const next = (() => { const [y, m] = MONTH.split('-').map(Number); const d = new Date(Date.UTC(y, m, 1)); return d.toISOString().slice(0, 7); })();
-  r = await callRpc([FAMILY, `${next}-25`, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A15c', '未来月题卷 → MONTH_NOT_CURRENT + reason=FUTURE_MONTH（没有「提前交下月卷」的口子）',
+  // 未来月
+  const nextMonth = (() => {
+    const d = new Date(Date.UTC(2027, 0, 1));          // 2027-01
+    return d.toISOString().slice(0, 7);
+  })();
+  r = await callRpc([FAMILY, DEV, `month-${nextMonth}`, 'ma', 'monthly', null, JSON.stringify(A2)]);
+  ok('U18', '未来月 → MONTH_NOT_CURRENT(FUTURE_MONTH)，零写入',
     r.status === 'MONTH_NOT_CURRENT' && r.reason === 'FUTURE_MONTH' && r.zero_write === true, r);
 
-  // 资格函数本身只授内部调用：authenticated 直接查也拒
-  let qualDenied = false;
-  try { await q(`SELECT public.r5_month_course_qualification($1,$2) AS r`, [FAMILY, prev]); }
-  catch (e) { qualDenied = /permission denied/i.test(String(e.message)); }
-  ok('A15d', 'authenticated 直接调资格函数被拒（不暴露「某月算不算有资格」的探测口）', qualDenied);
+  /* ------------------------- 补测：授权 / 原课程日隔离 ------------------------- */
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 5, JSON.stringify(A18_FULL)]);
+  ok('U19', '补测有效授权 + 当日证据 → RECORDED，行 id 含 -d05（原课程日）',
+    r.status === 'RECORDED' && /-d05-/.test(r.record_id), r);
 
+  const id05 = r.record_id;
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 5, JSON.stringify(A18_FULL)]);
+  ok('U20', '同一授权日同分重放 → ALREADY_RECORDED（幂等），不新增行',
+    r.status === 'ALREADY_RECORDED' && r.record_id === id05, r);
 
-  // 客户端直插：authenticated 只有 SELECT，必须被拒（这是 P1 的原始阻塞）
+  // 换一个历史日（12 日）同科同分：id 必须不同，不能被前一条吞掉
+  await role(null);
+  await db.exec(`INSERT INTO public.growth_learning_records
+    (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+    VALUES ('v6a-ev-2026-11-ma-12','${FAMILY}','course-attempt','ma',NULL,
+            '{"date":"2026-11-12","subject":"ma"}'::jsonb,'${MOM}')
+    ON CONFLICT (record_id) DO NOTHING`);
+  await role('authenticated');
+  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 12, JSON.stringify(A18_FULL)]);
+  ok('U21', '另一历史日（12 日）同科同分 → 新行（-d12-），不被 5 日那条吞掉',
+    r.status === 'RECORDED' && /-d12-/.test(r.record_id) && r.record_id !== id05, r);
+
+  r = await callRpc([FAMILY, DEV, PAPER, 'en', 'makeup', 5, JSON.stringify(A18_FULL)]);
+  ok('U22', '补测无该科授权 → MAKEUP_NOT_GRANTED，零写入',
+    r.status === 'MAKEUP_NOT_GRANTED' && r.zero_write === true, r);
+
+  r = await callRpc([FAMILY, DEV, PAPER, 'cn', 'makeup', 7, JSON.stringify(A18_FULL)]);
+  ok('U23', '补测授权已过期 → MAKEUP_GRANT_EXPIRED', r.status === 'MAKEUP_GRANT_EXPIRED', r);
+
+  // 授权月份绑定：拿 11 月授权交 10 月卷 → 已按月份过滤，不会命中
+  r = await callRpc([FAMILY, DEV, PAPER_10, 'ma', 'makeup', 5, JSON.stringify(A5_4)]);
+  ok('U24', '授权月份（11）≠ 题卷月份（10）→ MAKEUP_NOT_GRANTED（不会拿别月授权顶替）',
+    r.status === 'MAKEUP_NOT_GRANTED', r);
+
+  /* ------------------------- 权限边界 ------------------------- */
   let denied = false;
   try {
-    await db.query(`INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+    await db.query(`INSERT INTO public.growth_learning_records
+      (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
       VALUES ('v6-client-forged',$1,'monthly-exam','ma',NULL,'{"score":100}'::jsonb,$2)`, [FAMILY, MOM]);
   } catch (e) { denied = /permission denied/i.test(String(e.message)); }
-  ok('A16', 'authenticated 直插记录表被拒（客户端无法绕过 RPC 伪造满分）', denied);
+  ok('U25', 'authenticated 直插记录表被拒（客户端无法绕过 RPC 伪造满分）', denied);
 
-  // 答案键不外泄：生产实测两支 key 函数对 authenticated/anon 均无 EXECUTE，这里同样断言
   let keyDenied = false;
-  try { await q(`SELECT public.r5_weekly_answer_key($1) AS k`, [PAPER_CUR]); }
+  try { await q(`SELECT public.r5_exam_paper_key($1,'ma') AS k`, [PAPER]); }
   catch (e) { keyDenied = /permission denied/i.test(String(e.message)); }
-  ok('A17', 'authenticated 调答案键函数被拒（答案键不通过任何路径返回）', keyDenied);
+  ok('U26', 'authenticated 调月测答案键函数被拒（答案键不经客户端路径泄露）', keyDenied);
 
-  // 无证据时不落库
-  await role(null);
-  await db.query(`DELETE FROM public.growth_learning_records WHERE record_id=$1`, [`v6a-evidence-${MONTH}`]);
-  await role('authenticated');
-  const n0 = await countAssess('monthly');
-  r = await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify({ ...ANS_5, 1: 1 })]);
-  ok('A18', '无当月作答证据 → EVIDENCE_MISSING 且行数不变',
-    r.status === 'EVIDENCE_MISSING' && await countAssess('monthly') === n0, r);
+  let qualDenied = false;
+  try { await q(`SELECT public.r5_month_course_qualification($1,$2,'ma') AS r`, [FAMILY, PMONTH]); }
+  catch (e) { qualDenied = /permission denied/i.test(String(e.message)); }
+  ok('U27', 'authenticated 直接调资格函数被拒（不暴露「某月算不算合格」的探测口）', qualDenied);
 
-  // anon 不能调 RPC
+  let paperReadDenied = false;
+  try { await q(`SELECT count(*) FROM public.r5_exam_papers`); }
+  catch (e) { paperReadDenied = /permission denied/i.test(String(e.message)); }
+  ok('U28', 'authenticated 不能 SELECT r5_exam_papers（表只对 service_role 开 SELECT）', paperReadDenied);
+
   await role('anon');
   let anonDenied = false;
-  try { await callRpc([FAMILY, PAPER_CUR, 'ma', 'monthly', JSON.stringify(ANS_5)]); }
+  try { await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A18_FULL)]); }
   catch (e) { anonDenied = /permission denied/i.test(String(e.message)); }
-  ok('A19', 'anon 调 RPC 被拒（EXECUTE 只授 authenticated）', anonDenied);
+  ok('U29', 'anon 调 RPC 被拒（EXECUTE 只授 authenticated）', anonDenied);
 
   await role(null);
-  /* ---------------- 行数上界 ---------------- */
   const rowsN = await q(`SELECT count(*)::int AS n FROM public.growth_learning_records
-     WHERE family_id=$1 AND record_type='monthly-exam'`, [FAMILY]);
-  ok('A20', '行数有界：monthly 只落「答对数」不同的行（≤ 总题数+1）', rowsN[0].n <= 7, rowsN[0]);
+     WHERE family_id=$1 AND record_type IN ('monthly-exam','makeup-exam')`, [FAMILY]);
+  ok('U30', '行数有界（只落「答对数」不同的行）', rowsN[0].n <= 40, rowsN[0]);
 } catch (e) {
   fail++;
   fails.push('EXCEPTION ' + ((e && e.stack) || e));
-  console.log('EXCEPTION: ' + ((e && e.message) || e));
+  console.log('EXCEPTION: ' + ((e && e.stack) || e));
 }
 
 console.log('\n=== 汇总：' + pass + ' PASS / ' + fail + ' FAIL ===');

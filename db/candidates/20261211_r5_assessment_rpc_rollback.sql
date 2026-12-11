@@ -5,8 +5,14 @@
 -- DROP TABLE 段：那些行是孩子的真实成绩，删了不可恢复。生产撤功能只需要执行第一段（DROP 函数），
 -- 补测授权表留在库里、保持 RLS + 收权，不产生任何副作用。
 --
--- 2026-12-11 修订：候选已改为复用生产既有答案键函数 `r5_weekly_answer_key(_all)`，
--- **不再新建 r5_exam_papers 表**，因此回滚清单从 2 表降为 1 表（仅 r5_makeup_grants）。
+-- 2026-12-11 第二轮修订（SUPERVISOR-2213）：候选改读**独立月测注册表**
+-- `r5_exam_papers` / `r5_exam_paper_key()` / `r5_course_month_plan`，
+-- 这三样由**另一份文件** `20261211_r5_monthly_paper_registry.sql` 负责，
+-- 其回滚见 `20261211_r5_monthly_paper_registry_rollback.sql`。
+-- 本文件只回滚成绩 RPC 与其授权表；**生产既有周测答案键函数仍未改、无需回滚**。
+--
+-- 顺序建议：先回滚本文件（撤 RPC）→ 再回滚注册表（撤表/函数）。
+-- 反过来会让 RPC 在「注册表已删」的状态下短暂报错（不会写错数据，只是 UNKNOWN_PAPER）。
 --
 -- 回滚后：客户端 `assessment-client` 会收到 404（RPC 不存在）→ 明确失败，不写任何东西；
 -- monthly/makeup 的旧直插路径在正式库仍然无权限（生产只授 SELECT），不会因为回滚而"悄悄恢复"。
@@ -18,8 +24,11 @@ BEGIN;
 -- 第一段（生产也安全）：只撤函数，数据与配置表保留
 -- ---------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS public.r5_child_assessment_best(text, text, text, text);
+-- 两个签名都删（上一轮的 5 参版本 + 本轮的 6 参带设备版本），避免残留可调用旧逻辑
+DROP FUNCTION IF EXISTS public.r5_child_record_assessment(text, text, text, text, text, jsonb);
 DROP FUNCTION IF EXISTS public.r5_child_record_assessment(text, text, text, text, jsonb);
--- 跨月月测资格判定（SUPERVISOR-2116 新增；只读函数，删掉即回到「只收当月卷」的旧行为）
+-- 跨月/当月月测资格判定（SUPERVISOR-2116/2213；只读函数）
+DROP FUNCTION IF EXISTS public.r5_month_course_qualification(text, text, text);
 DROP FUNCTION IF EXISTS public.r5_month_course_qualification(text, text);
 
 -- 函数已删，授权表对 anon/authenticated 仍然收权且无策略；若确认不再需要，再执行第二段。
@@ -40,6 +49,9 @@ COMMIT;
 -- 回滚影响清单（逐项，避免"承诺无后果"）：
 --   · 函数：2 个（读/写各一）→ DROP 后客户端立即 fail-closed；
 --   · 表：1 张（补测授权）→ 第一段保留；第二段删除会丢授权行；
+--   · 本轮新增依赖（另一份文件，需**单独**回滚）：`r5_exam_papers`（月测注册表）、
+--     `r5_exam_paper_key(text,text)`、`r5_course_month_plan`（排课日表）、
+--     `r5_exam_papers_validate()`（触发器函数）。它们**不含任何孩子数据**，只含题库/课表元数据。
 --   · 生产既有对象：`r5_weekly_answer_key_all()` / `r5_weekly_answer_key(text)`、
 --     `r5_weekly_assessment_upload/status`、`r5_safe_int` **一个字节未改**（候选只读不写）；
 --   · 记录行：**不由本回滚删除**。`v6-assess-*` 行属于成绩数据，

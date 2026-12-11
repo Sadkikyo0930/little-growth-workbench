@@ -53,6 +53,22 @@
 --     `REVOKE ALL ... FROM PUBLIC, anon`，只 `GRANT EXECUTE ... TO authenticated`。
 --     `r5_makeup_grants` 开 RLS 且**不建策略**、对 anon/authenticated 全部收权。
 --
+-- ★ 2026-12-11 第二轮修正（对应 SUPERVISOR-2213 `7623200409` 的五条硬要求）：
+--   ① **月测答案键独立命名空间 / 类型绑定**：不再读周测注册表 `r5_weekly_answer_key()`，
+--      改读 `public.r5_exam_paper_key(p_paper, p_subject)`（表 `r5_exam_papers`，id 只能是
+--      `month-YYYY-MM`，kind 只能是 'monthly'）。周测日期 id 在这里一律 `BAD_PAPER`
+--      → 「周测卷当用测卷交」在入口被拒；周测路径一行未改 → 「月测卷当周测交」也不可能。
+--   ② **题号严格化**：键必须是**规范十进制** 1..N（`'01'` 拒），且去重后正好 N 个；
+--      原实现只查 `r5_safe_int` 范围，`'1'` 与 `'01'` 会被算成两题互相顶替。
+--   ③ **证据按科目 + 完整历史课程资格**：证据行必须同科（原实现只查同月任意科）；
+--      资格判定改成按科目比对**真实排课日覆盖**（`r5_course_month_plan`），缺该月计划 → `PLAN_MISSING`
+--      fail-closed，不静默放行、也不新增人工审批。
+--   ④ **补测行 id 带原课程日**：`v6-assess-makeup-<家庭>-<原月>-<科>-d<原日>-<对>of<总>`，
+--      不同历史日同科同分不再撞同一主键被静默吞掉。
+--   ⑤ **复用生产身份/设备撤销守卫 + 整数 80%**：身份走既有 `r5_assert_member()`，
+--      设备走既有 `r5_device`（绑本家庭 + `revoked_at IS NULL`）；达标判定改
+--      `correct*100 >= total*80` 整数比较，不经浮点/小数舍入。
+--
 -- ★ 部署前置条件（未满足即不得上线，不是建议）：
 --   C1 本函数必须由 `r5_weekly_answer_key_all()` 的属主角色创建：该函数与 `_all()` 均为
 --      SECURITY **INVOKER** 且 ACL 只授属主（实测 authenticated/anon 均无 EXECUTE），
@@ -113,8 +129,9 @@ COMMENT ON TABLE public.r5_makeup_grants IS
 --   本函数 **只读**，不写任何行。
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.r5_month_course_qualification(
-  p_family text,
-  p_month  text
+  p_family  text,
+  p_month   text,
+  p_subject text
 ) RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -123,65 +140,90 @@ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_now_month text := to_char((now() AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM');
-  v_rows      int := 0;
-  v_days      int := 0;
-  v_subjects  int := 0;
+  v_scheduled int  := 0;
+  v_covered   int  := 0;
+  v_missing_n int  := 0;
+  v_missing   jsonb := '[]'::jsonb;
 BEGIN
   IF p_family IS NULL OR p_family = '' THEN
     RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_FAMILY');
   END IF;
-  IF p_month IS NULL OR p_month !~ '^[0-9]{4}-[0-9]{2}$' THEN
+  IF p_month IS NULL OR p_month !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' THEN
     RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_MONTH');
+  END IF;
+  IF p_subject IS NULL OR p_subject NOT IN ('cn','ma','en','sc') THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_SUBJECT');
   END IF;
   IF p_month > v_now_month THEN
     RETURN jsonb_build_object('qualified', false, 'reason', 'FUTURE_MONTH',
       'server_month', v_now_month, 'month', p_month);
   END IF;
 
+  -- ① 该月该科的真实排课日（缺计划 = 没有可核对的「完整课程」，fail-closed）
+  SELECT count(*) INTO v_scheduled
+    FROM public.r5_course_month_plan p
+   WHERE p.month = p_month AND p.subject = p_subject;
+  IF v_scheduled = 0 THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'PLAN_MISSING',
+      'month', p_month, 'subject', p_subject, 'server_month', v_now_month);
+  END IF;
+
+  -- ② 该月该科**真实课程记录**覆盖到的排课日
+  --    记录归属月/日的解析顺序：record_data.date（'YYYY-MM-DD' 或跨月键 'YYYY-MM:dd'）
+  --    → 退化用 created_at 的北京月 + learning_day(1..31)。不做猜测，解析不出来就不计入。
+  -- 注意：CTE 的作用域只在本条语句内，所以「已覆盖日数」与「缺失日清单」
+  -- 必须在**同一条** SQL 里算完（分成两条会在第二条报 relation "scoped" does not exist）。
   WITH scoped AS (
     SELECT
       CASE
         WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
           THEN left(r.record_data ->> 'date', 7)
-        WHEN r.learning_day BETWEEN 1 AND 30
+        WHEN r.learning_day BETWEEN 1 AND 31
           THEN to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM')
         ELSE NULL
       END AS m,
       CASE
         WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
           THEN (regexp_replace(r.record_data ->> 'date', '^[0-9]{4}-[0-9]{2}[-:]', ''))::int
-        WHEN r.learning_day BETWEEN 1 AND 30 THEN r.learning_day
+        WHEN r.learning_day BETWEEN 1 AND 31 THEN r.learning_day
         ELSE NULL
-      END AS d,
-      coalesce(r.subject, '') AS s
+      END AS d
       FROM public.growth_learning_records r
      WHERE r.family_id = p_family
        AND r.record_type IN ('course-attempt', 'answer')
+       AND r.subject = p_subject
+  ), plan AS (
+    SELECT p.day FROM public.r5_course_month_plan p
+     WHERE p.month = p_month AND p.subject = p_subject
   )
-  SELECT count(*),
-         count(DISTINCT d) FILTER (WHERE d BETWEEN 1 AND 30),
-         count(DISTINCT s) FILTER (WHERE s <> '')
-    INTO v_rows, v_days, v_subjects
-    FROM scoped
-   WHERE m = p_month;
+  SELECT
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM scoped s WHERE s.m = p_month AND s.d = plan.day)),
+    count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM scoped s WHERE s.m = p_month AND s.d = plan.day)),
+    coalesce(jsonb_agg(plan.day ORDER BY plan.day)
+             FILTER (WHERE NOT EXISTS (SELECT 1 FROM scoped s WHERE s.m = p_month AND s.d = plan.day)),
+             '[]'::jsonb)
+    INTO v_covered, v_missing_n, v_missing
+    FROM plan;
 
-  IF v_rows = 0 THEN
-    RETURN jsonb_build_object('qualified', false, 'reason', 'NO_COURSE_HISTORY',
-      'month', p_month, 'rows', 0);
+  IF v_covered < v_scheduled THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'COURSE_INCOMPLETE',
+      'month', p_month, 'subject', p_subject, 'server_month', v_now_month,
+      'scheduled_days', v_scheduled, 'covered_days', v_covered, 'missing_days', v_missing);
   END IF;
 
   RETURN jsonb_build_object(
     'qualified', true, 'reason', 'COURSE_HISTORY_OK',
-    'month', p_month, 'server_month', v_now_month,
-    'rows', v_rows, 'covered_days', v_days, 'subjects', v_subjects);
+    'month', p_month, 'subject', p_subject, 'server_month', v_now_month,
+    'scheduled_days', v_scheduled, 'covered_days', v_covered);
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.r5_month_course_qualification(text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.r5_month_course_qualification(text, text) FROM anon, authenticated;
+REVOKE ALL ON FUNCTION public.r5_month_course_qualification(text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.r5_month_course_qualification(text, text, text) FROM anon, authenticated;
 
-COMMENT ON FUNCTION public.r5_month_course_qualification(text, text) IS
-  '跨月月测的历史课程资格自动判定（只读）：该月必须有真实课程记录；未来月一律不合格。'
+COMMENT ON FUNCTION public.r5_month_course_qualification(text, text, text) IS
+  '月测「完整历史课程资格」按科目判定（只读）：该科该月排课日必须全部有同科真实课程记录；'
+  '缺计划 → PLAN_MISSING；缺课日 → COURSE_INCOMPLETE（带 missing_days）。'
   '仅供 SECURITY DEFINER 的成绩 RPC 内部调用，不授权 authenticated/anon 直接查询。';
 
 -- ---------------------------------------------------------------------------
@@ -189,9 +231,11 @@ COMMENT ON FUNCTION public.r5_month_course_qualification(text, text) IS
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.r5_child_record_assessment(
   p_family  text,
+  p_device  text,
   p_paper   text,
   p_subject text,
   p_kind    text,
+  p_source_day integer,      -- 补测必填（原课程日 1..31）；月测必须 NULL
   p_answers jsonb
 ) RETURNS jsonb
 LANGUAGE plpgsql
@@ -201,7 +245,6 @@ AS $function$
 DECLARE
   v_uid         text;
   v_role        text;
-  v_paper_date  date;
   v_paper_month text;
   v_now_month   text := to_char((now() AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM');
   v_gate        numeric := 0.8;             -- 80% 达标线写死，不从入参取
@@ -235,26 +278,44 @@ BEGIN
     RETURN jsonb_build_object('status', 'BAD_FAMILY', 'zero_write', true);
   END IF;
 
-  -- ▼ 2. 家庭成员资格 + 拒绝跨家庭（任何读答案键/写记录之前）
+  -- ▼ 2. 复用**生产既有**身份守卫 r5_assert_member（会话 JWT + 家庭成员，跨家庭抛错）；
+  --     不另写一套成员判定。守卫抛错捕获成 jsonb 状态，仍然在任何写之前返回。
+  BEGIN
+    PERFORM public.r5_assert_member(p_family, false);
+  EXCEPTION WHEN others THEN
+    RETURN jsonb_build_object('status', 'FORBIDDEN_FAMILY',
+      'reason', 'r5_assert_member_rejected', 'sqlstate', SQLSTATE, 'zero_write', true);
+  END;
+
   SELECT m.member_role INTO v_role
     FROM public.growth_family_members m
    WHERE m.family_id = p_family
      AND m.user_id = v_uid;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('status', 'FORBIDDEN_FAMILY', 'zero_write', true);
+
+  -- ▼ 2b. 复用**生产既有**设备撤销守卫：设备必须绑定在本家庭且 revoked_at IS NULL。
+  --      设备不是认证凭证（身份永远来自 JWT），这里只做纵深防御与审计。
+  IF p_device IS NULL OR p_device !~ '^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$' THEN
+    RETURN jsonb_build_object('status', 'BAD_DEVICE', 'zero_write', true);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.r5_device d
+     WHERE d.device_uid = p_device
+       AND d.family_id = p_family
+       AND d.revoked_at IS NULL
+  ) THEN
+    RETURN jsonb_build_object('status', 'DEVICE_REVOKED',
+      'device', p_device, 'zero_write', true);
   END IF;
 
-  -- ▼ 3. 题卷 id 形状（生产题卷 id 就是日期字符串）+ 科目 + 类型
-  IF p_paper IS NULL OR p_paper !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN
-    RETURN jsonb_build_object('status', 'BAD_PAPER', 'zero_write', true);
+  -- ▼ 3. 题卷 id：**只认独立月测命名空间** month-YYYY-MM。
+  --     周测的日期 id（如 2026-11-15）在这里直接 BAD_PAPER —— 「周测卷当用测卷交」入口即拒，
+  --     不依赖后面的月份/资格判断（纵深：即使月份恰好相同也进不来）。
+  IF p_paper IS NULL OR p_paper !~ '^month-[0-9]{4}-(0[1-9]|1[0-2])$' THEN
+    RETURN jsonb_build_object('status', 'BAD_PAPER',
+      'reason', 'not_monthly_namespace', 'zero_write', true);
   END IF;
-  BEGIN
-    v_paper_date := p_paper::date;
-  EXCEPTION WHEN others THEN
-    RETURN jsonb_build_object('status', 'BAD_PAPER', 'reason', 'not_a_date', 'zero_write', true);
-  END;
-  -- 月份只由题卷推导：客户端无法用「另一个月的题卷 + 声称的月份」绕开月份闸门
-  v_paper_month := to_char(v_paper_date, 'YYYY-MM');
+  -- 月份只由题卷 id 推导：客户端无法用「另一个月的题卷 + 声称的月份」绕开月份闸门
+  v_paper_month := substr(p_paper, 7);
 
   IF p_subject IS NULL OR p_subject NOT IN ('cn', 'ma', 'en', 'sc') THEN
     RETURN jsonb_build_object('status', 'BAD_SUBJECT', 'zero_write', true);
@@ -263,61 +324,69 @@ BEGIN
     RETURN jsonb_build_object('status', 'BAD_KIND', 'zero_write', true);
   END IF;
 
-  -- ▼ 4. 月份/资格：
-  --     月测：题卷当月（现行行为）或**历史月且自动资格成立**（SUPERVISOR-2116）；未来月一律拒。
+  -- ▼ 4. 题卷存在性：只认**月测注册表**（r5_exam_papers / month-YYYY-MM）。
+  --     未登记一律 UNKNOWN_PAPER（不按 0 分记）；周测注册表与本表不相交，
+  --     所以「周测卷当用测卷交」在这里必然查不到键（第二道纵深）。
+  --     先判题卷存在再看资格：否则任意月份都会先暴露「该月排课/覆盖」统计，
+  --     而且未登记卷的报错会变成 PLAN_MISSING/COURSE_INCOMPLETE（误导性状态）。
+  v_key := public.r5_exam_paper_key(p_paper, p_subject);
+  IF v_key IS NULL OR jsonb_typeof(v_key) <> 'array' THEN
+    RETURN jsonb_build_object('status', 'UNKNOWN_PAPER',
+      'paper', p_paper, 'subject', p_subject, 'zero_write', true);
+  END IF;
+
+  -- ▼ 5. 月份/资格：
+  --     月测：未来月一律拒；**当月与历史月都要求「该科该月排课日全部有同科真实课程记录」**
+  --     （SUPERVISOR-2213：「只要求任意一次作答，不能替代完整历史课程资格」）。
+  --     这条不是新规则，是把既有「课程全部完成才进入月底测评」的前端学习闸门落到服务端；
+  --     缺计划（如 12 月课表尚未批准）→ PLAN_MISSING fail-closed，不静默放行。
   --     补测：必须持独立授权的 `r5_makeup_grants` 行，且授权月份 == 题卷月份。
   IF v_kind = 'monthly' THEN
-    IF v_paper_month <> v_now_month THEN
-      IF v_paper_month > v_now_month THEN
-        RETURN jsonb_build_object('status', 'MONTH_NOT_CURRENT',
-          'server_month', v_now_month, 'paper_month', v_paper_month,
-          'reason', 'FUTURE_MONTH', 'zero_write', true);
-      END IF;
-      -- 跨月月测：按「已批准历史课程资格」自动判定，不新增家长手工审批
-      v_qual := public.r5_month_course_qualification(p_family, v_paper_month);
-      IF coalesce((v_qual ->> 'qualified')::boolean, false) IS NOT TRUE THEN
-        RETURN jsonb_build_object('status', 'MONTH_NOT_QUALIFIED',
-          'server_month', v_now_month, 'paper_month', v_paper_month,
-          'reason', v_qual ->> 'reason',
-          'covered_days', coalesce(v_qual -> 'covered_days', 'null'::jsonb),
-          'zero_write', true);
-      END IF;
+    IF v_paper_month > v_now_month THEN
+      RETURN jsonb_build_object('status', 'MONTH_NOT_CURRENT',
+        'server_month', v_now_month, 'paper_month', v_paper_month,
+        'reason', 'FUTURE_MONTH', 'zero_write', true);
+    END IF;
+    v_qual := public.r5_month_course_qualification(p_family, v_paper_month, p_subject);
+    IF coalesce((v_qual ->> 'qualified')::boolean, false) IS NOT TRUE THEN
+      RETURN jsonb_build_object('status', 'MONTH_NOT_QUALIFIED',
+        'server_month', v_now_month, 'paper_month', v_paper_month, 'subject', p_subject,
+        'reason', v_qual ->> 'reason',
+        'scheduled_days', coalesce(v_qual -> 'scheduled_days', 'null'::jsonb),
+        'covered_days', coalesce(v_qual -> 'covered_days', 'null'::jsonb),
+        'missing_days', coalesce(v_qual -> 'missing_days', 'null'::jsonb),
+        'zero_write', true);
+    END IF;
+    IF p_source_day IS NOT NULL THEN
+      RETURN jsonb_build_object('status', 'BAD_SOURCE_DAY',
+        'reason', 'monthly_must_not_carry_source_day', 'zero_write', true);
     END IF;
     v_src_month := v_paper_month;
     v_src_day := NULL;
   ELSE
+    -- 补测：调用方必须**指定原课程日**（哪一天没学/没考，就补那一天），
+    -- 不能再由服务端「取最新一条授权」代选 —— 那样 5 日与 12 日的两张授权只会永远命中同一张。
+    IF p_source_day IS NULL OR p_source_day NOT BETWEEN 1 AND 31 THEN
+      RETURN jsonb_build_object('status', 'BAD_SOURCE_DAY', 'zero_write', true);
+    END IF;
     SELECT * INTO v_grant
       FROM public.r5_makeup_grants g
      WHERE g.family_id = p_family
        AND g.subject = p_subject
+       AND g.source_month = v_paper_month
+       AND g.source_day = p_source_day
        AND g.revoked_at IS NULL
-     ORDER BY g.granted_at DESC
      LIMIT 1;
     IF NOT FOUND THEN
-      RETURN jsonb_build_object('status', 'MAKEUP_NOT_GRANTED', 'zero_write', true);
+      RETURN jsonb_build_object('status', 'MAKEUP_NOT_GRANTED',
+        'paper_month', v_paper_month, 'source_day', p_source_day, 'zero_write', true);
     END IF;
     IF v_grant.expires_at <= now() THEN
       RETURN jsonb_build_object('status', 'MAKEUP_GRANT_EXPIRED',
         'grant_id', v_grant.grant_id, 'zero_write', true);
     END IF;
-    -- 授权只覆盖它写明的那一个月：拿 11 月的授权交 12 月的卷一律拒
-    IF v_grant.source_month <> v_paper_month THEN
-      RETURN jsonb_build_object('status', 'MAKEUP_GRANT_MONTH_MISMATCH',
-        'grant_month', v_grant.source_month, 'paper_month', v_paper_month, 'zero_write', true);
-    END IF;
     v_src_month := v_grant.source_month;
-    v_src_day := v_grant.source_day;
-  END IF;
-
-  -- ▼ 5. 题卷存在性：只认生产答案键注册表里的题卷（未登记一律拒，不按 0 分记）
-  v_key := public.r5_weekly_answer_key(p_paper);
-  IF v_key IS NULL OR jsonb_typeof(v_key) <> 'object' THEN
-    RETURN jsonb_build_object('status', 'UNKNOWN_PAPER', 'paper', p_paper, 'zero_write', true);
-  END IF;
-  -- 科目维度必须真的存在于该题卷（缺科 → 拒，不当作 0 题）
-  IF jsonb_typeof(v_key -> p_subject) <> 'array' THEN
-    RETURN jsonb_build_object('status', 'PAPER_SUBJECT_MISSING',
-      'paper', p_paper, 'subject', p_subject, 'zero_write', true);
+    v_src_day   := v_grant.source_day;
   END IF;
 
   IF p_answers IS NULL OR jsonb_typeof(p_answers) <> 'object' THEN
@@ -325,7 +394,7 @@ BEGIN
   END IF;
 
   -- 服务端按题卷键数推导题量（不取客户端声称的 total）
-  SELECT count(*) INTO v_total FROM jsonb_array_elements(v_key -> p_subject) e;
+  SELECT count(*) INTO v_total FROM jsonb_array_elements(v_key) e;
   IF v_total <= 0 THEN
     RETURN jsonb_build_object('status', 'PAPER_SUBJECT_MISSING',
       'paper', p_paper, 'subject', p_subject, 'zero_write', true);
@@ -337,13 +406,21 @@ BEGIN
     RETURN jsonb_build_object('status', 'ANSWER_SET_MISMATCH',
       'submitted', v_submitted, 'paper_total', v_total, 'zero_write', true);
   END IF;
+  -- 键必须是**规范十进制**：`'01'` 拒。原实现只查 safe_int 范围，
+  -- 于是 '1' 与 '01' 会被当成两个不同题号，凑够 N 个键就把某题重复计一次、另一题缺失。
   IF EXISTS (
     SELECT 1 FROM jsonb_object_keys(p_answers) k
      WHERE public.r5_safe_int(k) IS NULL
         OR public.r5_safe_int(k) NOT BETWEEN 1 AND v_total
+        OR k IS DISTINCT FROM (public.r5_safe_int(k))::text
   ) THEN
     RETURN jsonb_build_object('status', 'ANSWER_SET_MISMATCH',
-      'reason', 'unknown_question_id', 'zero_write', true);
+      'reason', 'non_canonical_or_unknown_question_id', 'zero_write', true);
+  END IF;
+  -- 去重后必须正好 N 个不同题号（= 题号集合严格等于 1..N，无重复无空洞）
+  IF (SELECT count(DISTINCT public.r5_safe_int(k)) FROM jsonb_object_keys(p_answers) k) <> v_total THEN
+    RETURN jsonb_build_object('status', 'ANSWER_SET_MISMATCH',
+      'reason', 'duplicate_question_id', 'zero_write', true);
   END IF;
 
   -- ▼ 6. 答对数由服务端比对答案键得出——客户端自报的 correct/total 根本不存在于入参
@@ -351,42 +428,57 @@ BEGIN
   SELECT count(*) INTO v_correct
     FROM jsonb_object_keys(p_answers) k
    WHERE public.r5_safe_int(p_answers ->> k)
-         = public.r5_safe_int(v_key -> p_subject -> (public.r5_safe_int(k) - 1) ->> 'answer')
+         = public.r5_safe_int(v_key -> (public.r5_safe_int(k) - 1) ->> 'answer')
      AND public.r5_safe_int(p_answers ->> k) IS NOT NULL;
 
+  -- 80% 用**整数**比较，不经浮点/numeric 舍入：correct*100 >= total*80
+  -- 5/6 → 83 分档（500/6=83.33）；4/5 = 80.00 达标；3/4 = 75 不达标。
+  v_passed := (v_correct * 100) >= (v_total * 80);
   v_ratio  := round(v_correct::numeric * 10000 / v_total) / 10000;
-  v_passed := v_ratio >= v_gate;
   v_score  := round(v_correct::numeric * 10000 / v_total) / 100;
 
   -- ▼ 7. 真实答题证据（同月同科存在作答行；补测按授权的历史日核对）
+  -- 证据必须**同科**（原实现只要求「同月任意科任意一次作答」，英语课记录能替语文月测背书）
   IF v_kind = 'monthly' THEN
     SELECT count(*) INTO v_evidence
       FROM public.growth_learning_records r
      WHERE r.family_id = p_family
        AND r.record_type IN ('course-attempt', 'answer')
-       AND left(coalesce(r.record_data ->> 'date', ''), 7) = v_paper_month;
+       AND r.subject = p_subject
+       AND (
+         left(coalesce(r.record_data ->> 'date', ''), 7) = v_paper_month
+         OR (r.learning_day BETWEEN 1 AND 31
+             AND to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM') = v_paper_month)
+       );
   ELSE
     SELECT count(*) INTO v_evidence
       FROM public.growth_learning_records r
      WHERE r.family_id = p_family
        AND r.record_type IN ('course-attempt', 'answer')
-       AND r.record_data ->> 'date' = v_src_month || '-' || lpad(v_src_day::text, 2, '0');
+       AND r.subject = p_subject
+       AND (r.record_data ->> 'date' = v_src_month || '-' || lpad(v_src_day::text, 2, '0')
+            OR r.record_data ->> 'date' = v_src_month || ':' || v_src_day::text);
   END IF;
   IF v_evidence = 0 THEN
     RETURN jsonb_build_object('status', 'EVIDENCE_MISSING',
-      'kind', v_kind, 'source', coalesce(v_src_month, v_paper_month) || coalesce('-' || lpad(v_src_day::text, 2, '0'), ''),
+      'kind', v_kind, 'subject', p_subject,
+      'source', coalesce(v_src_month, v_paper_month) || coalesce('-' || lpad(v_src_day::text, 2, '0'), ''),
       'zero_write', true);
   END IF;
 
   -- ▼ 8. 幂等写入：行 id 由「家庭+月+科+类+答对数 of 总题数」确定，重放命中主键
-  v_prefix := 'v6-assess-' || v_kind || '-' || p_family || '-' || v_paper_month || '-' || p_subject || '-';
+  -- 行 id 按「原课程月 / 原课程日 / 科目」隔离：补测把 source_day 编进 id。
+  -- 否则 11-05 与 11-12 同科同分会撞同一主键 → 第二条被 ON CONFLICT 静默吞掉（=丢成绩）。
+  v_prefix := 'v6-assess-' || v_kind || '-' || p_family || '-' || v_src_month || '-' || p_subject
+              || CASE WHEN v_kind = 'makeup' THEN '-d' || lpad(v_src_day::text, 2, '0') ELSE '' END
+              || '-';
   v_record_id := v_prefix || v_correct::text || 'of' || v_total::text;
 
   v_detail := jsonb_build_object(
     'version', 1,
     'source', 'r5-assessment-rpc',
     'kind', v_kind,
-    'month', v_paper_month,
+    'month', coalesce(v_src_month, v_paper_month),
     'paper', p_paper,
     'subject', p_subject,
     'correct', v_correct,
@@ -423,7 +515,7 @@ BEGIN
     'status', CASE WHEN v_ins > 0 THEN 'RECORDED' ELSE 'ALREADY_RECORDED' END,
     'record_id', v_record_id,
     'kind', v_kind,
-    'month', v_paper_month,
+    'month', coalesce(v_src_month, v_paper_month),
     'paper', p_paper,
     'subject', p_subject,
     'correct', v_correct,
@@ -439,11 +531,11 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.r5_child_record_assessment(text, text, text, text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.r5_child_record_assessment(text, text, text, text, jsonb) FROM anon;
-GRANT EXECUTE ON FUNCTION public.r5_child_record_assessment(text, text, text, text, jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.r5_child_record_assessment(text, text, text, text, text, integer, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.r5_child_record_assessment(text, text, text, text, text, integer, jsonb) FROM anon;
+GRANT EXECUTE ON FUNCTION public.r5_child_record_assessment(text, text, text, text, text, integer, jsonb) TO authenticated;
 
-COMMENT ON FUNCTION public.r5_child_record_assessment(text, text, text, text, jsonb) IS
+COMMENT ON FUNCTION public.r5_child_record_assessment(text, text, text, text, text, integer, jsonb) IS
   '月测/补测成绩唯一写入入口。服务端校验身份/家庭/题卷存在/逐题答案键/题量/月份资格/80% 阈值；'
   '客户端只提交题卷 id 与逐题作答，correct/total/score 全部服务端推导。重放幂等，行数有界。';
 
@@ -525,6 +617,8 @@ COMMIT;
 --   · 生产 `r5_record_write_guard` 触发器对 record_type IN ('monthly-exam','makeup-exam')
 --     且 learning_day IS NULL 的插入是否放行 —— 仓库不可证；本轮仍无只读入口可直接验证，
 --     只能靠执行预检 `db/preflight/20261211_monthly_exam_contract_readonly.sql` 的 A 段。
+--   · 本候选依赖的两张注册表（r5_exam_papers / r5_course_month_plan）在生产**不存在**，
+--     必须先执行 `20261211_r5_monthly_paper_registry.sql`（正式 DDL 另批）。
 --   · 生产 owner 是否满足 `relforcerowsecurity=false`（上轮实测为 false，本轮未复测）。
 --   · 月底题卷的真实题面与答案：生产答案键注册表里**没有月底卷**，候选不造题、不猜答案。
 --   · 补测授权行的写入路径（谁在什么界面点「授权」）：候选未提供写 RPC，需产品决定。
