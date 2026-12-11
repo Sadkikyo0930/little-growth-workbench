@@ -9,15 +9,43 @@ AGO-WB-REAL-002 / 2026-12-11（响应 SUPERVISOR `7614017595` 第 5–6 条）
 
 | 入口 | 本机是否可用 | 依据（本轮实测） |
 |---|---|---|
-| CloudBase 控制台（网页） | **不可用** | 本机无 CloudBase 登录态；控制台需要老板的账号会话，agent 不持有、也不应索取 |
-| 数据库直连（psql / 连接串） | **不可用** | 本机无 `tcb`/`cloudbase` CLI、无连接串、仓库内无任何密钥（`which tcb cloudbase` 空；`env` 无 CloudBase 凭据；`~/.cloudbase` 不存在） |
-| CloudBase HTTP/SDK（浏览器内） | 仅**页面自身**可用 | 仓库页面用 anon key + 家长 JWT 调 PostgREST；对 `r5_reward_config` 会被 RLS/GRANT 挡成 0 行，读不到配置 |
-| GitHub（Issue/仓） | 可用 | 本机既有 git 凭据 + REST API（本轮回读 174 条评论、发 ACK） |
+| **CloudBase MCP（本机已有，非新装）** | **工具在、但未登录** | `@cloudbase/cloudbase-mcp v2.37.6` 在 npx 缓存里可直接启动，`tools/list` 返回 **42** 个工具（含 `auth` / `queryEnv` / `queryPgDatabase` / `queryPermissions`） |
+| 该 MCP 的认证状态 | **REQUIRED（未登录）** | `auth(action=status)` → `auth_status: "REQUIRED"`、`credential_source: null`、`env_status: "NONE"`、`current_env_id: null`、`current_region: "ap-shanghai"`、`auth_mode: "device"` |
+| 用该 MCP 做只读查询 | 失败，**AUTH_REQUIRED / PG_NOT_READY** | `queryEnv(action=list)` → `{"ok":false,"code":"AUTH_REQUIRED","message":"当前未登录，请先调用 auth 工具完成认证。"}`；`queryPgDatabase(action=sql, "SELECT current_database(), current_user")` → `{"success":false,"errorCode":"PG_NOT_READY","message":"…当前未登录，请先调用 auth 工具完成认证。"}` |
+| 凭据库 | **不存在** | `~/.cloudbase` 不存在（MCP 的 credential store 落在那里），`~/.tccli` 也不存在 → 不是「过期」，是**本机已无凭据** |
+| 历史使用证据 | 11-11 → 11-27 有，**11-28 起为 0** | `~/.cloudbase-mcp/logs/*.log` 里 `normal-goose-d5g4qyzr8bb389a4a` 的出现次数：11-14 有 1270 次，11-28 之后每天 0 次；今日日志 `envId: "unknown"`、`login_uin: "unknown"` |
+| CloudBase 控制台（网页） | **不可用** | 需要老板账号会话；agent 不持有、不索取 |
+| 云 API 直连（签名请求） | **不可用且不做** | 无凭据；且「不读取/输出密钥」 |
+| GitHub（Issue/仓） | 可用 | 本机既有 git 凭据 + REST API（本轮回读 176 条评论、发 2 条回执） |
 | 本地页面/服务 | 可用（无浏览器） | `node` 可起服务；**本机无 Chrome/Edge/puppeteer**，真实渲染截图=null |
 
-**结论**：三项阻塞都**无法**在本机只读自查。要么老板给一次只读结果，要么授权一个只读角色。按指令，本轮只提供**一次**可执行只读 SQL，不请求密钥。
+**四类归因（按指令要求区分）**：
 
-## 2. 老板只需做一次（约 2 分钟）
+| 归因 | 是否命中 | 证据 |
+|---|---|---|
+| 工具未加载 | **否** | MCP 可启动，42 工具全部列出 |
+| **登录失效 / 本机无凭据** | **是** | `auth_status: REQUIRED` + `credential_source: null` + `~/.cloudbase` 不存在 |
+| 角色权限不足 | 否（还轮不到） | 未登录，任何角色校验都未发生 |
+| 网络失败 | 否 | MCP 启动与 `tools/list` 均正常；云调用返回的是认证错误码而非网络错误 |
+
+**结论（修正我上一轮的说法）**：不是「历史授权不存在」，而是**本机这份环境里的 CloudBase 凭据已经没有了**（11-28 之后未再使用，credential store 为空）。
+
+## 1b. 老板只需做的一件事（唯一最小重连）
+
+在有界面的 WorkBuddy 会话里让 CloudBase 连接器**设备码登录一次**（`auth` → `action: start_auth`，`authMode: device`），
+扫码/确认后 `auth_status` 变 `AUTHENTICATED`、`env_status` 变回有值，随后执行 `auth` → `action: set_env`，`envId = normal-goose-d5g4qyzr8bb389a4a`。
+
+为什么本轮没有替你发起：设备码**几分钟就过期**，无人值守跑出来的码等你看到时已经失效，反而多留一个悬空登录会话。
+这一步需要在你在场的会话里做一次，之后第 2 节的 SQL 我就能自己跑完，不用你手工贴结果。
+
+## 1c. 登录恢复后我会立刻做的只读核实（不需要你再操作）
+
+1. `SELECT current_database(), current_user`（确认连的是 `normal-goose` 这个库、当前角色是什么）；
+2. 按 `db/preflight/20261211_release_blockers_readonly.sql` 的 A/B/C 三段取月测契约、跨月补课形状、碎片配置状态；
+3. 用真实取值判定「发布必需 vs 独立功能」，再谈最小服务端变更（仍不写生产）。
+
+## 2. 若你更愿意手工跑一次（约 2 分钟）
+
 
 1. 打开 CloudBase 控制台 → 环境 `normal-goose-d5g4qyzr8bb389a4a` → 数据库 → **SQL 编辑器**（用表属主/迁移账号登录）。
 2. 粘贴并执行仓库文件：`db/preflight/20261211_release_blockers_readonly.sql`（`BEGIN READ ONLY`，全 SELECT）。
@@ -52,4 +80,6 @@ AGO-WB-REAL-002 / 2026-12-11（响应 SUPERVISOR `7614017595` 第 5–6 条）
 
 - 生产写入、正式合并、部署、改调度、扩权、付费、关单：**未做**。
 - 真实浏览器渲染与真机 Safari/PWA：**null**（本机无浏览器，不安装）。
-- 生产只读取值：**null**（无入口），等第 2 节的 7 个结果。
+- 生产只读取值：**null**，原因是「本机 MCP 已存在但未登录」（`auth_status: REQUIRED`），
+  不是授权不存在。登录一次（第 1b 节）后我自己跑完，或按第 2 节手工跑同一份 SQL。
+- 未做任何「为拿权限」的动作：未申请 Token、未建服务账号、未提权、未安装软件、未发起悬空登录会话。
