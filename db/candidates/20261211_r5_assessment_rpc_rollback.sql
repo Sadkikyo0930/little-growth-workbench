@@ -19,6 +19,8 @@ BEGIN;
 -- ---------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS public.r5_child_assessment_best(text, text, text, text);
 DROP FUNCTION IF EXISTS public.r5_child_record_assessment(text, text, text, text, jsonb);
+-- 跨月月测资格判定（SUPERVISOR-2116 新增；只读函数，删掉即回到「只收当月卷」的旧行为）
+DROP FUNCTION IF EXISTS public.r5_month_course_qualification(text, text);
 
 -- 函数已删，授权表对 anon/authenticated 仍然收权且无策略；若确认不再需要，再执行第二段。
 

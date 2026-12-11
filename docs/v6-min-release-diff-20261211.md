@@ -88,3 +88,67 @@
 上一轮报告用「候选相对 main ahead=39 / 166 files」描述累积差异；本轮实测 `origin/main...HEAD` = **173**。
 差异来自本轮新增（`sw.js` 改动 + 2 个测试 + 2 份文档）。
 发布口径应以**本清单 26 个运行时文件**为准，其余均为开发侧资产。
+
+---
+
+## 六、清单修正：26 → **33** 个运行时文件（`20261212-v6-course-month` 版）
+
+**发现（本轮自查，属上一轮清单缺口，不是本轮新增功能）**：上一轮的「26 文件」判定规则写的是
+「`sw.js` CORE_FILES ∩ 变更文件 + 入口页 + 页面直接引用的模块」，但实际生成时**漏掉了 7 个运行时模块**。
+照那份清单发布，会出两个真实的 404：
+
+| 漏列文件 | 谁在运行时 import 它 | 缺失后果 |
+|---|---|---|
+| `v6/r5/assessment-client.mjs` | 月测页（服务端算分客户端） | 月测交卷路径直接 import 失败 |
+| `v6/r5/makeup-records-client.mjs` | 补测页（本轮新增 `resolveCourseMonth`） | 补测页模块加载失败，**本轮修复在已装设备上永不生效** |
+| `v6/monthly-flow-browser.mjs` | `v6/makeup-assessment.html`（顶层 import） | 补测页整页白屏 |
+| `v6/monthly-flow-wiring.mjs` | `v6/makeup-assessment.html`（顶层 import） | 同上 |
+| `v6/monthly-flow-render.mjs` | `monthly-flow-browser.mjs` 传递依赖 | 同上 |
+| `v6/monthly-entry-gate.mjs` | 月测入口闸门 | 入口判定缺失（fail-open 风险） |
+| `v6/monthly-nav-guard.mjs` | 月测导航闸门 | 导航闸门失效 |
+
+判定方法（可复算）：从「清单条目 + `sw.js` `CORE_FILES`」出发做 **`import`/`src` 传递闭包**，
+再与 `git diff --name-only origin/main...HEAD` 取交集 —— 落在闭包里却不在清单里的，就是漏列。
+闭合集共 113 个可达文件，其中变更且漏列的正是上面 7 个（另有根目录 `index.html` 为仓库首页，
+不走 V6 运行时路径，不列入）。
+
+**修正后的最小发布清单（33 个文件 / 1,744,948 B）**：
+
+| 文件 | 字节 | sha256(前12) |
+|---|---|---|
+| `v6/cn-daily-supplement.js` | 25359 | `bd877af50d75` |
+| `v6/english-day-bank.js` | 46939 | `eb8384dfbcd8` |
+| `v6/english-monthly-assessment.html` | 21262 | `4622a1304e3b` |
+| `v6/family-auto-sync.js` | 25494 | `5e438497356e` |
+| `v6/family-progress-merge.mjs` | 5331 | `33334d04e574` |
+| `v6/index.html` | 1152416 | `05cc583de7fb` |
+| `v6/makeup-assessment.html` | 21001 | `72d82f8da716` |
+| `v6/monthly-80-gate.mjs` | 14967 | `f93af919d3d2` |
+| `v6/monthly-assessment-core.js` | 37604 | `bfb1d7274317` |
+| `v6/monthly-assessment-data.js` | 15311 | `85462e7bc715` |
+| `v6/monthly-assessment-hub.html` | 17460 | `a0628cc07b31` |
+| `v6/monthly-assessment.html` | 13720 | `a6f6a07f6e6a` |
+| `v6/monthly-entry-gate.mjs` | 9463 | `1451b4513749` |
+| `v6/monthly-flow-browser.mjs` | 7587 | `e31105237744` |
+| `v6/monthly-flow-render.mjs` | 7931 | `5902f7aa6819` |
+| `v6/monthly-flow-wiring.mjs` | 12054 | `f29604df5f97` |
+| `v6/monthly-nav-guard.mjs` | 6095 | `b648639d758f` |
+| `v6/r5-bridge.js` | 130065 | `151ada5b2dfc` |
+| `v6/r5/assessment-client.mjs` | 10626 | `247502eae6ca` |
+| `v6/r5/fragment-client.mjs` | 8458 | `8baf43acaceb` |
+| `v6/r5/makeup-records-client.mjs` | 19338 | `648663fdf9dc` |
+| `v6/r5/monthly-records-client.mjs` | 15816 | `a9375c9275ac` |
+| `v6/r5/monthly-sync-prod.mjs` | 4614 | `2c5c695a3cc6` |
+| `v6/r5/rdb-client.mjs` | 9249 | `7ef0ea62719b` |
+| `v6/r5/reward-hook.mjs` | 6691 | `cd76a3756977` |
+| `v6/r5/transport-registry.mjs` | 2343 | `24c04c87d263` |
+| `v6/real-course-coverage.js` | 8632 | `2e2a5f6a0bcb` |
+| `v6/sw.js` | 8043 | `a95cb2e563b0` |
+| `v6/v6-family-boot.js` | 4305 | `fb647968e6a3` |
+| `v6/v6-family-identity.mjs` | 12292 | `2eb3f406d73b` |
+| `v6/v6-monthly-audio.js` | 10473 | `0c07673510b0` |
+| `v6/v6-monthly-hub-entry.mjs` | 11972 | `c695d670cb47` |
+| `v6/weekly-exam.js` | 42037 | `e2fc73f24acc` |
+
+回滚口径不变（§四 R1–R6）；新增的 7 个文件**全部是静态模块，无数据库副作用**，
+R1 整包回退时一并回退即可，不需要单独步骤。

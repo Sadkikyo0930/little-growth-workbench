@@ -103,7 +103,7 @@ try {
     ['fr-complete-today', 'course-complete', '科学', today, 0],
     ['fr-attempt-today-1', 'course-attempt', '数学', today, 0],
     ['fr-attempt-today-2', 'course-attempt', '英语', today, 0],
-    ['fr-attempt-today-3', 'course-attempt', '英语', today, 0],
+    ['fr-attempt-today-3', 'course-attempt', '语文', today, 0],  // 与 today-2 错开科目（同日同科统一去重后不能再用同科）
     ['fr-yesterday', 'course-complete', '语文', yesterday, 1],
   ]) {
     await db.query(`INSERT INTO public.growth_learning_records
@@ -165,6 +165,51 @@ try {
   r = await claim('fr-yesterday');
   ok('F8', '昨天的记录 → NOT_TODAY（规则保留，未放宽）', r.status === 'NOT_TODAY', r);
 
+  /* ---- F13/F14/F15：SUPERVISOR-2116 两项（helper 权限收口 + 两种课程类记录统一同日同科去重） ---- */
+
+  // F13：helper 是 SECURITY DEFINER，但 EXECUTE 只授 service_role —— authenticated 直接调必须被拒
+  const p13 = await pity();
+  let helperDenied = false;
+  try {
+    await q(`SELECT public.r5_record_reward_eligible($1,$2,$3,
+               (SELECT c FROM public.r5_reward_config c WHERE c.family_id='*')) AS e`,
+      [FAMILY, 'fr-attempt-today-1', 'course-attempt']);
+  } catch (e) { helperDenied = /permission denied/i.test(String(e.message)); }
+  ok('F13', 'authenticated 直接调判定 helper 被拒（不能拿任意 record_id 问「算不算达标」）',
+    helperDenied, { helperDenied });
+
+  // F15：helper 自己的归属/类型复核（属主视角，绕开 ACL 也要挡住）
+  await asOwner();
+  const cfgArg = `(SELECT c FROM public.r5_reward_config c WHERE c.family_id='*')`;
+  const hMissing = (await q(`SELECT public.r5_record_reward_eligible($1,$2,$3,${cfgArg}) AS e`,
+    [FAMILY, 'no-such-record-id', 'course-attempt']))[0].e;
+  const hMismatch = (await q(`SELECT public.r5_record_reward_eligible($1,$2,$3,${cfgArg}) AS e`,
+    [FAMILY, 'fr-complete-today', 'course-attempt']))[0].e;
+  const hOk = (await q(`SELECT public.r5_record_reward_eligible($1,$2,$3,${cfgArg}) AS e`,
+    [FAMILY, 'fr-attempt-today-3', 'course-attempt']))[0].e;
+  ok('F15', 'helper 复核记录归属与类型：不存在→false、类型不符→false、真实达标 attempt→true',
+    hMissing === false && hMismatch === false && hOk === true, { hMissing, hMismatch, hOk });
+
+  // F14：同日同科两条 course-attempt（不同 record_id，多设备重复上传）只能抽一次
+  for (const id of ['fr-dup-a', 'fr-dup-b']) {
+    await db.query(`INSERT INTO public.growth_learning_records
+      (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+      VALUES ($1,$2,'course-attempt','科学',NULL,$3::jsonb,$4)`,
+      [id, FAMILY, JSON.stringify({ date: today }), MOM]);
+  }
+  await asParent();
+  const p14a = await pity();
+  const r14a = await claim('fr-dup-a');
+  const p14b = await pity();
+  const r14b = await claim('fr-dup-b');
+  const p14c = await pity();
+  ok('F14a', '第一条 course-attempt（科学，今日）→ CLAIMED 且 pity+1',
+    r14a.status === 'CLAIMED' && p14b === p14a + 1, { r14a, p14a, p14b });
+  ok('F14b', '同日同科第二条 course-attempt（不同 record_id）→ duplicate_course 且 pity 不再增长',
+    r14b.status === 'ALREADY_CLAIMED' && r14b.duplicate_course === true && p14c === p14b,
+    { r14b, p14b, p14c });
+
+
   const cfg = (await ownerQ(`SELECT drop_percent, daily_cap, pity_target, eligible_record_types::text AS e
                           FROM public.r5_reward_config WHERE family_id='*'`))[0];
   ok('F9', '补丁前后奖励配置行完全相同（cap2 / pity5 / 白名单 {course-complete}；drop 为本脚本种子值 0）',
@@ -172,7 +217,8 @@ try {
     && cfg.daily_cap === 2 && cfg.pity_target === 5 && cfg.e === '{course-complete}', { cfg, cfgBefore });
 
   const drops = (await ownerQ(`SELECT count(*)::int AS n FROM public.r5_fragment_drops WHERE family_id=$1`, [FAMILY]))[0].n;
-  ok('F10', '不补发：drops 行数 == 实际领取次数（4 次调用落 4 行，无历史追补）', drops === 4, { drops });
+  ok('F10', '不补发：drops 行数 == 实际领取落行次数（5 次落行：F1/F2/F4/F6 + F14a；重复与 NOT_TODAY 不落行）',
+    drops === 5, { drops });
 
   await asOwner();
   await db.exec('DROP FUNCTION IF EXISTS public.r5_round_score_unified(text); DROP TABLE IF EXISTS public.test_scorer_flag;');

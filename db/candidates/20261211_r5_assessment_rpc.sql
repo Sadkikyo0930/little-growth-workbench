@@ -34,8 +34,10 @@
 --     否则 `FORBIDDEN_FAMILY`，且**在任何写之前**返回（拒绝跨家庭）。
 --   · 题量：由答案键的对象键数在服务端推导；提交的题号集合必须与答案键**完全相等**
 --     （多一题、少一题、换题号都拒）。
---   · 月份资格：月测只收**题卷月份 == 北京时间当月**；补测必须持**独立授权**的
---     `r5_makeup_grants` 行，且授权的 `source_month` 必须等于题卷月份；正常日课校验一行未改。
+--   · 月份资格：月测收**题卷当月**，或**历史月且「已批准历史课程资格」自动成立**
+--     （该月有真实课程记录；未来月一律拒；不新增家长手工审批 —— SUPERVISOR-2116）；
+--     补测必须持**独立授权**的 `r5_makeup_grants` 行，且授权的 `source_month` 必须等于题卷月份；
+--     正常日课校验一行未改。
 --   · 真实答题证据：必须存在同月同科的 `growth_learning_records` 作答行（补测按授权历史日），
 --     否则 `EVIDENCE_MISSING`。
 --   · 80% 阈值写死在函数内（`v_gate 0.8`），不从入参取；达标只影响返回的 passed，
@@ -93,6 +95,96 @@ COMMENT ON TABLE public.r5_makeup_grants IS
   '正常日课校验、NOT_TODAY 规则、旧档一行未动。授权只能由属主/家长侧写入（候选不提供写入 RPC）。';
 
 -- ---------------------------------------------------------------------------
+-- 1b. 跨月月测「历史课程资格」自动判定（SUPERVISOR-2116：不新增家长手工审批）
+--
+-- 为什么需要：原候选只允许「题卷月份 == 北京时间当月」，于是 11 月课程在 12 月才补完、
+--   11 月月底测评只能在 12 月做时被一律判 MONTH_NOT_CURRENT —— 这不是业务规则，是闸门写窄了。
+--   指令要求「按已批准历史课程资格自动判断，不新增家长手工审批流程」。
+--
+-- 判定口径（全部可由数据自动得出，无人工步骤）：
+--   ① p_month 必须是 YYYY-MM，且 **不得是未来月**（未来卷一律拒）；
+--   ② 该家庭在该月必须存在**真实课程记录**（course-attempt / answer）——
+--      这就是「已批准历史课程资格」的可验证代理：孩子确实按这份课表学过那个月；
+--   ③ 课程归属月按记录自带 scope 解析：`YYYY-MM-DD` 与跨月键 `YYYY-MM:dd` 都认，
+--      退化时才用 created_at 的北京月 + learning_day(1..30)。
+--   ④ 返回值带 rows / covered_days / subjects 便于主管核对，不做「推断完成度」的额外闸门
+--      （生产实测一个月的真实作答行只有 ~18 天量级，硬套 30/30 会把合法跨月月测永远拒掉；
+--        月度完成时序仍由前端既有学习闸门控制，本函数不改它）。
+--   本函数 **只读**，不写任何行。
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.r5_month_course_qualification(
+  p_family text,
+  p_month  text
+) RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_now_month text := to_char((now() AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM');
+  v_rows      int := 0;
+  v_days      int := 0;
+  v_subjects  int := 0;
+BEGIN
+  IF p_family IS NULL OR p_family = '' THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_FAMILY');
+  END IF;
+  IF p_month IS NULL OR p_month !~ '^[0-9]{4}-[0-9]{2}$' THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'BAD_MONTH');
+  END IF;
+  IF p_month > v_now_month THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'FUTURE_MONTH',
+      'server_month', v_now_month, 'month', p_month);
+  END IF;
+
+  WITH scoped AS (
+    SELECT
+      CASE
+        WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
+          THEN left(r.record_data ->> 'date', 7)
+        WHEN r.learning_day BETWEEN 1 AND 30
+          THEN to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM')
+        ELSE NULL
+      END AS m,
+      CASE
+        WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
+          THEN (regexp_replace(r.record_data ->> 'date', '^[0-9]{4}-[0-9]{2}[-:]', ''))::int
+        WHEN r.learning_day BETWEEN 1 AND 30 THEN r.learning_day
+        ELSE NULL
+      END AS d,
+      coalesce(r.subject, '') AS s
+      FROM public.growth_learning_records r
+     WHERE r.family_id = p_family
+       AND r.record_type IN ('course-attempt', 'answer')
+  )
+  SELECT count(*),
+         count(DISTINCT d) FILTER (WHERE d BETWEEN 1 AND 30),
+         count(DISTINCT s) FILTER (WHERE s <> '')
+    INTO v_rows, v_days, v_subjects
+    FROM scoped
+   WHERE m = p_month;
+
+  IF v_rows = 0 THEN
+    RETURN jsonb_build_object('qualified', false, 'reason', 'NO_COURSE_HISTORY',
+      'month', p_month, 'rows', 0);
+  END IF;
+
+  RETURN jsonb_build_object(
+    'qualified', true, 'reason', 'COURSE_HISTORY_OK',
+    'month', p_month, 'server_month', v_now_month,
+    'rows', v_rows, 'covered_days', v_days, 'subjects', v_subjects);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.r5_month_course_qualification(text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.r5_month_course_qualification(text, text) FROM anon, authenticated;
+
+COMMENT ON FUNCTION public.r5_month_course_qualification(text, text) IS
+  '跨月月测的历史课程资格自动判定（只读）：该月必须有真实课程记录；未来月一律不合格。'
+  '仅供 SECURITY DEFINER 的成绩 RPC 内部调用，不授权 authenticated/anon 直接查询。';
+
+-- ---------------------------------------------------------------------------
 -- 2. 成绩提交（月测 / 补测共用；唯一写入入口。答案键来自生产既有函数，不建表）
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.r5_child_record_assessment(
@@ -131,6 +223,7 @@ DECLARE
   v_ins         int := 0;
   v_best        numeric;
   v_kind        text := lower(coalesce(p_kind, ''));
+  v_qual        jsonb;
 BEGIN
   -- ▼ 1. 身份：只认当前会话 JWT，不接受调用方自报 uid
   v_uid := nullif(auth.jwt() ->> 'sub', '');
@@ -170,11 +263,25 @@ BEGIN
     RETURN jsonb_build_object('status', 'BAD_KIND', 'zero_write', true);
   END IF;
 
-  -- ▼ 4. 月份/资格：月测只收题卷当月的卷；补测必须有独立授权行且授权月份 == 题卷月份
+  -- ▼ 4. 月份/资格：
+  --     月测：题卷当月（现行行为）或**历史月且自动资格成立**（SUPERVISOR-2116）；未来月一律拒。
+  --     补测：必须持独立授权的 `r5_makeup_grants` 行，且授权月份 == 题卷月份。
   IF v_kind = 'monthly' THEN
     IF v_paper_month <> v_now_month THEN
-      RETURN jsonb_build_object('status', 'MONTH_NOT_CURRENT',
-        'server_month', v_now_month, 'paper_month', v_paper_month, 'zero_write', true);
+      IF v_paper_month > v_now_month THEN
+        RETURN jsonb_build_object('status', 'MONTH_NOT_CURRENT',
+          'server_month', v_now_month, 'paper_month', v_paper_month,
+          'reason', 'FUTURE_MONTH', 'zero_write', true);
+      END IF;
+      -- 跨月月测：按「已批准历史课程资格」自动判定，不新增家长手工审批
+      v_qual := public.r5_month_course_qualification(p_family, v_paper_month);
+      IF coalesce((v_qual ->> 'qualified')::boolean, false) IS NOT TRUE THEN
+        RETURN jsonb_build_object('status', 'MONTH_NOT_QUALIFIED',
+          'server_month', v_now_month, 'paper_month', v_paper_month,
+          'reason', v_qual ->> 'reason',
+          'covered_days', coalesce(v_qual -> 'covered_days', 'null'::jsonb),
+          'zero_write', true);
+      END IF;
     END IF;
     v_src_month := v_paper_month;
     v_src_day := NULL;

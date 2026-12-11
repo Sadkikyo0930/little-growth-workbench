@@ -301,3 +301,45 @@ test('M12 非法输入一律拒绝构造（不写半条行）', () => {
   assert.equal(noUid.available, false);
   assert.equal(noUid.reason, 'CREATED_BY_REQUIRED');
 });
+
+// ---------------------------------------------------------------- M13 原课程月归属
+test('M13 补测归属用原课程月：课表 month 权威，数据文件 month 仅兜底且冲突显式暴露', () => {
+  // ① 正常：课表与数据文件一致
+  let r = mk.resolveCourseMonth({ schedule: { month: '2026-11', days: [] }, data: { month: '2026-11' } });
+  assert.deepEqual(r, { month: '2026-11', source: 'schedule.month', conflict: false });
+
+  // ② 数据文件已升级到 12 月、课表仍是 11 月 → 归属仍为 11 月，并标记冲突（这是本轮要修的那个坑）
+  r = mk.resolveCourseMonth({ schedule: { month: '2026-11', days: [] }, data: { month: '2026-12' } });
+  assert.equal(r.month, '2026-11', '11 月补测不得被写成 12 月');
+  assert.equal(r.source, 'schedule.month');
+  assert.equal(r.conflict, true, '月份冲突必须暴露给页面，不能静默二选一');
+
+  // ③ 课表没写 month，但逐日给了绝对日期 → 用日期前缀
+  r = mk.resolveCourseMonth({ schedule: { days: [{ day: 1, date: '2026-11-03' }] }, data: { month: '2026-12' } });
+  assert.equal(r.month, '2026-11');
+  assert.equal(r.source, 'schedule.days[].date');
+
+  // ④ 只有数据文件（旧行为兜底），但显式 courseMonth 优先于 month
+  r = mk.resolveCourseMonth({ data: { month: '2026-12', courseMonth: '2026-11' } });
+  assert.equal(r.month, '2026-11');
+  assert.equal(r.source, 'data.courseMonth');
+  r = mk.resolveCourseMonth({ data: { month: '2026-12' } });
+  assert.equal(r.month, '2026-12');
+  assert.equal(r.source, 'data.month');
+
+  // ⑤ 一个合法月份都没有 → month=null（调用方必须 fail-closed，不得拼行）
+  r = mk.resolveCourseMonth({ schedule: { month: 'November' }, data: { month: '2026-13' } });
+  assert.equal(r.month, null);
+  assert.equal(r.source, 'none');
+  assert.equal(mk.makeupRowId({ familyId: FID, month: r.month, day: 5, subject: 'ma', correct: 5, total: 6 }), null,
+    '归属月无效时不得生成行 id');
+});
+
+test('M14 补测页把归属月接到原课程月解析，且不再硬写数据文件月份', () => {
+  assert.match(PAGE, /import\s*\{\s*resolveCourseMonth\s*\}\s*from\s*'\.\/r5\/makeup-records-client\.mjs'/);
+  assert.match(PAGE, /resolveCourseMonth\(\{\s*schedule:\s*S,\s*data:\s*D\s*\}\)/);
+  assert.ok(!/D\.month\s*\|\|\s*'2026-11'/.test(PAGE), '页面不得再用数据文件月份硬兜底写库');
+  assert.match(PAGE, /__V6_MAKEUP_MONTH__/);
+  assert.match(PAGE, /COURSE_MONTH_UNRESOLVED/, '归属月无法确定时必须拒绝读写，不能按旧默认月静默写入');
+  assert.match(PAGE, /resolvedMonth\.conflict/);
+});

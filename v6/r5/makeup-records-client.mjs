@@ -56,6 +56,44 @@ function assertLive(t) {
 function validMonth(m) { return typeof m === 'string' && MONTH_RE.test(m); }
 function validDay(d) { return Number.isInteger(d) && d >= 1 && d <= 31; }
 
+/**
+ * 补测归属的「原课程月」（SUPERVISOR-2116：「补测归属用原课程月」）。
+ *
+ * 为什么不能直接用月测数据文件的 `D.month`：
+ *   数据文件（`monthly-assessment-data.js`）会随月份升级；一旦它升到 2026-12，
+ *   孩子在 12 月补 11 月 21 日的课时，页面会把这条记录写成 12 月 —— 于是
+ *   ①服务端补测授权（按 11 月授权）对不上题卷月份；②换设备的恢复页按 11 月读不到；
+ *   ③12 月的月度统计被塞进一条 11 月的补课。
+ *
+ * 判据顺序（先到先用，全部来自页面自身的排课数据，不猜）：
+ *   ① 排课表自带的 `month`（`november-subject-schedule.js` 的 `month: '2026-11'`）—— 权威；
+ *   ② 课表 `days[n].date` 前缀（若排课表按日给了绝对日期）；
+ *   ③ 月测数据的 `courseMonth`（显式原课程月字段）；
+ *   ④ 最后才退回 `D.month`（与旧行为一致，仅为兜底）。
+ *
+ * 返回 `{ month, source, conflict }`：
+ *   · `month` 非法（不是 YYYY-MM）时返回 `month: null` —— 调用方必须 fail-closed，不得拼行上传；
+ *   · `conflict` 为 true 表示「课表月」与「数据文件月」不一致（数据文件已升级但课表未换），
+ *     页面应显式提示，而不是静默按其中一个写库。
+ */
+export function resolveCourseMonth({ schedule, data } = {}) {
+  const fileMonth = (data && typeof data.month === 'string' && validMonth(data.month)) ? data.month : null;
+  const schedMonth = (schedule && typeof schedule.month === 'string' && validMonth(schedule.month)) ? schedule.month : null;
+  const dayPrefix = (() => {
+    const days = (schedule && Array.isArray(schedule.days)) ? schedule.days : [];
+    for (const d of days) {
+      const v = d && (typeof d.date === 'string' ? d.date : null);
+      if (v && /^\d{4}-\d{2}/.test(v) && validMonth(v.slice(0, 7))) return v.slice(0, 7);
+    }
+    return null;
+  })();
+  const courseMonth = (data && typeof data.courseMonth === 'string' && validMonth(data.courseMonth)) ? data.courseMonth : null;
+  const month = schedMonth || dayPrefix || courseMonth || fileMonth || null;
+  const source = schedMonth ? 'schedule.month' : (dayPrefix ? 'schedule.days[].date'
+    : (courseMonth ? 'data.courseMonth' : (fileMonth ? 'data.month' : 'none')));
+  return { month, source, conflict: Boolean(schedMonth && fileMonth && schedMonth !== fileMonth) };
+}
+
 /** 本机键（与 core 的 MAKEUP_KEY_PREFIX 同形，换设备恢复后 readMakeupAttempts 直接可读）。 */
 export function makeupStorageKey(month, familyId, day, subject) {
   if (!validMonth(month) || !FAMILY_RE.test(String(familyId || ''))) return null;

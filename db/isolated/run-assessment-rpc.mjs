@@ -264,8 +264,35 @@ try {
     (await q(`SELECT record_type FROM public.growth_learning_records WHERE record_id=$1`, [r.record_id]))[0].record_type === 'makeup-exam', r);
 
   /* ---------------- 月份资格 / 权限边界 ---------------- */
+  // SUPERVISOR-2116：跨月月测不得只允许当前自然月 —— 历史月按「已批准历史课程资格」自动判定
   r = await callRpc([FAMILY, PAPER_PREV, 'ma', 'monthly', JSON.stringify(ANS_5)]);
-  ok('A15', '月测交上月题卷 → MONTH_NOT_CURRENT（月份资格由题卷服务端判定）', r.status === 'MONTH_NOT_CURRENT', r);
+  ok('A15a', '上月题卷 + 该月有真实课程记录 → 自动资格成立，月测放行（RECORDED，record_type=monthly-exam）',
+    r.status === 'RECORDED' && r.month === prev &&
+    (await q(`SELECT record_type FROM public.growth_learning_records WHERE record_id=$1`, [r.record_id]))[0].record_type === 'monthly-exam',
+    r);
+
+  // 更早的月、该家庭一条课程记录都没有 → 不能凭空往前交卷（自动资格不成立，且不需要家长手工审批）
+  const far = (() => { const [y, m] = MONTH.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 - 3, 1)); return d.toISOString().slice(0, 7); })();
+  await role(null);
+  await db.query(`INSERT INTO public.r5_weekly_answer_key_store (paper_week, key) VALUES ($1,$2::jsonb)`,
+    [`${far}-28`, JSON.stringify({ ma: keyRows('far') })]);
+  await role('authenticated');
+  r = await callRpc([FAMILY, `${far}-28`, 'ma', 'monthly', JSON.stringify(ANS_5)]);
+  ok('A15b', '无课程历史的历史月 → MONTH_NOT_QUALIFIED + reason=NO_COURSE_HISTORY 且零写入',
+    r.status === 'MONTH_NOT_QUALIFIED' && r.reason === 'NO_COURSE_HISTORY' && r.zero_write === true, r);
+
+  // 未来月一律拒（资格函数与 RPC 双层都挡）
+  const next = (() => { const [y, m] = MONTH.split('-').map(Number); const d = new Date(Date.UTC(y, m, 1)); return d.toISOString().slice(0, 7); })();
+  r = await callRpc([FAMILY, `${next}-25`, 'ma', 'monthly', JSON.stringify(ANS_5)]);
+  ok('A15c', '未来月题卷 → MONTH_NOT_CURRENT + reason=FUTURE_MONTH（没有「提前交下月卷」的口子）',
+    r.status === 'MONTH_NOT_CURRENT' && r.reason === 'FUTURE_MONTH' && r.zero_write === true, r);
+
+  // 资格函数本身只授内部调用：authenticated 直接查也拒
+  let qualDenied = false;
+  try { await q(`SELECT public.r5_month_course_qualification($1,$2) AS r`, [FAMILY, prev]); }
+  catch (e) { qualDenied = /permission denied/i.test(String(e.message)); }
+  ok('A15d', 'authenticated 直接调资格函数被拒（不暴露「某月算不算有资格」的探测口）', qualDenied);
+
 
   // 客户端直插：authenticated 只有 SELECT，必须被拒（这是 P1 的原始阻塞）
   let denied = false;

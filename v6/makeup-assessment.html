@@ -8,6 +8,9 @@
 const q=new URLSearchParams(location.search);const day=Number(q.get('day')),subject=q.get('subject')||'cn';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,SCH=window.V6_NOV_SCHEDULE;
 const title=document.getElementById('title'),mode=document.getElementById('mode'),host=document.getElementById('paper'),out=document.getElementById('result');
+// SUPERVISOR-2116「补测归属用原课程月」：归属月以排课表自己的 month 为权威，
+// 月测数据文件的 month 只在没有课表月时兜底 —— 数据文件升级到新月份时，11 月补测不会被写成新月份。
+const courseMonth=()=>{const r=globalThis.__V6_MAKEUP_MONTH__;return (r&&r.month)||(SCH&&SCH.month)||(D&&D.courseMonth)||(D&&D.month)||null;};
 const familyId=localStorage.getItem('v6-family-id')||null;
 // 未识别家庭身份 -> 拒绝读取/回写，绝不写生产数据。
 if(!familyId){title.textContent='未识别家庭身份（已拒绝读写）';mode.textContent='拒绝：未识别家庭身份——本页只认家长登录会话 + 家庭成员资格（服务端 RLS），不接受任何硬编码/URL 指定家庭。';host.innerHTML='请先到 <a href="./family-sync.html">家庭同步</a> 用爸爸/妈妈/外婆的账号登录，再回来补测。';return;}
@@ -93,12 +96,12 @@ const submit=document.createElement('button');submit.className='primary';submit.
  const useFlow = flow && subject!=='en';
  let attempt, gate;
  if(useFlow){
-   const fr = flow.submitMakeupAttempt({subject,day,month:D.month||'2026-11',submission,selected:picks});
+   const fr = flow.submitMakeupAttempt({subject,day,month:courseMonth(),submission,selected:picks});
    if(!fr.ok){out.hidden=false;out.textContent='真实交卷被拒（'+fr.reason+'），学习记录不变。';return;}
    attempt = {attemptId: fr.attemptId, record: fr.recorded};
    gate = fr.completion;
  } else {
-   attempt=C.recordMakeupAttempt(localStorage,familyId,day,subject,D.month||'2026-11',submission);
+   attempt=C.recordMakeupAttempt(localStorage,familyId,day,subject,courseMonth(),submission);
  }
  // (1b) RESUME-09-C：英语按指定日真实作答后走 V6 原测评提交路径 course-attempt.finish。
  //      真实语义（经 v6/course-attempt.js 源码核实）：assessmentOnly=true → day=0、只留本机、
@@ -126,13 +129,13 @@ const submit=document.createElement('button');submit.className='primary';submit.
  const base=globalThis.__V6_TEST_BASE_URL__||'';
  const allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
  const prodMk=globalThis.__V6_MAKEUP_TRANSPORT__;
- const transport=(prodMk&&prodMk.available===true)?prodMk:C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:D.month||'2026-11'});
+ const transport=(prodMk&&prodMk.available===true)?prodMk:C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:courseMonth()});
  const viaProd=transport===prodMk;
  const chName=viaProd?'跨设备正式通道（makeup-exam）':'隔离网关';
  const syncInfo=document.createElement('p');syncInfo.className='muted';
  if(transport.available===true){
    try{const cls=C.classifySyncRecords([attempt.record],'makeup-attempt');
-     const pushed=await transport.push(cls.accepted,D.month||'2026-11');
+     const pushed=await transport.push(cls.accepted,courseMonth());
      syncInfo.textContent=chName+'同步：已提交 '+pushed.transmitted+' 条独立补测记录（含未达标；家庭+月份+日+科目隔离，仅更高分覆盖最佳成绩）'
        +(pushed.deduped?'，'+pushed.deduped+' 条同分已存在（幂等跳过）':'')+'。';}
    catch(e){syncInfo.textContent=chName+'同步失败，成绩仅保存在本机：'+String(e&&e.message||e);}
@@ -147,6 +150,7 @@ import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
 import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
 import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
+import { resolveCourseMonth } from './r5/makeup-records-client.mjs';
 import { pickMakeupTransport } from './r5/makeup-records-client.mjs';
 window.V6MonthlyFlow = V6Flow;
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
@@ -154,7 +158,19 @@ const fam = await ensureFamilyIdForPage();
 const fid = fam.ok ? fam.familyId : null;
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
-const month = (D && D.month) || '2026-11';
+const resolvedMonth = resolveCourseMonth({ schedule: S, data: D });
+const month = resolvedMonth.month;
+if (!month) {
+  document.getElementById('title').textContent = '无法确定原课程月（已拒绝读写）';
+  throw new Error('COURSE_MONTH_UNRESOLVED');
+}
+globalThis.__V6_MAKEUP_MONTH__ = resolvedMonth;
+// 数据文件月份与排课表月份不一致 → 显式提示（按课表=原课程月写库，不静默二选一）
+if (resolvedMonth.conflict) {
+  const modeEl = document.getElementById('mode');
+  if (modeEl) modeEl.textContent = (modeEl.textContent || '')
+    + '｜归属月按排课表原课程月 ' + month + '（月测数据文件写的 ' + D.month + ' 未采用）';
+}
 const canUpload = fam.uploadAllowed === true && !fam.offline;
 const prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base && canUpload;
 let transport = null;
@@ -214,7 +230,7 @@ if (xdev) {
     }
   }
 }
-const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE, cnSupplement: window.V6_CN_DAILY_SUPPLEMENT });
+const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month, doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE, cnSupplement: window.V6_CN_DAILY_SUPPLEMENT });
 wiring.coverage = wiring.fullMonthQuestionCounts();
 if (fid && transport && transport.available === true) {
   wiring.hubInit = wiring.initHub().catch(e => ({ ok: false, reason: String(e && e.message || e) }));
