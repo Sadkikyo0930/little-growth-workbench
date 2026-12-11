@@ -9,6 +9,7 @@
 <section class="card"><h2>四科月测 · 80% 达标与下月准入</h2><div id="monthly80" class="muted">读取中…</div><p class="muted" id="monthly80Rule"></p></section>
 <!-- REWORK-05: 家长阈值设置入口移除（V6 规范未定义阈值，保持 undefined）；不提供任何未认证输入。 -->
 </main><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./real-course-coverage.js"></script><script src="./monthly-assessment-core.js"></script>
+<script src="./v6-family-boot.js"></script>
 <script>(function(){'use strict';const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,$=id=>document.getElementById(id);
 // REVIEW-I: 原 IIFE 保留静态试卷/覆盖展示，但锁态与补课链接不再在此渲染；
 // 统一交给下方 module 的 renderHubAfterInit 在跨月恢复完成后唯一渲染（失败即锁定）。
@@ -52,14 +53,30 @@ import { installWiring } from './monthly-flow-wiring.mjs';
 import { renderHubAfterInit, installRenderGate } from './monthly-flow-render.mjs';
 import { installNavGuard } from './monthly-nav-guard.mjs';
 import { evaluatePapers, monthly80Decision, retestEntry, MONTHLY_80_RULE } from './monthly-80-gate.mjs';
+import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
+import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
 window.V6MonthlyFlow = V6Flow;
 // REVIEW-J: 逐链接键鼠导航闸门——a.disabled 非原生、pointer-events 不防键盘、release≠业务解锁。
 // 捕获期 click/keydown 双通道拦截，按真实 init 的 mode/lock/enterNextMonthAllowed 逐链接授权。
 const navGuard = installNavGuard({ doc: document });
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
-const fid = localStorage.getItem('v6-family-id') || null;
+// PLAN-A 7608613057: identity from the real parent session (isolated runs inject an equivalent resolver).
+const fam = await ensureFamilyIdForPage();
+const fid = fam.ok ? fam.familyId : null;
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
+let transport = null;
+if (C && fid) {
+  const prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base;
+  if (prodOn) {
+    try { const prod = await import('./r5/monthly-sync-prod.mjs');
+      transport = await prod.openProductionMonthlySync({ familyId: fid, month: (D && D.month) || '2026-11', deviceId: globalThis.__V6_DEVICE_ID__ || null }); }
+    catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
+  } else {
+    transport = pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
+      familyId: fid, month: (D && D.month) || '2026-11' });
+  }
+}
 
 /* MONTHLY-80（老板 2026-12-10 裁决 / SUPERVISOR 7571170481）：
  * 四科分别 ≥80% 且当月课程全完成才进下月；未达标/缺考给跨月补测入口（月份写回原月份）。
@@ -170,7 +187,6 @@ function renderMonthly80(state) {
   return { ok: true, papers, decision, retest: rt };
 }
 window.__V6_RENDER_MONTHLY80__ = renderMonthly80;
-const transport = (C && fid) ? C.createCloudTransport({ baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed, familyId: fid, month: (D && D.month) || '2026-11' }) : null;
 const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
 wiring.coverage = wiring.fullMonthQuestionCounts();
 // REVIEW-I: 先把导航闸门装上（禁用所有 .primary），再 await initHub，完成后唯一渲染；

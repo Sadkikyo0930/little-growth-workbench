@@ -42,8 +42,9 @@ test('R6-1 真实测评回写 v6Course.subjects[原月][科目]（弱构造体�
   const r = C.recordMakeupCompletion(s, 'fam-alpha', 29, 'ma', schedule, pass6);
   assert.equal(r.ok, true); assert.equal(r.saved, true);
   const state = JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29']['数学'], '2026-12-01T10:00:00.000Z');
+  assert.equal(state.v6Course.subjects['29']['数学'], '2026-12-01T10:00:00.000Z');
   assert.ok(state.v6Course.makeupAudit['2026-11-29-ma'], '回写带审计键');
+  assert.equal(state.v6Course.subjects['2026-11-29'], undefined, 'PLAN-A：不再新写 ISO 日键（真实同步只认数字日键）');
 });
 
 test('R6-2 真实测评幂等：已完成不重复写，不覆盖原时间', () => {
@@ -53,7 +54,7 @@ test('R6-2 真实测评幂等：已完成不重复写，不覆盖原时间', () 
     realSubmit([true, true, true, true, true, true], '2026-12-02T11:00:00.000Z'));
   assert.equal(r2.ok, true); assert.equal(r2.saved, false); assert.equal(r2.already, true);
   const state = JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29']['数学'], '2026-12-01T10:00:00.000Z');
+  assert.equal(state.v6Course.subjects['29']['数学'], '2026-12-01T10:00:00.000Z');
 });
 
 test('R6-3 缺家庭 / 家庭不匹配 / 非排课科目 / 未达标 / 伪提交 一律拒绝回写', () => {
@@ -71,7 +72,7 @@ test('R6-3 缺家庭 / 家庭不匹配 / 非排课科目 / 未达标 / 伪提交
   assert.equal(C.recordMakeupCompletion(s, 'fam-alpha', 29, 'ma', schedule,
     {...pass6, correct: 0}).reason, 'CORRECT_MISMATCH');
   const state = JSON.parse(s.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-29'], undefined, '拒绝路径零写入');
+  assert.equal(state.v6Course.subjects['29'], undefined, '拒绝路径零写入');
 });
 
 test('R6-4 回写发生在真实补课页（hub 导航不写记录，避免点击进入即达标）', () => {

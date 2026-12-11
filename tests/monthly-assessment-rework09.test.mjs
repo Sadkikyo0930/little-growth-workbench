@@ -178,13 +178,14 @@ test('R9V-5 高分回写指定日 + 保留最佳成绩（覆盖规则不变）',
   assert.equal(gate.ok,true); assert.equal(gate.saved,true);
   assert.equal(gate.iso,'2026-11-01');
   const state = JSON.parse(st.getItem(C.STATE_KEY));
-  assert.equal(state.v6Course.subjects['2026-11-01']['英语'],high.submittedAt);
+  assert.equal(state.v6Course.subjects['1']['英语'],high.submittedAt);
   // 更低分不覆盖
   const low = {type:'assessment-submit',subject:'en',answers:[true,false,false],correct:1,total:3,score:5,submittedAt:'2026-12-02T11:00:00.000Z'};
   const g2 = C.recordMakeupCompletion(st,FID,1,'en',fullSchedule(),low);
   assert.equal(g2.ok,false);
   const state2 = JSON.parse(st.getItem(C.STATE_KEY));
-  assert.equal(state2.v6Course.subjects['2026-11-01']['英语'],high.submittedAt,'保留首次高分时间');
+  assert.equal(state2.v6Course.subjects['1']['英语'],high.submittedAt,'保留首次高分时间');
+  assert.equal(state2.v6Course.subjects['2026-11-01'], undefined, 'PLAN-A：补课完成不再写 ISO 日键');
   assert.equal(state2.v6Course.makeupAudit['2026-11-01-en'].best.score,15,'保留最佳成绩');
 });
 

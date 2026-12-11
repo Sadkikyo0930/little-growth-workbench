@@ -69,7 +69,7 @@ const REQUIRED = [
   'index.html', 'monthly-assessment-hub.html', 'monthly-assessment.html',
   'english-monthly-assessment.html', 'monthly-assessment-core.js', 'monthly-assessment-data.js',
   'november-subject-schedule.js', 'monthly-80-gate.mjs', 'v6-monthly-hub-entry.mjs', 'sw.js',
-  'manifest.webmanifest',
+  'manifest.webmanifest', 'cn-daily-supplement.js', 'english-day-bank.js',
 ];
 
 /* ---- 老板试玩种子（--owner-try）：页面 HTML 响应内联注入，不改任何生产页面文件 ---- */
@@ -179,7 +179,7 @@ function startServer(host, port, transform) {
       return json(401, {api: 'v6_iso_gateway', error: 'CREDENTIALS_FORBIDDEN',
         note: '隔离入口不接受任何真实凭据；请用隔离家庭 ID，不要粘贴生产 Token。'});
     }
-    const known = u.pathname === '/v1/monthly/sync/push' || u.pathname === '/v1/monthly/sync/pull';
+    const known = u.pathname === '/v1/monthly/sync/push' || u.pathname === '/v1/monthly/sync/pull' || u.pathname === '/v1/identity/current';
     if (!known) {
       apiLog[apiLog.length - 1].verdict = 'NOT_FOUND';
       return json(404, {api: 'v6_iso_gateway', error: 'NOT_FOUND', path: u.pathname});
@@ -192,6 +192,22 @@ function startServer(host, port, transform) {
     for await (const c of req) body += c;
     let j = {};
     try { j = JSON.parse(body || '{}'); } catch { j = {}; }
+    // PLAN-A 7608613057: isolated equivalent of `growth_family_members` RLS lookup.
+    // Production pages call r5/identity.mjs (real session); the probe injects a resolver that
+    // POSTs here, so the *same* page code path is exercised without any real credential.
+    if (u.pathname === '/v1/identity/current') {
+      if (req.method !== 'POST') { apiLog[apiLog.length - 1].verdict = 'METHOD_NOT_ALLOWED';
+        return json(405, {api: 'v6_iso_identity', error: 'METHOD_NOT_ALLOWED'}); }
+      if (j && j.session === 'none') { apiLog[apiLog.length - 1].verdict = 'NO_SESSION';
+        return json(200, {api: 'v6_iso_identity', ok: false, code: 'NO_SESSION',
+          note: '未登录家长会话（隔离模拟）。'}); }
+      const want = String(j.family_id || '');
+      if (!isoFamilyAllowed(want)) { apiLog[apiLog.length - 1].verdict = 'FAMILY_NOT_ISOLATED';
+        return json(403, {api: 'v6_iso_identity', ok: false, code: 'NO_MEMBER'}); }
+      apiLog[apiLog.length - 1].verdict = 'IDENTITY_OK';
+      return json(200, {api: 'v6_iso_identity', ok: true, family_id: want,
+        uid: 'iso-parent-7608613057', role: 'parent', source: 'growth_family_members'});
+    }
     const fid = String(j.family_id || '');
     if (!isoFamilyAllowed(fid)) {
       apiLog[apiLog.length - 1].verdict = 'FAMILY_NOT_ISOLATED';
