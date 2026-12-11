@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261210-v6-monthly80-closeout';
+const VERSION='20261211-v6-monthly-audio';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -15,6 +15,8 @@ const CORE_FILES=[
    必须与 index.html 里的 ?v= 同步升版，否则家庭设备会拿旧模块跑旧规则。 */
 './monthly-assessment.html','./monthly-assessment-hub.html','./monthly-assessment-core.js',
 './monthly-assessment-data.js','./november-subject-schedule.js','./v6-monthly-hub-entry.mjs','./monthly-80-gate.mjs',
+/* 三科朗读（7606070744 授权增量）：语音桥 + 朗读模块必须在首屏缓存内，否则离线时按钮点了没声。 */
+'./v6-voice.js','./v6-monthly-audio.js','./makeup-assessment.html',
 /* 碎片车库：新页面与模块。缺文件由 Promise.allSettled 容忍，不会阻断安装。 */
 './assemble-center.html','./fragment-reward.html',
 './r5/config.mjs','./r5/catalog.mjs','./r5/identity.mjs','./r5/rdb-client.mjs','./r5/fragment-client.mjs',

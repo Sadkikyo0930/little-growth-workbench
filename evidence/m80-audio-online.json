@@ -1,0 +1,249 @@
+{
+  "base": "https://v6-monthly-trial.app.workbuddy.host",
+  "ranAt": "2026-12-11T01:29:10.187Z",
+  "ttsEngine": "controlled-stub (headless Chromium 无中文语音；真机声学=null)",
+  "checks": [
+    {
+      "name": "P0 在线入口可达（取访问 cookie）",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "P1 试玩提示条存在",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "P2 隔离家庭正确 + 11 月 60 课次全部预置完成",
+      "ok": true,
+      "detail": "m80iso20261210 seeded=60 coverage=60/60"
+    },
+    {
+      "name": "P3 传输层关闭（不依赖本地网关）",
+      "ok": true,
+      "detail": "disabled-local-storage-only"
+    },
+    {
+      "name": "A1 语文 20 题渲染",
+      "ok": true,
+      "detail": 20
+    },
+    {
+      "name": "A2 题干朗读按钮 20 个",
+      "ok": true,
+      "detail": 20
+    },
+    {
+      "name": "A3 选项朗读按钮 60 个",
+      "ok": true,
+      "detail": 60
+    },
+    {
+      "name": "A4 每题恰好 3 个选项按钮",
+      "ok": true,
+      "detail": "[3,3,3,3,3]"
+    },
+    {
+      "name": "A5 朗读模块已挂载",
+      "ok": true,
+      "detail": "v6-monthly-audio-20261211-1"
+    },
+    {
+      "name": "A6 语音桥已挂载（复用 V6Voice）",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "A7 点题干喇叭朗读题干文本",
+      "ok": true,
+      "detail": "《消失的小水滴》里，窗台碟子的水到下午变少，主要因为什么？"
+    },
+    {
+      "name": "A8 语言=zh-CN / 语速 0.8",
+      "ok": true,
+      "detail": "zh-CN/0.8"
+    },
+    {
+      "name": "A9 点选项喇叭朗读该选项",
+      "ok": true,
+      "detail": "一部分水蒸发进入空气"
+    },
+    {
+      "name": "A10 点喇叭不产生选择（.sel 仍为 0）",
+      "ok": true,
+      "detail": "before=0 after=0"
+    },
+    {
+      "name": "A11 点喇叭不触发交卷（结果区仍隐藏、按钮可用）",
+      "ok": true,
+      "detail": "{\"sel\":0,\"resultHidden\":true,\"submitDisabled\":false}"
+    },
+    {
+      "name": "A12 同时只播一条（无重叠）",
+      "ok": true,
+      "detail": "maxConcurrent=1"
+    },
+    {
+      "name": "A13 播放中切另一项 → 先 cancel 且只有一个按钮处于播放态",
+      "ok": true,
+      "detail": "cancels 0->1 active=1"
+    },
+    {
+      "name": "A14 播放中再点同一按钮即停止（可重播）",
+      "ok": true,
+      "detail": "{\"playing\":{\"active\":1,\"speaking\":true},\"stopped\":{\"active\":0,\"speaking\":false}}"
+    },
+    {
+      "name": "A15 80 段朗读文本无 HTML/答案标记/阿拉伯数字",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A16 点选项本身仍能正常选中",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "A17 交卷前确实在播放（对照组）",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "A18 交卷后朗读停止",
+      "ok": true,
+      "detail": "{\"active\":0,\"speaking\":false}"
+    },
+    {
+      "name": "A19 交卷成绩仍为 100/100（评分未被改动）",
+      "ok": true,
+      "detail": "100 / 100"
+    },
+    {
+      "name": "B1 数学 20 题 + 80 个朗读按钮",
+      "ok": true,
+      "detail": 80
+    },
+    {
+      "name": "B2 算式语义朗读「八加七等于多少」",
+      "ok": true,
+      "detail": "八加七等于多少"
+    },
+    {
+      "name": "B3 减法语义朗读「七加五等于多少」",
+      "ok": true,
+      "detail": "七加五等于多少"
+    },
+    {
+      "name": "B4 减法读「十四减六等于多少」",
+      "ok": true,
+      "detail": "十四减六等于多少"
+    },
+    {
+      "name": "B5 乘法读「二乘三表示下面哪个算式」",
+      "ok": true,
+      "detail": "二乘三表示下面哪个算式？"
+    },
+    {
+      "name": "B6 图形符号读「圆形三角形正方形」",
+      "ok": true,
+      "detail": "四乘四图形数独每行每列四种图形各一次。某行已有圆形三角形正方形，还缺哪一个？"
+    },
+    {
+      "name": "C1 科学 20 题 + 80 个朗读按钮",
+      "ok": true,
+      "detail": 80
+    },
+    {
+      "name": "C2 科学题干可朗读",
+      "ok": true,
+      "detail": "《声音的旅行》中，拨动橡皮筋发声时它在做什么？"
+    },
+    {
+      "name": "C3 科学选项可单独朗读",
+      "ok": true,
+      "detail": "变成水蒸气进入空气"
+    },
+    {
+      "name": "D1 补测页可达（语文指定日）",
+      "ok": true,
+      "detail": "11月2日 · 语文 补课测评 · 4题"
+    },
+    {
+      "name": "D2 补测题也有题干朗读按钮",
+      "ok": true,
+      "detail": "cards=4 stems=4"
+    },
+    {
+      "name": "D3 补测选项朗读按钮 = 3×题数",
+      "ok": true,
+      "detail": "opts=12 expect=12"
+    },
+    {
+      "name": "D4 补测题干可朗读",
+      "ok": true,
+      "detail": "《消失的小水滴》里，窗台碟子的水到下午变少，主要因为什么？"
+    },
+    {
+      "name": "E1 英语页未被注入朗读按钮（保持原样）",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "E2 英语原卷仍是 20 题",
+      "ok": true,
+      "detail": "🧪 在线隔离试玩 · 测试数据（非生产同步）"
+    },
+    {
+      "name": "F1 外部 CDN 请求实际完成=0（全部被 CSP 拦下）",
+      "ok": true,
+      "detail": "attempts=3 completed=0 https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js"
+    },
+    {
+      "name": "F1b 未命中生产 CloudBase 域名",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "F2 同源 4xx/5xx 无新增（排除历史缺失脚本）",
+      "ok": true,
+      "detail": "bad=2 unexpected="
+    },
+    {
+      "name": "F2b 两条 404 已核为 V6 main 亦缺失的历史文件",
+      "ok": true,
+      "detail": "404 https://v6-monthly-trial.app.workbuddy.host/cn-daily-supplement.js | 404 https://v6-monthly-trial.app.workbuddy.host/english-day-bank.js"
+    },
+    {
+      "name": "F3 页面脚本错误=0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "F4 控制台真实错误=0（已剔除历史 404 资源报错）",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "pass": 44,
+  "total": 44,
+  "external": [
+    "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+    "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+    "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+  ],
+  "externalDone": [],
+  "sameOriginBad": [
+    "404 https://v6-monthly-trial.app.workbuddy.host/cn-daily-supplement.js",
+    "404 https://v6-monthly-trial.app.workbuddy.host/english-day-bank.js"
+  ],
+  "consoleErrors": [
+    "Refused to load the script 'https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js' because it violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inli",
+    "Refused to load the script 'https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js' because it violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inlin",
+    "Refused to load the script 'https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js' because it violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-in",
+    "Failed to load resource: the server responded with a status of 404 ()",
+    "Failed to load resource: the server responded with a status of 404 ()",
+    "Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "pageErrors": [],
+  "note": "受控 TTS 桩：验证读哪段文本/语言/语速/停止与不重叠/点喇叭不选不交卷；真机声学效果未验（null）。"
+}
