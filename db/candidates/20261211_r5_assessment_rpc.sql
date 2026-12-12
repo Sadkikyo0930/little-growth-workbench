@@ -408,16 +408,6 @@ BEGIN
       'device', p_device, 'zero_write', true);
   END IF;
 
-  -- ▼ 3. 题卷 id：**只认独立月测命名空间** month-YYYY-MM。
-  --     周测的日期 id（如 2026-11-15）在这里直接 BAD_PAPER —— 「周测卷当用测卷交」入口即拒，
-  --     不依赖后面的月份/资格判断（纵深：即使月份恰好相同也进不来）。
-  IF p_paper IS NULL OR p_paper !~ '^month-[0-9]{4}-(0[1-9]|1[0-2])$' THEN
-    RETURN jsonb_build_object('status', 'BAD_PAPER',
-      'reason', 'not_monthly_namespace', 'zero_write', true);
-  END IF;
-  -- 月份只由题卷 id 推导：客户端无法用「另一个月的题卷 + 声称的月份」绕开月份闸门
-  v_paper_month := substr(p_paper, 7);
-
   IF p_subject IS NULL OR p_subject NOT IN ('cn', 'ma', 'en', 'sc') THEN
     RETURN jsonb_build_object('status', 'BAD_SUBJECT', 'zero_write', true);
   END IF;
@@ -425,15 +415,45 @@ BEGIN
     RETURN jsonb_build_object('status', 'BAD_KIND', 'zero_write', true);
   END IF;
 
-  -- ▼ 4. 题卷存在性：只认**月测注册表**（r5_exam_papers / month-YYYY-MM）。
-  --     未登记一律 UNKNOWN_PAPER（不按 0 分记）；周测注册表与本表不相交，
-  --     所以「周测卷当用测卷交」在这里必然查不到键（第二道纵深）。
-  --     先判题卷存在再看资格：否则任意月份都会先暴露「该月排课/覆盖」统计，
-  --     而且未登记卷的报错会变成 PLAN_MISSING/COURSE_INCOMPLETE（误导性状态）。
-  v_key := public.r5_exam_paper_key(p_paper, p_subject);
+  -- ▼ 3. 题卷 id：**按类型分命名空间**，两个方向都拒（MAKEUP-DAYPAPER-20261212）。
+  --     月测 → `month-YYYY-MM`（r5_exam_papers）；补测 → `day-YYYY-MM-DD`（r5_day_papers）。
+  --     为什么要改（SUPERVISOR-1017 `7642193418` 第 2 点「补测必须原课程日题目，
+  --     不用月测替代」）：旧实现不管 kind 一律只认 month- 卷，于是「补 11-05 那天的数学」
+  --     实际判分用的是整月 20 题月测卷 —— 既不是那天孩子没上的那节课，也等于提前做了一次月测。
+  --     现在两个命名空间**物理分表**：
+  --       · 拿月测卷交补测 → BAD_PAPER/monthly_paper_cannot_substitute_makeup（零写入）
+  --       · 拿日卷交月测   → BAD_PAPER/not_monthly_namespace（零写入）
+  --       · 周测日期 id（2026-11-15）两边都不匹配 → BAD_PAPER
+  --     纵深：命名空间判断在「题卷存在性」之前，未登记卷不会先暴露排课/覆盖统计。
+  IF v_kind = 'makeup' THEN
+    IF p_paper IS NULL OR p_paper !~ '^day-[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' THEN
+      RETURN jsonb_build_object('status', 'BAD_PAPER',
+        'reason', CASE WHEN p_paper ~ '^month-[0-9]{4}-(0[1-9]|1[0-2])$'
+                       THEN 'monthly_paper_cannot_substitute_makeup'
+                       ELSE 'not_day_namespace' END,
+        'paper', p_paper, 'kind', v_kind, 'zero_write', true);
+    END IF;
+    -- 月份只由题卷 id 推导（day-YYYY-MM-DD → 第 5..11 位），客户端无法另报月份
+    v_paper_month := substr(p_paper, 5, 7);
+  ELSE
+    IF p_paper IS NULL OR p_paper !~ '^month-[0-9]{4}-(0[1-9]|1[0-2])$' THEN
+      RETURN jsonb_build_object('status', 'BAD_PAPER',
+        'reason', 'not_monthly_namespace', 'paper', p_paper, 'kind', v_kind, 'zero_write', true);
+    END IF;
+    v_paper_month := substr(p_paper, 7);
+  END IF;
+
+  -- ▼ 4. 题卷存在性：月测只认月测注册表，补测只认日卷注册表。
+  --     未登记一律 UNKNOWN_PAPER（不按 0 分记）。先判题卷存在再看资格：否则任意月份都会
+  --     先暴露「该月排课/覆盖」统计，而且未登记卷的报错会变成 PLAN_MISSING/COURSE_INCOMPLETE。
+  IF v_kind = 'makeup' THEN
+    v_key := public.r5_day_paper_key(p_paper, p_subject);
+  ELSE
+    v_key := public.r5_exam_paper_key(p_paper, p_subject);
+  END IF;
   IF v_key IS NULL OR jsonb_typeof(v_key) <> 'array' THEN
     RETURN jsonb_build_object('status', 'UNKNOWN_PAPER',
-      'paper', p_paper, 'subject', p_subject, 'zero_write', true);
+      'paper', p_paper, 'subject', p_subject, 'kind', v_kind, 'zero_write', true);
   END IF;
 
   -- ▼ 5. 月份/资格：
@@ -478,6 +498,14 @@ BEGIN
     -- 不能再由服务端「取最新一条授权」代选 —— 那样 5 日与 12 日的两张授权只会永远命中同一张。
     IF p_source_day IS NULL OR p_source_day NOT BETWEEN 1 AND 31 THEN
       RETURN jsonb_build_object('status', 'BAD_SOURCE_DAY', 'zero_write', true);
+    END IF;
+    -- 日卷与源课程日必须**同一日**：`day-2026-11-05` 只能配 p_source_day=5。
+    -- 否则可以拿 5 日的题卷去记 12 日的补测（题目与日期不符 = 证据失真）。
+    IF p_source_day <> substr(p_paper, 13, 2)::int THEN
+      RETURN jsonb_build_object('status', 'BAD_SOURCE_DAY',
+        'reason', 'source_day_mismatch_paper', 'paper', p_paper,
+        'paper_day', substr(p_paper, 13, 2)::int, 'source_day', p_source_day,
+        'zero_write', true);
     END IF;
     -- 补测资格（SUPERVISOR-2320 `7625134036`）：不再要求家长手工写授权行。
     --   ① 撤回优先：同键存在 revoked_at 非空的行 → 拒（家长可以单独关掉某一天）
@@ -642,6 +670,8 @@ BEGIN
     'source', 'r5-assessment-rpc',
     'kind', v_kind,
     'month', coalesce(v_src_month, v_paper_month),
+    'paper_kind', CASE WHEN v_kind = 'makeup' THEN 'day' ELSE 'month' END,
+    'source_day', v_src_day,
     'paper', p_paper,
     'subject', p_subject,
     'correct', v_correct,
@@ -680,6 +710,8 @@ BEGIN
     'kind', v_kind,
     'month', coalesce(v_src_month, v_paper_month),
     'paper', p_paper,
+    'paper_kind', CASE WHEN v_kind = 'makeup' THEN 'day' ELSE 'month' END,
+    'source_day', v_src_day,
     'subject', p_subject,
     'correct', v_correct,
     'total', v_total,

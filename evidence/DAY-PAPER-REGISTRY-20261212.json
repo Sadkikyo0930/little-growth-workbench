@@ -1,0 +1,1536 @@
+{
+  "generated_by": "tools/build-day-paper-registry.mjs",
+  "note": "时间戳不写入内容（提交时间见 git log），避免每次生成都漂移",
+  "policy": {
+    "namespace": "day-YYYY-MM-DD（补测专用，与 month-YYYY-MM 物理分表）",
+    "kind_binding": "makeup only",
+    "selection": "与 core.makeupQuestionsForDay 逐字一致（cn 叠加 cn-daily-supplement）",
+    "new_content": "none（零创作、零改题）",
+    "english": "不生成（英语走原测评路径，不复制题目）"
+  },
+  "source_sha256": {
+    "v6/monthly-assessment-data.js": "85462e7bc7159851d926a471ef8a3fd183e3edef484806eb65746e19de99a27c",
+    "v6/november-subject-schedule.js": "4187ace1432aa4c7957e1fe57e9076ad6156a5da34e5bc5b0ac2189043e9bbe7",
+    "v6/cn-daily-supplement.js": "bd877af50d75eb74b9c0fda5f1be418c4e65bf730adaab809c708fe2f18e71b5"
+  },
+  "schedule_digest": "2bf04a4a5cde3006b6d27ab9349e678b2ba9613d9a33d1a2ba2263a11c7d106f",
+  "registry_digest": "09b32a71ff0f16b9e3d59cf1077254bdffb773b8f6b92128319b012ceb0b3c8e",
+  "papers": [
+    {
+      "paper_id": "day-2026-11-01",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 1,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day1#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day1#2",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-02",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 2,
+      "item_count": 4,
+      "option_count_histogram": {
+        "3": 4
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day2#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day2#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "src": "cn-day2#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "src": "cn-day2#4",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-02",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 2,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day2#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-03",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 3,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day3#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "ma-day3#2",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-04",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 4,
+      "item_count": 4,
+      "option_count_histogram": {
+        "3": 4
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day4#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day4#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "src": "cn-day4#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "src": "cn-day4#4",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-05",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 5,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day5#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-05",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 5,
+      "item_count": 3,
+      "option_count_histogram": {
+        "3": 3
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day5#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day5#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "src": "sc-day5#3",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-06",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 6,
+      "item_count": 3,
+      "option_count_histogram": {
+        "3": 3
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day6#1",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 2,
+          "src": "cn-day6#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "src": "cn-day6#3",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-06",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 6,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day6#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-07",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 7,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day7#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day7#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-08",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 8,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day8#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day8#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-09",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 9,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day9#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day9#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-09",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 9,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day9#1",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 2,
+          "src": "ma-day9#2",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-10",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 10,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day10#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-11",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 11,
+      "item_count": 3,
+      "option_count_histogram": {
+        "3": 3
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day11#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day11#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "src": "cn-day11#3",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-12",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 12,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day12#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-12",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 12,
+      "item_count": 3,
+      "option_count_histogram": {
+        "3": 3
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day12#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day12#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "src": "sc-day12#3",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-13",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 13,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day13#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day13#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-13",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 13,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day13#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-14",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 14,
+      "item_count": 7,
+      "option_count_histogram": {
+        "3": 7
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day14#1",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 2,
+          "src": "cn-day14#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "src": "cn-day14#3",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 4,
+          "src": "cn-day14#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "src": "cn-day14#5",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 6,
+          "src": "cn-day14#6",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 7,
+          "src": "cn-day14#7",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-15",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 15,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day15#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day15#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-16",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 16,
+      "item_count": 7,
+      "option_count_histogram": {
+        "3": 7
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day16#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day16#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "src": "cn-day16#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "src": "cn-day16#4",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 5,
+          "src": "cn-day16#5",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 6,
+          "src": "cn-day16#6",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 7,
+          "src": "cn-day16#7",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-16",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 16,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day16#1",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 2,
+          "src": "ma-day16#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-17",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 17,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day17#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-18",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 18,
+      "item_count": 7,
+      "option_count_histogram": {
+        "3": 7
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day18#1",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 2,
+          "src": "cn-day18#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "src": "cn-day18#3",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 4,
+          "src": "cn-day18#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "src": "cn-day18#5",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 6,
+          "src": "cn-day18#6",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 7,
+          "src": "cn-day18#7",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-19",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 19,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day19#1",
+          "opt": 3,
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-19",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 19,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day19#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day19#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-20",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 20,
+      "item_count": 7,
+      "option_count_histogram": {
+        "3": 7
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day20#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day20#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "src": "cn-day20#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "src": "cn-day20#4",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 5,
+          "src": "cn-day20#5",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 6,
+          "src": "cn-day20#6",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 7,
+          "src": "cn-day20#7",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-20",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 20,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day20#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-21",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 21,
+      "item_count": 7,
+      "option_count_histogram": {
+        "3": 7
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day21#1",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 2,
+          "src": "cn-day21#2",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 3,
+          "src": "cn-day21#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "src": "cn-day21#4",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 5,
+          "src": "cn-day21#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "src": "cn-day21#6",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 7,
+          "src": "cn-day21#7",
+          "opt": 3,
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-22",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 22,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day22#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day22#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-23",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 23,
+      "item_count": 6,
+      "option_count_histogram": {
+        "3": 6
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day23#1",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 2,
+          "src": "cn-day23#2",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 3,
+          "src": "cn-day23#3",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 4,
+          "src": "cn-day23#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "src": "cn-day23#5",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 6,
+          "src": "cn-day23#6",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-23",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 23,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day23#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-24",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 24,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day24#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-25",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 25,
+      "item_count": 6,
+      "option_count_histogram": {
+        "3": 6
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day25#1",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 2,
+          "src": "cn-day25#2",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 3,
+          "src": "cn-day25#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "src": "cn-day25#4",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 5,
+          "src": "cn-day25#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "src": "cn-day25#6",
+          "opt": 3,
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-26",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 26,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day26#1",
+          "opt": 3,
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-26",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 26,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day26#1",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 2,
+          "src": "sc-day26#2",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-27",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 27,
+      "item_count": 6,
+      "option_count_histogram": {
+        "3": 6
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day27#1",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 2,
+          "src": "cn-day27#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "src": "cn-day27#3",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 4,
+          "src": "cn-day27#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "src": "cn-day27#5",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 6,
+          "src": "cn-day27#6",
+          "opt": 3,
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-27",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 27,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day27#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-28",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 28,
+      "item_count": 6,
+      "option_count_histogram": {
+        "3": 6
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day28#1",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 2,
+          "src": "cn-day28#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "src": "cn-day28#3",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 4,
+          "src": "cn-day28#4",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 5,
+          "src": "cn-day28#5",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 6,
+          "src": "cn-day28#6",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-29",
+      "subject": "sc",
+      "subject_name": "科学",
+      "day": 29,
+      "item_count": 2,
+      "option_count_histogram": {
+        "3": 2
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "sc-day29#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "sc-day29#2",
+          "opt": 3,
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-30",
+      "subject": "cn",
+      "subject_name": "语文",
+      "day": 30,
+      "item_count": 6,
+      "option_count_histogram": {
+        "3": 6
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "cn-day30#1",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 2,
+          "src": "cn-day30#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "src": "cn-day30#3",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 4,
+          "src": "cn-day30#4",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 5,
+          "src": "cn-day30#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "src": "cn-day30#6",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "paper_id": "day-2026-11-30",
+      "subject": "ma",
+      "subject_name": "数学",
+      "day": 30,
+      "item_count": 1,
+      "option_count_histogram": {
+        "3": 1
+      },
+      "answers": [
+        {
+          "q": 1,
+          "src": "ma-day30#1",
+          "opt": 3,
+          "answer": 1
+        }
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "day": 1,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 1,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 2,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 3,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 3,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 4,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 4,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 5,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 6,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 7,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 7,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 8,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 8,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 9,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 10,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 10,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 11,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 11,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 12,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 13,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 14,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 14,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 15,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 15,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 16,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 17,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 17,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 18,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 18,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 19,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 20,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 21,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 21,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 22,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 22,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 23,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 24,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 24,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 25,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 25,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 26,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 27,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 28,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 28,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 29,
+      "subject": "cn",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 29,
+      "subject": "ma",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "day": 30,
+      "subject": "sc",
+      "reason": "NO_QUESTIONS"
+    },
+    {
+      "subject": "en",
+      "reason": "ENGLISH_EXISTING_PAPER"
+    }
+  ],
+  "totals": {
+    "papers": 43,
+    "items": 125,
+    "by_subject": {
+      "sc": 9,
+      "cn": 17,
+      "ma": 17
+    }
+  }
+}

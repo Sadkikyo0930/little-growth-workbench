@@ -83,6 +83,24 @@ item.choices.forEach((choice,j)=>{const b=document.createElement('button');b.cla
 const submit=document.createElement('button');submit.className='primary';submit.textContent='交卷并提交补课结果';submit.onclick=async()=>{
  if(picks.some(x=>x<0)){alert('还有题目未作答');return;}
  V6MonthlyAudio.stop();done=true;submit.disabled=true;
+ // MAKEUP-DAYPAPER-20261212（SUPERVISOR-1017 7642193418「补测必须原课程日题目及自动资格，
+ // 不用月测替代」）：隔离 RPC 模式下，补测成绩以**服务端原课程日卷**为准。
+ // 默认关闭——只有隔离网关注入 __V6_ASSESSMENT_RPC__ 时才走；生产页面没有这个开关。
+ // 被服务端拒（如那天其实已上过课 / 那天没排这门课 / 未来日）就**停下来**，
+ // 不写本机、不显示分数，绝不把本机自算的分数当成功。
+ let serverRpc=null;
+ if(globalThis.__V6_ASSESSMENT_RPC__===true&&subject!=='en'){
+   const mod=await import('./r5/assessment-page-rpc.mjs');
+   serverRpc=await mod.submitPicks({familyId,deviceId:globalThis.__V6_DEVICE_ID__||localStorage.getItem('v6-device-id')||'',month:courseMonth(),
+     subject,kind:'makeup',sourceDay:day,paper:{questions},picks:picks});
+   if(!serverRpc||serverRpc.ok!==true){
+     out.hidden=false;out.replaceChildren();
+     const rh=document.createElement('h2');rh.textContent='补测成绩未保存（云端未确认）';
+     const rp=document.createElement('p');rp.className='warn';
+     rp.textContent=(serverRpc&&(serverRpc.message||serverRpc.status)||'RPC_UNKNOWN')+'；本机也不写，请返回补课清单核对原课程日。';
+     out.append(rh,rp);submit.disabled=false;done=false;return;
+   }
+ }
  const answers=picks.map((v,i)=>v===questions[i].answer);
  const correct=answers.filter(Boolean).length,total=questions.length;
  const score=correct*(D.pointsPerQuestion||5);
@@ -97,7 +115,12 @@ const submit=document.createElement('button');submit.className='primary';submit.
  let attempt, gate;
  if(useFlow){
    const fr = flow.submitMakeupAttempt({subject,day,month:courseMonth(),submission,selected:picks});
-   if(!fr.ok){out.hidden=false;out.textContent='真实交卷被拒（'+fr.reason+'），学习记录不变。';return;}
+   if(!fr.ok){
+     // 云端 RPC 已保存时，本机缓存写入失败（如家庭身份未在本机就绪）不能把云端成绩说成「被拒」：
+     // 页面照常显示服务端分数，并如实标注本机缓存未写。
+     if(serverRpc&&serverRpc.ok){attempt={attemptId:null,record:null};gate={ok:false,reason:'LOCAL_CACHE_FAILED:'+fr.reason};}
+     else{out.hidden=false;out.textContent='真实交卷被拒（'+fr.reason+'），学习记录不变。';return;}
+   }
    attempt = {attemptId: fr.attemptId, record: fr.recorded};
    gate = fr.completion;
  } else {
@@ -118,7 +141,12 @@ const submit=document.createElement('button');submit.className='primary';submit.
  // (2) 仅高分回写 v6Course 指定日完成（幂等保留最佳）。useFlow 时已由 submitCourseAttempt 完成回写。
  if(!useFlow) gate=C.recordMakeupCompletion(localStorage,familyId,day,subject,SCH,submission);
  out.hidden=false;out.replaceChildren();
- const h=document.createElement('h2');h.textContent=score+' / '+(total*(D.pointsPerQuestion||5))+' 分 · 答对 '+correct+' / '+total;out.append(h);
+ const h=document.createElement('h2');
+ // RPC 模式下分数只显示**服务端**的（百分比口径）；本地 5 分/题只是离线缓存，不上屏冒充成绩。
+ if(serverRpc&&serverRpc.record){const sr=serverRpc.record;
+   h.textContent=sr.score+' / 100 分 · 答对 '+sr.correct+' / '+sr.total+'（服务端算分）';}
+ else h.textContent=score+' / '+(total*(D.pointsPerQuestion||5))+' 分 · 答对 '+correct+' / '+total;
+ out.append(h);
  const note=document.createElement('p');note.className=gate.ok?'muted':'warn';
  if(gate.ok)note.textContent=(gate.already?'该课次已完成，保留最佳成绩（'+(gate.key||'')+'）。':'真实测评达 80%，已回写指定日完成'+(gate.key?'：'+gate.key:'')+'。');
  else note.textContent=(gate.reason==='ASSESSMENT_NOT_PASSED'?'未达既有 80%：已按既有规则单独记录本次（'+attempt.attemptId+'），但不标达标、学习记录不变。':'未回写（'+(gate.reason||'UNKNOWN')+'）：学习记录保持不变。');
@@ -140,6 +168,8 @@ const submit=document.createElement('button');submit.className='primary';submit.
        +(pushed.deduped?'，'+pushed.deduped+' 条同分已存在（幂等跳过）':'')+'。';}
    catch(e){syncInfo.textContent=chName+'同步失败，成绩仅保存在本机：'+String(e&&e.message||e);}
  }else syncInfo.textContent='同步通道未启用（fail-closed）：成绩仅保存在本机，未写生产。';
+ // RPC 成功时，云端已有权威成绩：本机那份只是离线缓存，不能把它说成「同步失败/仅本机」。
+ if(serverRpc&&serverRpc.ok){syncInfo.textContent='成绩已由云端 RPC 保存（原课程日卷 day-'+courseMonth()+'-'+String(day).padStart(2,'0')+'，服务端算分）；本机记录仅作离线缓存。';}
  out.append(syncInfo);out.scrollIntoView({behavior:'smooth'});
 };host.append(submit);
 })();</script>

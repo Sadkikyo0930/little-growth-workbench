@@ -41,6 +41,9 @@ const args = process.argv.slice(2);
 const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const WWW = path.resolve(arg('--www', ROOT));
 const PORT = Number(arg('--port', '0'));
+// 测试专用：--omit family:subject:day（重复）→ 不种那天那科的课程记录（构造真实缺课）
+const OMITS = [];
+for (let i = 0; i < args.length; i += 1) if (args[i] === '--omit' && args[i + 1]) OMITS.push(args[i + 1]);
 
 const PGLITE_CANDIDATES = [
   process.env.PGLITE_DIR || null,
@@ -112,6 +115,8 @@ try {
     GRANT EXECUTE ON FUNCTION public.r5_assert_member(text, boolean) TO authenticated;
   `);
   await db.exec(read('db/candidates/20261211_r5_monthly_paper_registry.sql'));
+  // 补测的原课程日卷（day-YYYY-MM-DD），与月测注册表物理分表
+  await db.exec(read('db/candidates/20261212_r5_day_paper_registry.sql'));
   await db.exec(read('db/candidates/20261211_r5_assessment_rpc.sql'));
 
   // 家庭 / 成员 / 设备：两台设备同属 A 家，C 属 B 家（家庭隔离用）
@@ -137,6 +142,15 @@ try {
       CROSS JOIN (VALUES ('${FAM_A}','${PARENT_A}'), ('${FAM_B}','${PARENT_B}')) AS f(family, parent)
      WHERE p.month = '${PMONTH}';
   `);
+
+  // --omit <family>:<subject>:<day>（可重复，测试用）：把「那天已经上过课」的种子行删掉，
+  // 让「真实缺课 → 自动补测资格」可被验到。只作用于本次内存库的种子行，不改页面/不改函数。
+  for (const spec of OMITS) {
+    const [f, sub, d] = spec.split(':');
+    if (!f || !sub || !d) throw new Error('BAD_OMIT_SPEC: ' + spec);
+    await db.exec(`DELETE FROM public.growth_learning_records
+      WHERE record_id = 'v6a-ev-'||'${f}'||'-${sub}-'||'${d}' AND family_id = '${f}'`);
+  }
 } catch (e) {
   console.log('GATEWAY_BOOT_FAILED: ' + String(e && e.message || e));
   process.exit(3);
@@ -196,8 +210,9 @@ function serveStatic(res, filePath) {
       `export const RDB_BASE = \`http://127.0.0.1:${serverPort}/isolated-r5/v1/rdb/rest\`;`);
     data = Buffer.from(replaced, 'utf8');
   }
-  // 唯一改写 2：两个测评页注入 RPC 开关（源码分支已存在，默认关闭）
-  if (rel === 'v6/monthly-assessment.html' || rel === 'v6/english-monthly-assessment.html') {
+  // 唯一改写 2：三个测评页注入 RPC 开关（源码分支已存在，默认关闭；补测页 MAKEUP-DAYPAPER 起）
+  if (rel === 'v6/monthly-assessment.html' || rel === 'v6/english-monthly-assessment.html'
+      || rel === 'v6/makeup-assessment.html') {
     const src = data.toString('utf8');
     const inject = `<script>globalThis.__V6_ASSESSMENT_RPC__=true;globalThis.__V6_ASSESSMENT_RPC_BASE__='http://127.0.0.1:${serverPort}/isolated-r5/v1/rdb/rest';</script>`;
     data = Buffer.from(src.replace(/<head>/i, '<head>' + inject), 'utf8');
@@ -266,7 +281,7 @@ const server = http.createServer(async (req, res) => {
       await setClaims(uid);
       await db.exec('SET ROLE authenticated;');
       const out = await callByName(m[1], payload);
-      requests.push({ ...rec, status: 200, out_status: out && out.status ? out.status : null, family: payload.p_family || null, device: payload.p_device || null });
+      requests.push({ ...rec, status: 200, out_status: out && out.status ? out.status : null, family: payload.p_family || null, device: payload.p_device || null, paper: payload.p_paper || null, source_day: payload.p_source_day === undefined ? null : payload.p_source_day, kind: payload.p_kind || null });
       json(res, 200, out === null ? null : out);
     } catch (e) {
       requests.push({ ...rec, status: 400, error: String(e.message || e).slice(0, 160) });

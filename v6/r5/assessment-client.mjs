@@ -33,6 +33,8 @@ const MONTH_RE = /^\d{4}-\d{2}$/;
 /* 月测题库是**独立命名空间** month-YYYY-MM（见 db/candidates/20261211_r5_monthly_paper_registry.sql）：
    周测的日期 id（2026-11-15）不是合法月测卷，本地就先拦一道。 */
 const PAPER_RE = /^month-\d{4}-\d{2}$/;
+// 补测专用：原课程日卷 day-YYYY-MM-DD（与月测物理分表；服务端同样两个方向都拒）
+const DAY_PAPER_RE = /^day-\d{4}-\d{2}-\d{2}$/;
 const DEVICE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/;
 const FAMILY_RE = /^[A-Za-z0-9_-]{4,60}$/;
 const MAX_OPTION_COUNT = 6; // 逐题 opt 由服务端答案键决定（真实卷：英语 4 / 语数科 3）
@@ -72,7 +74,11 @@ export function describeStatus(status) {
 export function validateSubmission({ familyId, deviceId, paper, subject, kind, sourceDay, answers }) {
   if (!FAMILY_RE.test(String(familyId || ''))) return { ok: false, reason: 'FAMILY_ID_REQUIRED' };
   if (!DEVICE_RE.test(String(deviceId || ''))) return { ok: false, reason: 'DEVICE_ID_INVALID' };
-  if (!PAPER_RE.test(String(paper || ''))) return { ok: false, reason: 'PAPER_INVALID' };
+  // 命名空间按 kind 绑定：月测只认 month-，补测只认 day-（「用月测替代补测」在客户端就早退）
+  const paperOk = kind === 'makeup'
+    ? DAY_PAPER_RE.test(String(paper || ''))
+    : PAPER_RE.test(String(paper || ''));
+  if (!paperOk) return { ok: false, reason: kind === 'makeup' ? 'DAY_PAPER_REQUIRED' : 'PAPER_INVALID' };
   if (!SUBJECT_IDS.includes(subject)) return { ok: false, reason: 'SUBJECT_INVALID' };
   if (!KINDS.includes(kind)) return { ok: false, reason: 'KIND_INVALID' };
   // 补测必须指明原课程日；月测不得带（服务端同样拒绝，这里是本地早退）
@@ -179,7 +185,12 @@ export function normalizeRecord(payload, { familyId, paper, subject, kind, sourc
   const month = String((payload && payload.month) || '');
   if (!MONTH_RE.test(month)) return null;
   // 自证：题卷 id 的月份必须等于服务端返回的月份（防止把别的月的分数记到本月）
-  if (String(paper || '').slice(6) !== month) return null;
+  // 题卷 id 的月份段按命名空间取：month-YYYY-MM → 第 7 位起；day-YYYY-MM-DD → 第 5..10 位。
+  // 旧实现固定 slice(6)，补测日卷会算成 '6-11-20' 而一律 null（= 补测永远显示「未保存」）。
+  const paperMonth = kind === 'makeup'
+    ? String(paper || '').slice(4, 11)
+    : String(paper || '').slice(6);
+  if (paperMonth !== month) return null;
   // 自证：补测记录的来源日必须与服务端返回一致（跨月/跨日隔离能被客户端复核）
   if (kind === 'makeup') {
     const srvDay = payload.source_day;

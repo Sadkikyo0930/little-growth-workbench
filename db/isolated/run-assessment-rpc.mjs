@@ -83,6 +83,8 @@ const PMONTH = '2026-11';                 // 有真实排课表的月份（语�
 const PAPER = `month-${PMONTH}`;
 const PAPER_10 = 'month-2026-10';         // 5 题小卷，只为本轮「恰好 80%」边界（隔离库夹具）
 const PAPER_09 = 'month-2026-09';         // 无排课表 → PLAN_MISSING
+/** 补测专用命名空间：原课程日卷 `day-YYYY-MM-DD`（与月测物理分表） */
+const paperDay = (day, month = PMONTH) => `day-${month}-${String(day).padStart(2, '0')}`;
 
 const db = new PGlite();
 
@@ -106,6 +108,14 @@ const countAssess = async (type) =>
 const getKey = async (paper, subject) => {
   await role(null);
   const k = (await q(`SELECT public.r5_exam_paper_key($1,$2) AS k`, [paper, subject]))[0].k;
+  await role('authenticated');
+  return k;
+};
+
+/** 取原课程日卷某科的答案键（同样只授属主，测试夹具临时切属主读）。 */
+const getDayKey = async (paper, subject) => {
+  await role(null);
+  const k = (await q(`SELECT public.r5_day_paper_key($1,$2) AS k`, [paper, subject]))[0].k;
   await role('authenticated');
   return k;
 };
@@ -149,10 +159,11 @@ try {
     GRANT EXECUTE ON FUNCTION public.r5_assert_member(text, boolean) TO authenticated;
   `);
 
-  // 两份候选 SQL：先注册表，再成绩 RPC（真实执行，不是解析文本）
+  // 三份候选 SQL：先注册表（月测 + 原课程日卷），再成绩 RPC（真实执行，不是解析文本）
   await db.exec(read('db/candidates/20261211_r5_monthly_paper_registry.sql'));
+  await db.exec(read('db/candidates/20261212_r5_day_paper_registry.sql'));
   await db.exec(read('db/candidates/20261211_r5_assessment_rpc.sql'));
-  ok('S1', '两份候选 SQL 在隔离库内成功执行（建表 + 触发器 + 函数 + 授权）', true);
+  ok('S1', '三份候选 SQL 在隔离库内成功执行（建表 + 触发器 + 函数 + 授权）', true);
 
   /* ------------------------- 种子数据（服务端侧，非客户端可写） ------------------------- */
   // 1) 2026-11 全月真实课程记录（按排课表逐日逐科），使「完整历史课程资格」成立
@@ -346,13 +357,38 @@ try {
   ok('U18', '未来月 → MONTH_NOT_CURRENT(FUTURE_MONTH)，零写入',
     r.status === 'MONTH_NOT_CURRENT' && r.reason === 'FUTURE_MONTH' && r.zero_write === true, r);
 
-  /* ------------------------- 补测：授权 / 原课程日隔离 ------------------------- */
+  /* --------- 补测：原课程日题卷（MAKEUP-DAYPAPER）与命名空间双向隔离 --------- */
+  // 行为变更（有意的，SUPERVISOR-1017 7642193418「补测必须原课程日题目，不用月测替代」）：
+  // 旧实现 makeup 只能用 month- 卷 → 补 11-05 的数学实际判的是整月 20 题月测卷。
+  // 下面三条先把这个方向的入口锁死（零写入），再验日卷路径。
+  const keyMa5 = await getDayKey(paperDay(5), 'ma');
+  const A_MA5_FULL = answersWithScore(keyMa5, keyMa5.length);
+
   r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 5, JSON.stringify(A20_FULL)]);
+  ok('U19b', '锁死「用月测替代补测」：makeup + month- 卷 → BAD_PAPER(monthly_paper_cannot_substitute_makeup)',
+    r.status === 'BAD_PAPER' && r.reason === 'monthly_paper_cannot_substitute_makeup' && r.zero_write === true, r);
+
+  r = await callRpc([FAMILY, DEV, paperDay(5), 'ma', 'monthly', null, JSON.stringify(A20_FULL)]);
+  ok('U19c', '反向锁死：monthly + day- 卷 → BAD_PAPER(not_monthly_namespace)',
+    r.status === 'BAD_PAPER' && r.reason === 'not_monthly_namespace' && r.zero_write === true, r);
+
+  r = await callRpc([FAMILY, DEV, paperDay(5), 'ma', 'makeup', 6, JSON.stringify(A_MA5_FULL)]);
+  ok('U19d', '日卷与源课程日不同一天（卷=05、声称 06）→ BAD_SOURCE_DAY(source_day_mismatch_paper)',
+    r.status === 'BAD_SOURCE_DAY' && r.reason === 'source_day_mismatch_paper' && r.zero_write === true, r);
+
+  r = await callRpc([FAMILY, DEV, paperDay(5), 'ma', 'makeup', 5, JSON.stringify(A20_FULL)]);
+  ok('U19f', '拿 20 题月测答案交 1 题日卷 → ANSWER_SET_MISMATCH（题量由日卷键推导，不采信客户端 total）',
+    r.status === 'ANSWER_SET_MISMATCH' && r.zero_write === true, r);
+
+  /* ------------------------- 补测：授权 / 原课程日隔离 ------------------------- */
+  r = await callRpc([FAMILY, DEV, paperDay(5), 'ma', 'makeup', 5, JSON.stringify(A_MA5_FULL)]);
   ok('U19', '补测有效授权 + 当日证据 → RECORDED，行 id 含 -d05（原课程日）',
     r.status === 'RECORDED' && /-d05-/.test(r.record_id), r);
+  ok('U19e', '判分用的是**原课程日**题量与答案键（total=' + keyMa5.length + '，不是月测 20 题）',
+    Number(r.total) === keyMa5.length && r.total !== 20 && r.paper === paperDay(5), r);
 
   const id05 = r.record_id;
-  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 5, JSON.stringify(A20_FULL)]);
+  r = await callRpc([FAMILY, DEV, paperDay(5), 'ma', 'makeup', 5, JSON.stringify(A_MA5_FULL)]);
   ok('U20', '同一授权日同分重放 → ALREADY_RECORDED（幂等），不新增行',
     r.status === 'ALREADY_RECORDED' && r.record_id === id05, r);
 
@@ -364,34 +400,54 @@ try {
             '{"date":"2026-11-12","subject":"ma"}'::jsonb,'${MOM}')
     ON CONFLICT (record_id) DO NOTHING`);
   await role('authenticated');
-  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 12, JSON.stringify(A20_FULL)]);
+  const keyMa12 = await getDayKey(paperDay(12), 'ma');
+  r = await callRpc([FAMILY, DEV, paperDay(12), 'ma', 'makeup', 12, JSON.stringify(answersWithScore(keyMa12, keyMa12.length))]);
   ok('U21', '另一历史日（12 日）同科同分 → 新行（-d12-），不被 5 日那条吞掉',
     r.status === 'RECORDED' && /-d12-/.test(r.record_id) && r.record_id !== id05, r);
 
-  r = await callRpc([FAMILY, DEV, PAPER, 'en', 'makeup', 5, JSON.stringify(A20_FULL)]);
-  ok('U22', '补测：英语 11-05 无排课 → MAKEUP_NOT_QUALIFIED(NO_SCHEDULED_COURSE)，零写入',
+  // 11-01 排课是「英语/科学」，没有数学：注册表里只有真实有题的日卷，
+  // 这里插入一张**隔离夹具**日卷，让「有卷但那天没这门课」的资格诊断能被验到。
+  await role(null);
+  await db.exec(`INSERT INTO public.r5_day_papers (paper_id, subject, month, day, item_count, answer_key, source_digest)
+    VALUES ('day-2026-11-01','ma','2026-11',1,1,
+      '[{"q":1,"src":"fixture#day1-ma","opt":2,"choices":["A","B"],"answer":0,"correct":"A"}]'::jsonb,'fixture')
+    ON CONFLICT (paper_id, subject) DO NOTHING`);
+  await role('authenticated');
+  const keyMa1 = await getDayKey(paperDay(1), 'ma');
+  r = await callRpc([FAMILY, DEV, paperDay(1), 'ma', 'makeup', 1, JSON.stringify(answersWithScore(keyMa1, 1))]);
+  ok('U22', '补测：11-01 数学无排课 → MAKEUP_NOT_QUALIFIED(NO_SCHEDULED_COURSE)，零写入',
     r.status === 'MAKEUP_NOT_QUALIFIED' && r.reason === 'NO_SCHEDULED_COURSE' && r.zero_write === true, r);
 
-  r = await callRpc([FAMILY, DEV, PAPER, 'cn', 'makeup', 7, JSON.stringify(A20_FULL)]);
+  const keyCn7 = await getDayKey(paperDay(7), 'cn');
+  r = await callRpc([FAMILY, DEV, paperDay(7), 'cn', 'makeup', 7, JSON.stringify(answersWithScore(keyCn7, keyCn7.length))]);
   ok('U23', '补测授权已过期 → MAKEUP_GRANT_EXPIRED', r.status === 'MAKEUP_GRANT_EXPIRED', r);
 
-  // 授权月份绑定：拿 11 月授权交 10 月卷 → 已按月份过滤，不会命中；
+  // 授权月份绑定：拿 11 月授权交 10 月日卷 → 已按月份过滤，不会命中；
   // 且派生判定也不会把「10 月已上过的课」当成缺课（两种路径都必须拒）
-  r = await callRpc([FAMILY, DEV, PAPER_10, 'ma', 'makeup', 5, JSON.stringify(A5_4)]);
-  ok('U24', '授权月份（11）≠ 题卷月份（10）→ 不 RECORDED（不会拿别月授权顶替，也不派生放行）',
-    r.status === 'MAKEUP_NOT_QUALIFIED' || r.status === 'MAKEUP_NOT_GRANTED', r);
+  await role(null);
+  await db.exec(`INSERT INTO public.r5_day_papers (paper_id, subject, month, day, item_count, answer_key, source_digest)
+    VALUES ('day-2026-10-05','ma','2026-10',5,1,
+      '[{"q":1,"src":"fixture#oct5-ma","opt":2,"choices":["A","B"],"answer":1,"correct":"B"}]'::jsonb,'fixture')
+    ON CONFLICT (paper_id, subject) DO NOTHING`);
+  await role('authenticated');
+  const keyOct5 = await getDayKey(paperDay(5, '2026-10'), 'ma');
+  r = await callRpc([FAMILY, DEV, paperDay(5, '2026-10'), 'ma', 'makeup', 5, JSON.stringify(answersWithScore(keyOct5, 1))]);
+  ok('U24', '授权月份（11）≠ 日卷月份（10）→ 不 RECORDED（不拿别月授权顶替，也不派生放行）',
+    r.status !== 'RECORDED' && r.status !== 'ALREADY_RECORDED', r);
 
   /* --------------------- 补测资格派生（SUPERVISOR-2320：不再依赖人工授权行） --------------------- */
   // U31：有排课、真缺课、**没有**授权行 → 直接可补测（这才是「不增家长操作」）
   await role(null);
   await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id = 'v6a-ev-2026-11-ma-20'`);
   await role('authenticated');
-  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 20, JSON.stringify(A20_FULL)]);
+  const keyMa20 = await getDayKey(paperDay(20), 'ma');
+  r = await callRpc([FAMILY, DEV, paperDay(20), 'ma', 'makeup', 20, JSON.stringify(answersWithScore(keyMa20, keyMa20.length))]);
   ok('U31', '派生补测：11-20 数学真缺课且无授权行 → RECORDED，行 id 含 -d20-，来源为 derived',
     r.status === 'RECORDED' && /-d20-/.test(r.record_id), r);
 
   // U32：该日该科已上过课 → 不许补（COURSE_NOT_MISSED）
-  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 30, JSON.stringify(A20_FULL)]);
+  const keyMa30 = await getDayKey(paperDay(30), 'ma');
+  r = await callRpc([FAMILY, DEV, paperDay(30), 'ma', 'makeup', 30, JSON.stringify(answersWithScore(keyMa30, keyMa30.length))]);
   ok('U32', '派生补测：11-30 数学已有课程记录 → MAKEUP_NOT_QUALIFIED(COURSE_NOT_MISSED)，零写入',
     r.status === 'MAKEUP_NOT_QUALIFIED' && r.reason === 'COURSE_NOT_MISSED' && r.zero_write === true, r);
 
@@ -401,9 +457,24 @@ try {
     VALUES ('g-rev-26','${FAMILY}','ma','${PMONTH}',26,'${MOM}', now())
     ON CONFLICT (grant_id) DO UPDATE SET revoked_at = now()`);
   await role('authenticated');
-  r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'makeup', 26, JSON.stringify(A20_FULL)]);
+  const keyMa26 = await getDayKey(paperDay(26), 'ma');
+  r = await callRpc([FAMILY, DEV, paperDay(26), 'ma', 'makeup', 26, JSON.stringify(answersWithScore(keyMa26, keyMa26.length))]);
   ok('U33', '撤回优先：同日存在 revoked_at 非空授权 → MAKEUP_REVOKED（覆盖派生合格）',
     r.status === 'MAKEUP_REVOKED' && r.zero_write === true, r);
+
+  // U33b：80% 整数比较在**日卷题量尺度**上仍成立（2 题日卷：1/2=50 不达标、2/2=100 达标）
+  await role(null);
+  await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id = 'v6a-ev-2026-11-ma-3'`);
+  await role('authenticated');
+  const keyMa3 = await getDayKey(paperDay(3), 'ma');
+  r = await callRpc([FAMILY, DEV, paperDay(3), 'ma', 'makeup', 3, JSON.stringify(answersWithScore(keyMa3, 1))]);
+  const halfScore = Number(r.score);
+  const halfPass = r.passed;
+  r = await callRpc([FAMILY, DEV, paperDay(3), 'ma', 'makeup', 3, JSON.stringify(answersWithScore(keyMa3, 2))]);
+  ok('U33b', '日卷 2 题：1/2 → 50 分不达标；2/2 → 100 分达标（correct*100 >= total*80 不变）',
+    halfScore === 50 && halfPass === false && Number(r.score) === 100 && r.passed === true,
+    { halfScore, halfPass, fullScore: r.score, fullPassed: r.passed });
+
 
   // U34/U35：派生判定函数本身的四类结果（属主视角直调，只读）
   await role(null);

@@ -1,0 +1,115 @@
+{
+  "pass": 13,
+  "fail": 0,
+  "fails": [],
+  "m0": {
+    "title": "11月20日 · 数学 补课测评 · 1题",
+    "count": 1
+  },
+  "r1": {
+    "count": 1,
+    "text": "100 / 100 分 · 答对 1 / 1（服务端算分）\n\n该课次已完成，保留最佳成绩（2026-11-20-ma）。\n\n成绩已由云端 RPC 保存（原课程日卷 day-2026-11-20，服务端算分）；本机记录仅作离线缓存。"
+  },
+  "requests": [
+    {
+      "t": "2026-12-12T03:16:41.820Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "day-2026-11-20",
+      "source_day": 20,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:16:41.839Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:16:42.092Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:16:42.355Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "MAKEUP_NOT_QUALIFIED",
+      "family": "e2e-family-b02",
+      "device": "e2e-device-c0003",
+      "paper": "day-2026-11-19",
+      "source_day": 19,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:16:42.377Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "BAD_PAPER",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "month-2026-11",
+      "source_day": 20,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:16:42.521Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "ALREADY_RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "day-2026-11-20",
+      "source_day": 20,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:16:42.536Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "makeup"
+    }
+  ],
+  "restored": {
+    "ok": true,
+    "status": "OK",
+    "best": {
+      "paper": "day-2026-11-20",
+      "score": 100,
+      "total": 1,
+      "passed": true,
+      "correct": 1,
+      "record_id": "v6-assess-makeup-e2e-family-a01-2026-11-ma-d20-1of1",
+      "record_type": "makeup-exam",
+      "recorded_at": "2026-12-12T11:16:41"
+    },
+    "attempts": 1,
+    "gate": 0.8
+  }
+}

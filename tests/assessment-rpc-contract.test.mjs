@@ -502,7 +502,12 @@ test('CL-10 validateSubmission 拒绝空作答/数组/超范围下标/非法题�
   assert.equal(validateSubmission({ ...base, deviceId: '', answers: { 1: 0 } }).ok, false);
   // 补测必须指明原课程日；月测不得带
   assert.equal(validateSubmission({ ...base, kind: 'makeup', answers: { 1: 0 } }).ok, false);
-  assert.equal(validateSubmission({ ...base, kind: 'makeup', sourceDay: 5, answers: { 1: 0 } }).ok, true);
+  assert.equal(validateSubmission({ ...base, kind: 'makeup', sourceDay: 5, answers: { 1: 0 } }).ok, false);
+  // MAKEUP-DAYPAPER-20261212：命名空间按 kind 绑定 —— 补测只认 day- 卷，月测只认 month- 卷。
+  // 旧断言「makeup + month- 卷合法」等于默许「用月测替代补测」（SUPERVISOR-1017 7642193418 第 2 点）。
+  assert.equal(validateSubmission({ ...base, kind: 'makeup', sourceDay: 5, paper: 'day-2026-11-05', answers: { 1: 0 } }).ok, true);
+  assert.equal(validateSubmission({ ...base, paper: 'day-2026-11-05', answers: { 1: 0 } }).ok, false);
+  assert.equal(validateSubmission({ ...base, kind: 'makeup', sourceDay: 5, paper: 'day-2026-11', answers: { 1: 0 } }).ok, false);
   assert.equal(validateSubmission({ ...base, sourceDay: 5, answers: { 1: 0 } }).ok, false);
   assert.equal(validateSubmission({ ...base, kind: 'weekly', answers: { 1: 0 } }).ok, false);
 });
@@ -531,15 +536,15 @@ test('CL-11 rdb-client 的 rpc 打的是 /rpc/<name>，带 Bearer 与 JSON body'
 test('CL-12 补测记录的来源日必须与服务端一致（跨日隔离可被客户端复核）', () => {
   const mkMakeup = (day, srvDay) => ({
     status: 'RECORDED', record_id: `v6-assess-makeup-f-0001-2026-11-ma-d${String(srvDay).padStart(2, '0')}-5of6`,
-    kind: 'makeup', month: '2026-11', paper: 'month-2026-11', subject: 'ma',
+    kind: 'makeup', month: '2026-11', paper: 'day-2026-11-' + String(srvDay).padStart(2, '0'), subject: 'ma',
     correct: 5, total: 6, score: 83.33, ratio: 0.8333, gate: 0.8, passed: true,
     best_score: 83.33, source_day: srvDay, zero_write: false,
   });
   assert.ok(normalizeRecord(mkMakeup(5, 5), {
-    familyId: 'f-0001', paper: 'month-2026-11', subject: 'ma', kind: 'makeup', sourceDay: 5,
+    familyId: 'f-0001', paper: 'day-2026-11-05', subject: 'ma', kind: 'makeup', sourceDay: 5,
   }));
   assert.equal(normalizeRecord(mkMakeup(5, 12), {
-    familyId: 'f-0001', paper: 'month-2026-11', subject: 'ma', kind: 'makeup', sourceDay: 5,
+    familyId: 'f-0001', paper: 'day-2026-11-05', subject: 'ma', kind: 'makeup', sourceDay: 5,
   }), null);
 });
 

@@ -75,7 +75,11 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
     answers[String(i + 1)] = payload;   // 题号是 1..N 的规范十进制
   }
   const rdb = rdbFor(familyId);
-  const paperId = /^month-\d{4}-\d{2}$/.test(String(paper)) ? paper : 'month-' + month;
+  // 题卷 id 按类型推导：补测 = 原课程日卷 day-YYYY-MM-DD（不是月测卷），月测 = month-YYYY-MM。
+  // 传进来的 paper 是页面对象（含 questions），所以从 month + sourceDay 拼，而不是从对象 toString。
+  const paperId = kind === 'makeup'
+    ? 'day-' + month + '-' + String(sourceDay).padStart(2, '0')
+    : (/^month-\d{4}-\d{2}$/.test(String(paper)) ? String(paper) : 'month-' + month);
   const out = await submitAssessment({
     rdb, familyId, deviceId, paper: paperId, subject, kind, sourceDay, answers, uploadAllowed: true,
   });
