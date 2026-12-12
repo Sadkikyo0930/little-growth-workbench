@@ -1,0 +1,536 @@
+{
+  "generated_by": "tools/build-release-manifest.mjs",
+  "base_ref": "main",
+  "head": "91e3df2e76c37a1d4bdea3432a6b9651d22a2f92",
+  "scope_note": "增量清单 = 运行时 import 闭包 ∩ 相对 main 的改动；db/isolated、tests、docs、tools、evidence 不入发布",
+  "incremental_files": [
+    {
+      "path": "v6/cn-daily-supplement.js",
+      "bytes": 25359,
+      "sha256": "bd877af50d75eb74b9c0fda5f1be418c4e65bf730adaab809c708fe2f18e71b5"
+    },
+    {
+      "path": "v6/english-day-bank.js",
+      "bytes": 46939,
+      "sha256": "eb8384dfbcd8f74825591ed89f439cc5bb373e19c38c83c747de2db695cc68a3"
+    },
+    {
+      "path": "v6/english-monthly-assessment.html",
+      "bytes": 22606,
+      "sha256": "8e1e80a7745016db6ef7eff51369ee1000037bbdd7566f3da7fc31cd0022a9e6"
+    },
+    {
+      "path": "v6/family-auto-sync.js",
+      "bytes": 25494,
+      "sha256": "5e438497356efbd8b3a2f1682cb8bf6daa148f850459752be78458623a3fca53"
+    },
+    {
+      "path": "v6/family-progress-merge.mjs",
+      "bytes": 5331,
+      "sha256": "33334d04e574f788d72e995d272d85ec8ace1c8684fae1f4aeba47179ca7df94"
+    },
+    {
+      "path": "v6/index.html",
+      "bytes": 1152416,
+      "sha256": "05cc583de7fbd7bc1a07642aa535b06602e99ab9f6ed000acac6b63022355e0f"
+    },
+    {
+      "path": "v6/makeup-assessment.html",
+      "bytes": 24055,
+      "sha256": "5863813f8cdfaf4b7e16027f081aeea4b2361712e174a82b90a6f534883d2275"
+    },
+    {
+      "path": "v6/monthly-80-gate.mjs",
+      "bytes": 14967,
+      "sha256": "f93af919d3d285ad4ec7670ca0c701f724e5bc879d62c364504b1b345115b4ce"
+    },
+    {
+      "path": "v6/monthly-assessment-core.js",
+      "bytes": 37604,
+      "sha256": "bfb1d7274317d90044ca4aa1d113a1935493380fd8c1a7b1958b7d0538cf511a"
+    },
+    {
+      "path": "v6/monthly-assessment-data.js",
+      "bytes": 15311,
+      "sha256": "85462e7bc7159851d926a471ef8a3fd183e3edef484806eb65746e19de99a27c"
+    },
+    {
+      "path": "v6/monthly-assessment-hub.html",
+      "bytes": 17460,
+      "sha256": "a0628cc07b31a6f16294c8bf95910f784b3deb309b19bf9f5aef9b1850031475"
+    },
+    {
+      "path": "v6/monthly-assessment.html",
+      "bytes": 15179,
+      "sha256": "4a7ef5621a5e675ba53dc4224f69de7596d1ef3f5740d53499f7a4b509c7d3bc"
+    },
+    {
+      "path": "v6/monthly-entry-gate.mjs",
+      "bytes": 9463,
+      "sha256": "1451b4513749823c12086359a9769c48499ef8b6a901528525b2a8fd7f56f9e1"
+    },
+    {
+      "path": "v6/monthly-flow-browser.mjs",
+      "bytes": 7587,
+      "sha256": "e31105237744061a575323b0c6a6e5db5dc3ae794cb6f673772331a96fdf4447"
+    },
+    {
+      "path": "v6/monthly-flow-render.mjs",
+      "bytes": 7931,
+      "sha256": "5902f7aa6819b891046f1589ffd0407f45c09e30ae1b7061d8dc86a6f315124b"
+    },
+    {
+      "path": "v6/monthly-flow-wiring.mjs",
+      "bytes": 12054,
+      "sha256": "f29604df5f97760f602a7b9f64a6eeab1df3ff33e08ff96b5f3a47d187009f7c"
+    },
+    {
+      "path": "v6/monthly-nav-guard.mjs",
+      "bytes": 6095,
+      "sha256": "b648639d758fd20f20f653f6a332e61cea9baac5776e7f358c533305a132d45e"
+    },
+    {
+      "path": "v6/r5/assessment-client.mjs",
+      "bytes": 14458,
+      "sha256": "f598838e2d0f553c5bdb8d03198e937b66fbb0a05ed2192cc80579e75ab4e8da"
+    },
+    {
+      "path": "v6/r5/assessment-page-rpc.mjs",
+      "bytes": 12608,
+      "sha256": "4600d8a58cd2fbf016c985788b18c7637200833cfcec4086cf8c99f238574997"
+    },
+    {
+      "path": "v6/r5/fragment-client.mjs",
+      "bytes": 8458,
+      "sha256": "8baf43acacebd29481ee7d53188bf4c11a32f5a9f8e5deb80e0ddd81ab5df327"
+    },
+    {
+      "path": "v6/r5/makeup-records-client.mjs",
+      "bytes": 19338,
+      "sha256": "648663fdf9dcf8956bd4677b6d587f32de1e7a3ff4705b7bfc48f7faf3f11221"
+    },
+    {
+      "path": "v6/r5/monthly-records-client.mjs",
+      "bytes": 15816,
+      "sha256": "a9375c9275ac12998bb142ddf2fbeb82de41530218d0cdb2216a95622fb06099"
+    },
+    {
+      "path": "v6/r5/monthly-sync-prod.mjs",
+      "bytes": 4614,
+      "sha256": "2c5c695a3cc6a165525a408f54c3499e845cbd4a237031497dd9d87b9adf43e6"
+    },
+    {
+      "path": "v6/r5/rdb-client.mjs",
+      "bytes": 9249,
+      "sha256": "7ef0ea62719b593b9dcdc67957a50404c80feb20d5643a1111d5983f8bf5327a"
+    },
+    {
+      "path": "v6/r5/reward-hook.mjs",
+      "bytes": 8221,
+      "sha256": "ef8138fa8ac2df02898718a09bef9ed58fb08a01f422c6675cad597522520622"
+    },
+    {
+      "path": "v6/r5/transport-registry.mjs",
+      "bytes": 2343,
+      "sha256": "24c04c87d263c230d28eb5914f5d3ddc6308e46b49afde867ea802ed5b6743a6"
+    },
+    {
+      "path": "v6/real-course-coverage.js",
+      "bytes": 8632,
+      "sha256": "2e2a5f6a0bcb5fe89574c51cca1075035a09141d9db3c04fab2064d6737e706b"
+    },
+    {
+      "path": "v6/sw.js",
+      "bytes": 8373,
+      "sha256": "39881d55113e6e4f9d415d26f9e0921557e0830e0461097fe2d414b955e77b30"
+    },
+    {
+      "path": "v6/v6-family-boot.js",
+      "bytes": 4305,
+      "sha256": "fb647968e6a3119a26f8b0c59dc780dd8c720d1f2af78c4efe086c57f98265bd"
+    },
+    {
+      "path": "v6/v6-family-identity.mjs",
+      "bytes": 12292,
+      "sha256": "2eb3f406d73b647723b89a1da2f1603fe4a82b8221f795b73e9842a0dfea45e8"
+    },
+    {
+      "path": "v6/v6-monthly-audio.js",
+      "bytes": 10473,
+      "sha256": "0c07673510b0f17343741cff6ca0bebccc7b5bc5b4de84b0854d86d76534ce74"
+    },
+    {
+      "path": "v6/v6-monthly-hub-entry.mjs",
+      "bytes": 11972,
+      "sha256": "c695d670cb47ef6235859a08ef3bb4ba80818ef624717751791947601e0ecf0f"
+    },
+    {
+      "path": "v6/weekly-exam.js",
+      "bytes": 42037,
+      "sha256": "e2fc73f24accbecabeef3775adc2013723663370327bdef8908ec75a0202cd4f"
+    }
+  ],
+  "incremental_bytes": 1639040,
+  "runtime_closure_count": 68,
+  "runtime_closure": [
+    {
+      "path": "v6/app-icon.svg",
+      "bytes": 1504,
+      "sha256": "ef61d9156d9d6c0dc42ec55e50b02d55984d3085868b23d76315d74f2330dc71"
+    },
+    {
+      "path": "v6/assemble-center.html",
+      "bytes": 33080,
+      "sha256": "eda9b2e069627188ff74efb817eb366f2416e5fa2518de5ca59031524591ec39"
+    },
+    {
+      "path": "v6/assets/cars/frag_common_01-thumb.png",
+      "bytes": 82479,
+      "sha256": "3e7bb9cfdae70722a1da83915e9ff36ca8658ab9ea0895045baea8e83b432773"
+    },
+    {
+      "path": "v6/assets/cars/frag_rare_01-thumb.png",
+      "bytes": 48151,
+      "sha256": "dd64e651e0076f10f643c26a8baf57a4660a1998192123e7191c2ca684f1c30e"
+    },
+    {
+      "path": "v6/attempt-history.js",
+      "bytes": 2287,
+      "sha256": "f46d528589e87464fcc034ad57f223406b62da6eed56297eec45d218cb2890a8"
+    },
+    {
+      "path": "v6/chinese-attempt.js",
+      "bytes": 12850,
+      "sha256": "3f8f8bc8e1959aa82c1c16610c257f8f9f9df046a9ea9e63841104d81e3e87d7"
+    },
+    {
+      "path": "v6/chinese-classroom.css",
+      "bytes": 5165,
+      "sha256": "c1a69cd23c7afcee4a05a9863397e34ca65639466447df0d30c8a782ac684c55"
+    },
+    {
+      "path": "v6/chinese-classroom.js",
+      "bytes": 28786,
+      "sha256": "281a191ce23363218f8ba2d75171fe342b304c83a3c0dba04ebc3b511334c05b"
+    },
+    {
+      "path": "v6/clean-art.js",
+      "bytes": 6226,
+      "sha256": "a28c99121ebd1a5fb7ce650bacd8af10b02e2cd69dd0626c8e58a701a365f0c5"
+    },
+    {
+      "path": "v6/cn-daily-supplement.js",
+      "bytes": 25359,
+      "sha256": "bd877af50d75eb74b9c0fda5f1be418c4e65bf730adaab809c708fe2f18e71b5"
+    },
+    {
+      "path": "v6/course-attempt.js",
+      "bytes": 17114,
+      "sha256": "72b8a2470d969d581218cd214a56287cb709ea43a0a6a91e71294d6f7d74d74a"
+    },
+    {
+      "path": "v6/english-classroom-fixed.html",
+      "bytes": 21449,
+      "sha256": "373519cf7a69f331a11ef78bc2bf5cd914f2f82862163b58ebcc31bebe3dc808"
+    },
+    {
+      "path": "v6/english-day-bank.js",
+      "bytes": 46939,
+      "sha256": "eb8384dfbcd8f74825591ed89f439cc5bb373e19c38c83c747de2db695cc68a3"
+    },
+    {
+      "path": "v6/english-monthly-assessment.html",
+      "bytes": 22606,
+      "sha256": "8e1e80a7745016db6ef7eff51369ee1000037bbdd7566f3da7fc31cd0022a9e6"
+    },
+    {
+      "path": "v6/family-auto-sync.js",
+      "bytes": 25494,
+      "sha256": "5e438497356efbd8b3a2f1682cb8bf6daa148f850459752be78458623a3fca53"
+    },
+    {
+      "path": "v6/family-grades.html",
+      "bytes": 26826,
+      "sha256": "81da6553a04d51681ea998378d7fbb99be429f1b3f48d209a29697ad494376f2"
+    },
+    {
+      "path": "v6/family-progress-merge.mjs",
+      "bytes": 5331,
+      "sha256": "33334d04e574f788d72e995d272d85ec8ace1c8684fae1f4aeba47179ca7df94"
+    },
+    {
+      "path": "v6/fragment-reward.html",
+      "bytes": 3470,
+      "sha256": "b0dfa650b46d3d8a15d0bcfb2abfb108be26a62556ec3f6192d7f520fb0a5a7f"
+    },
+    {
+      "path": "v6/growth_background.png",
+      "bytes": 1447644,
+      "sha256": "4c6b2b682b939711f0214fb2b4737e55dc5d9867d594bf2b4b77df91ba8579b3"
+    },
+    {
+      "path": "v6/index.html",
+      "bytes": 1152416,
+      "sha256": "05cc583de7fbd7bc1a07642aa535b06602e99ab9f6ed000acac6b63022355e0f"
+    },
+    {
+      "path": "v6/makeup-assessment.html",
+      "bytes": 24055,
+      "sha256": "5863813f8cdfaf4b7e16027f081aeea4b2361712e174a82b90a6f534883d2275"
+    },
+    {
+      "path": "v6/manifest.webmanifest",
+      "bytes": 645,
+      "sha256": "9920d16915807808f3c76d4c4b96f4a114e89a95d737dda36f70aa9d35254374"
+    },
+    {
+      "path": "v6/math-calendar-preview.html",
+      "bytes": 32518,
+      "sha256": "8a682727dd597208d73deaba21b09650ba381722a8488aadc507bb90523a5289"
+    },
+    {
+      "path": "v6/monthly-80-gate.mjs",
+      "bytes": 14967,
+      "sha256": "f93af919d3d285ad4ec7670ca0c701f724e5bc879d62c364504b1b345115b4ce"
+    },
+    {
+      "path": "v6/monthly-assessment-core.js",
+      "bytes": 37604,
+      "sha256": "bfb1d7274317d90044ca4aa1d113a1935493380fd8c1a7b1958b7d0538cf511a"
+    },
+    {
+      "path": "v6/monthly-assessment-data.js",
+      "bytes": 15311,
+      "sha256": "85462e7bc7159851d926a471ef8a3fd183e3edef484806eb65746e19de99a27c"
+    },
+    {
+      "path": "v6/monthly-assessment-hub.html",
+      "bytes": 17460,
+      "sha256": "a0628cc07b31a6f16294c8bf95910f784b3deb309b19bf9f5aef9b1850031475"
+    },
+    {
+      "path": "v6/monthly-assessment.html",
+      "bytes": 15179,
+      "sha256": "4a7ef5621a5e675ba53dc4224f69de7596d1ef3f5740d53499f7a4b509c7d3bc"
+    },
+    {
+      "path": "v6/monthly-entry-gate.mjs",
+      "bytes": 9463,
+      "sha256": "1451b4513749823c12086359a9769c48499ef8b6a901528525b2a8fd7f56f9e1"
+    },
+    {
+      "path": "v6/monthly-flow-browser.mjs",
+      "bytes": 7587,
+      "sha256": "e31105237744061a575323b0c6a6e5db5dc3ae794cb6f673772331a96fdf4447"
+    },
+    {
+      "path": "v6/monthly-flow-render.mjs",
+      "bytes": 7931,
+      "sha256": "5902f7aa6819b891046f1589ffd0407f45c09e30ae1b7061d8dc86a6f315124b"
+    },
+    {
+      "path": "v6/monthly-flow-wiring.mjs",
+      "bytes": 12054,
+      "sha256": "f29604df5f97760f602a7b9f64a6eeab1df3ff33e08ff96b5f3a47d187009f7c"
+    },
+    {
+      "path": "v6/monthly-nav-guard.mjs",
+      "bytes": 6095,
+      "sha256": "b648639d758fd20f20f653f6a332e61cea9baac5776e7f358c533305a132d45e"
+    },
+    {
+      "path": "v6/november-subject-schedule.js",
+      "bytes": 2429,
+      "sha256": "4187ace1432aa4c7957e1fe57e9076ad6156a5da34e5bc5b0ac2189043e9bbe7"
+    },
+    {
+      "path": "v6/phonics-v4-original.html",
+      "bytes": 251098,
+      "sha256": "74eb21e948ea78430cbaf94663f8f4920720c61cab57c39f9d39ccf159b012ed"
+    },
+    {
+      "path": "v6/pwa.js",
+      "bytes": 9331,
+      "sha256": "9cce784e1f6a3c23189f368606bdd033ea35991892a7f4cac5882e0289542c6c"
+    },
+    {
+      "path": "v6/r5/assessment-client.mjs",
+      "bytes": 14458,
+      "sha256": "f598838e2d0f553c5bdb8d03198e937b66fbb0a05ed2192cc80579e75ab4e8da"
+    },
+    {
+      "path": "v6/r5/assessment-page-rpc.mjs",
+      "bytes": 12608,
+      "sha256": "4600d8a58cd2fbf016c985788b18c7637200833cfcec4086cf8c99f238574997"
+    },
+    {
+      "path": "v6/r5/attempt-recovery.mjs",
+      "bytes": 5742,
+      "sha256": "e63992941ea90af47407337ed1853b5cc0ca83110fc18402551e028949deac30"
+    },
+    {
+      "path": "v6/r5/attempt-upload-policy.mjs",
+      "bytes": 13132,
+      "sha256": "3004f88425ca026e7eb4114457edf312ba25afbb031c791f993c36dd9d365a21"
+    },
+    {
+      "path": "v6/r5/catalog.mjs",
+      "bytes": 4383,
+      "sha256": "a791a0fb45fb95b9de096f88a94a70c5ccc19f882becaa6ec67bf6b22b259ef8"
+    },
+    {
+      "path": "v6/r5/config.mjs",
+      "bytes": 1414,
+      "sha256": "c817b9577379500e74a2a9e434b1360b528c428d76ba366247c3a7b14b1348c2"
+    },
+    {
+      "path": "v6/r5/fragment-client.mjs",
+      "bytes": 8458,
+      "sha256": "8baf43acacebd29481ee7d53188bf4c11a32f5a9f8e5deb80e0ddd81ab5df327"
+    },
+    {
+      "path": "v6/r5/fragment-contract.mjs",
+      "bytes": 1157,
+      "sha256": "248ec1fe75614c698277582dbf1b17ef618ee8c8d698f715a64d6e492d82e338"
+    },
+    {
+      "path": "v6/r5/fragment-reward.mjs",
+      "bytes": 12786,
+      "sha256": "51302a4c819445295cfd3d6b4914bd2a527be1a109a61338772f72e5d9868dd2"
+    },
+    {
+      "path": "v6/r5/identity.mjs",
+      "bytes": 7520,
+      "sha256": "05fbccecca59fc3c698d7183f687a526ee9e7574499937fb5a286d8993024c0b"
+    },
+    {
+      "path": "v6/r5/makeup-records-client.mjs",
+      "bytes": 19338,
+      "sha256": "648663fdf9dcf8956bd4677b6d587f32de1e7a3ff4705b7bfc48f7faf3f11221"
+    },
+    {
+      "path": "v6/r5/member-fragments.mjs",
+      "bytes": 8746,
+      "sha256": "884ab14c5fc8c1c4cb1c5abbaa794cd8adad1211aff1683a0943583d448fb9d4"
+    },
+    {
+      "path": "v6/r5/monthly-records-client.mjs",
+      "bytes": 15816,
+      "sha256": "a9375c9275ac12998bb142ddf2fbeb82de41530218d0cdb2216a95622fb06099"
+    },
+    {
+      "path": "v6/r5/monthly-sync-prod.mjs",
+      "bytes": 4614,
+      "sha256": "2c5c695a3cc6a165525a408f54c3499e845cbd4a237031497dd9d87b9adf43e6"
+    },
+    {
+      "path": "v6/r5/rdb-client.mjs",
+      "bytes": 9249,
+      "sha256": "7ef0ea62719b593b9dcdc67957a50404c80feb20d5643a1111d5983f8bf5327a"
+    },
+    {
+      "path": "v6/r5/reward-hook.mjs",
+      "bytes": 8221,
+      "sha256": "ef8138fa8ac2df02898718a09bef9ed58fb08a01f422c6675cad597522520622"
+    },
+    {
+      "path": "v6/r5/sync-health.mjs",
+      "bytes": 15099,
+      "sha256": "5731366f13e3e6977b8ddb68db78df5dca007ba439e7ed3a548adb9bf170ca64"
+    },
+    {
+      "path": "v6/r5/transport-registry.mjs",
+      "bytes": 2343,
+      "sha256": "24c04c87d263c230d28eb5914f5d3ddc6308e46b49afde867ea802ed5b6743a6"
+    },
+    {
+      "path": "v6/r5/weekly-goal.mjs",
+      "bytes": 2806,
+      "sha256": "786a8c592c85e3d3d19afc1973042637202614dcd31982ba0181d58cf58157cc"
+    },
+    {
+      "path": "v6/real-course-coverage.js",
+      "bytes": 8632,
+      "sha256": "2e2a5f6a0bcb5fe89574c51cca1075035a09141d9db3c04fab2064d6737e706b"
+    },
+    {
+      "path": "v6/science-classroom.html",
+      "bytes": 27979,
+      "sha256": "e8ebabc637056a0fa52486bcbbfbd6526256f03642d7e150445da491ce5d1599"
+    },
+    {
+      "path": "v6/science-course-quiz.js",
+      "bytes": 6003,
+      "sha256": "fc669138732d2c3d0adb74214a69eb534788408e0895f1c32bed4e914a097d2c"
+    },
+    {
+      "path": "v6/science-labs.js",
+      "bytes": 68652,
+      "sha256": "32d4b4d64545055c3e20435ffd2fc41e48c53cbd8cce26e6525ef2267d4c3ccf"
+    },
+    {
+      "path": "v6/sw.js",
+      "bytes": 8373,
+      "sha256": "39881d55113e6e4f9d415d26f9e0921557e0830e0461097fe2d414b955e77b30"
+    },
+    {
+      "path": "v6/v6-assessment-clean.jpg",
+      "bytes": 377376,
+      "sha256": "a7bd9cff5f061f35be6f760959a3fcc2057c99de498a4b418fb5854ec87b7323"
+    },
+    {
+      "path": "v6/v6-family-boot.js",
+      "bytes": 4305,
+      "sha256": "fb647968e6a3119a26f8b0c59dc780dd8c720d1f2af78c4efe086c57f98265bd"
+    },
+    {
+      "path": "v6/v6-family-identity.mjs",
+      "bytes": 12292,
+      "sha256": "2eb3f406d73b647723b89a1da2f1603fe4a82b8221f795b73e9842a0dfea45e8"
+    },
+    {
+      "path": "v6/v6-home-clean.jpg",
+      "bytes": 375181,
+      "sha256": "0834cbca028ecb4321b4b2e348b9fca860e83fbea4acd0d242855a00fe9bb253"
+    },
+    {
+      "path": "v6/v6-monthly-audio.js",
+      "bytes": 10473,
+      "sha256": "0c07673510b0f17343741cff6ca0bebccc7b5bc5b4de84b0854d86d76534ce74"
+    },
+    {
+      "path": "v6/v6-monthly-hub-entry.mjs",
+      "bytes": 11972,
+      "sha256": "c695d670cb47ef6235859a08ef3bb4ba80818ef624717751791947601e0ecf0f"
+    },
+    {
+      "path": "v6/v6-voice.js",
+      "bytes": 6962,
+      "sha256": "a8daee936d5db3f83866becf2d13b09b33e0e7504d65447f09df7d9ac801f254"
+    },
+    {
+      "path": "v6/weekly-exam.js",
+      "bytes": 42037,
+      "sha256": "e2fc73f24accbecabeef3775adc2013723663370327bdef8908ec75a0202cd4f"
+    }
+  ],
+  "sql": {
+    "forward_order": [
+      "db/candidates/20261211_r5_monthly_paper_registry.sql",
+      "db/candidates/20261212_r5_day_paper_registry.sql",
+      "db/candidates/20261211_weekly_paper_fallback.sql",
+      "db/candidates/20261211_r5_assessment_rpc.sql",
+      "db/candidates/20261211_fragment_derived_claim.sql"
+    ],
+    "rollback_order": [
+      "db/candidates/20261211_fragment_derived_claim_rollback.sql",
+      "db/candidates/20261211_r5_assessment_rpc_rollback.sql",
+      "db/candidates/20261211_weekly_paper_fallback_rollback.sql",
+      "db/candidates/20261212_r5_day_paper_registry_rollback.sql",
+      "db/candidates/20261211_r5_monthly_paper_registry_rollback.sql"
+    ],
+    "missing_forward": [],
+    "missing_rollback": [],
+    "note": "顺序=月测注册表 → 日卷注册表 → 周测兜底 → 成绩 RPC → 碎片派生达标；回滚为严格逆序。生产执行需老板正式发布授权，本轮不执行任何 DDL。"
+  }
+}

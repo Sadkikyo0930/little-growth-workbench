@@ -1,3 +1,6 @@
+> ⚠️ 本文件已被 `docs/v6-release-safe-wiring-20261212.md` + `docs/v6-release-manifest-20261212.json` 取代（2026-12-12 `7643389344` 轮）。
+> 新口径：入口集 = CORE_FILES ∪ 页面 script src，闭包**含动态 import 与 HTML 内联 module import**（本文件当时漏了后者，导致 monthly-flow-*.mjs 不在清单里）。
+
 # V6 最小发布差异与回滚清单（2026-12-11）
 
 **用途**：SUPERVISOR-1717 `7615812740` 第 6 项——月测候选累积 173 个文件，交付**最小发布差异 + 回滚清单**。

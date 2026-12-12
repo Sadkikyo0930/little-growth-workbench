@@ -211,10 +211,14 @@ function serveStatic(res, filePath) {
     data = Buffer.from(replaced, 'utf8');
   }
   // 唯一改写 2：三个测评页注入 RPC 开关（源码分支已存在，默认关闭；补测页 MAKEUP-DAYPAPER 起）
+  // M80-NO-REPEAT-OWNER `7643389344` 之后：**测试身份也在这里注入**（`__V6_R5_TOKEN__`），
+  // 因为页面模块 `v6/r5/assessment-page-rpc.mjs` 已改为「零内置身份」，
+  // 正式包里不含 `isolated:<family>` 这类测试令牌 —— 身份只属于本隔离网关。
   if (rel === 'v6/monthly-assessment.html' || rel === 'v6/english-monthly-assessment.html'
       || rel === 'v6/makeup-assessment.html') {
     const src = data.toString('utf8');
-    const inject = `<script>globalThis.__V6_ASSESSMENT_RPC__=true;globalThis.__V6_ASSESSMENT_RPC_BASE__='http://127.0.0.1:${serverPort}/isolated-r5/v1/rdb/rest';</script>`;
+    const inject = `<script>globalThis.__V6_ASSESSMENT_RPC__=true;globalThis.__V6_ASSESSMENT_RPC_BASE__='http://127.0.0.1:${serverPort}/isolated-r5/v1/rdb/rest';`
+      + `globalThis.__V6_R5_TOKEN__=function(fid){return fid?'isolated:'+String(fid):null;};</script>`;
     data = Buffer.from(src.replace(/<head>/i, '<head>' + inject), 'utf8');
   }
   res.writeHead(200, {

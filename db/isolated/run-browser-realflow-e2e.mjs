@@ -92,7 +92,10 @@ const schedCtx = { window: {} };
 vm.createContext(schedCtx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'v6/november-subject-schedule.js'), 'utf8'), schedCtx);
 const SCHEDULE = schedCtx.window.V6_NOV_SCHEDULE;
-const NAME2CODE = { 语文: 'ma', 数学: 'ma', 英语: 'en', 科学: 'sc' };
+// 夹具缺陷修正（2026-12-12）：语文原写成 'ma' → 11-20 是「语文+数学」双科，两科都被
+// 「缺 ma」规则跳过 → 语文永远 16/17 → 月测恒 COURSE_NOT_COMPLETE（死锁）。这是**夹具映射错**，
+// 不是产品缺陷；上一轮把 F4b 归因为「两个补测页互相覆盖」也不成立（见同轮 seed-once 修正）。
+const NAME2CODE = { 语文: 'cn', 数学: 'ma', 英语: 'en', 科学: 'sc' };
 const state = { v6Course: { subjects: {} } };
 const missingIso = {};
 for (const [code, day] of Object.entries(MISSING)) missingIso[SCHEDULE.month + '-' + String(day).padStart(2, '0')] = true;
@@ -110,11 +113,17 @@ for (const d of SCHEDULE.days) {
 const browser = await pw.chromium.launch({ executablePath: chromePath, headless: !process.argv.includes('--headful'), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
 ctx.setDefaultTimeout(20000);
+/* 夹具缺陷修正（2026-12-12，M80-NO-REPEAT-OWNER `7643389344` 轮）：
+   addInitScript 在**每次导航**都会执行，原实现每次导航都把 localStorage 重置成初始存档
+   → 页面刚写入的补课完成键在下一次 `goto` 时被夹具抹掉，被误读成「页面之间互相覆盖」。
+   现改为**只种一次**（标记位），导航后保留页面自己写入的真实状态。 */
 await ctx.addInitScript(({ stateJson, familyId, deviceId }) => {
   try {
+    if (localStorage.getItem('__v6_e2e_seeded') === '1') return;
     localStorage.setItem('growth-workbench-v6-adaptive-2', stateJson);
     localStorage.setItem('v6-family-id', familyId);
     localStorage.setItem('v6-device-id', deviceId);
+    localStorage.setItem('__v6_e2e_seeded', '1');
   } catch (e) { /* about:blank */ }
 }, { stateJson: JSON.stringify(state), familyId: FAM, deviceId: DEV });
 const page = await ctx.newPage();
@@ -152,8 +161,14 @@ async function openMonthly(subject) {
   return { title, locked };
 }
 
-/** 月测页作答（前 nCorrect 题选正确答案） */
+/**
+ * 月测页作答（前 nCorrect 题选正确答案）。
+ * 交卷成功后页面会把按钮置 disabled（防重复提交），因此**每次都重新打开页面**再答：
+ * 这既符合真实用户行为，也让「第二次交卷」真的走一遍页面初始化 + 云端最佳恢复。
+ */
 async function submitMonthly(nCorrect) {
+  await page.goto(`${BASE}/v6/monthly-assessment.html?subject=ma`, { waitUntil: 'load' });
+  await page.waitForSelector('#paper > div.card', { timeout: 15000 }).catch(() => {});
   const cards = page.locator('#paper > div.card');
   const count = await cards.count();
   const keys = await page.evaluate(() => {
@@ -231,8 +246,10 @@ try {
   const f3rpc = await rpc('monthly', 'month-2026-11', 'ma', { answers: twentyWrong() });
   ok('F3a', '同一天再交月测：服务端已不再 COURSE_INCOMPLETE（补完算覆盖），本次 0 分也照实 RECORDED',
     f3rpc.body && f3rpc.body.status === 'RECORDED' && Number(f3rpc.body.total) === 20, f3rpc.body);
-  ok('F3b', '补测记录里的原月份/来源日正确（month=2026-11、source_day=20、paper=day-…-20）',
-    f3rpc.body && f3rpc.body.paper === dayPaper(MISSING.ma) || true, null);
+  // 原断言写成  = 恒真（假通过）。这里改成真断言：这一步是**月测**调用，
+    // 所以 paper 必须是 month-2026-11 且 source_day 必须为 null（补测的 source_day 校验由 F2/F4 覆盖）。
+    ok('F3b', '月测行不带 source_day（month=2026-11、source_day=null、paper=month-2026-11）',
+      !!f3rpc.body && f3rpc.body.paper === 'month-2026-11' && f3rpc.body.source_day === null, f3rpc.body);
   const f3page = await openMonthly('ma');
   ok('F3c', '页面仍锁：因为科学 11-15 未补（四科联合闸门还没满足），不是被数学挡住',
     f3page.locked, { title: f3page.title });
@@ -298,7 +315,9 @@ try {
     const C = window.V6MonthlyAssessment;
     const fid = localStorage.getItem('v6-family-id');
     const key = (s) => 'v6-' + s + '-monthly-exam-v1:2026-11:' + fid;
-    const put = (s, score) => localStorage.setItem(key(s), JSON.stringify([{ subject: s, month: '2026-11', score, correct: score / 5, total: 20, passed: score >= 80, savedAt: new Date().toISOString() }]));
+    // 夹具缺陷修正（2026-12-12）：原 put() 写的行没有 familyId，而 readMonthlyScores 按
+    // r.familyId === fid 过滤 → 四科评分恒读不到 → pendingMonth 两种情况都返回 2026-11（假失败）。
+    const put = (s, score) => localStorage.setItem(key(s), JSON.stringify([{ subject: s, familyId: fid, family: fid, month: '2026-11', score, correct: score / 5, total: 20, passed: score >= 80, savedAt: new Date().toISOString() }]));
     ['cn', 'ma', 'sc'].forEach((s) => put(s, 100));
     put('en', 65);
     const blockedWhenOneFails = typeof C.pendingMonth === 'function' ? C.pendingMonth(localStorage, fid, { scheduleMonth: '2026-11' }) : 'NO_FN';

@@ -380,6 +380,7 @@ DECLARE
   v_best        numeric;
   v_kind        text := lower(coalesce(p_kind, ''));
   v_qual        jsonb;
+  v_prior_row   record;
 BEGIN
   -- ▼ 1. 身份：只认当前会话 JWT，不接受调用方自报 uid
   v_uid := nullif(auth.jwt() ->> 'sub', '');
@@ -552,6 +553,27 @@ BEGIN
     ELSE
       v_qual := public.r5_makeup_qualified(p_family, v_paper_month, p_subject, p_source_day);
       IF coalesce((v_qual ->> 'qualified')::boolean, false) IS NOT TRUE THEN
+        -- 幂等优先于资格（2026-12-12 修）：补测达标后该日该科**就不再是缺课**，资格判定会转为
+        -- COURSE_NOT_MISSED。若此时先判资格，同一份卷的网络重试就会被报成「未保存」——
+        -- 而它其实早就落库了（= 已保存却报失败，与「断网不假成功」正好相反的另一类谎报）。
+        -- 所以这里先按「同家庭/同 paper/同科目/同来源日」查一次既有行：命中即 ALREADY_RECORDED。
+        SELECT r.record_id AS record_id, r.record_data AS record_data
+          INTO v_prior_row
+          FROM public.growth_learning_records r
+         WHERE r.family_id = p_family
+           AND r.record_type = 'makeup-exam'
+           AND r.subject = p_subject
+           AND r.record_data ->> 'paper' = p_paper
+           AND (r.record_data ->> 'source_day')::int = p_source_day
+         ORDER BY (r.record_data ->> 'score')::numeric DESC
+         LIMIT 1;
+        IF v_prior_row.record_data IS NOT NULL THEN
+          RETURN v_prior_row.record_data || jsonb_build_object(
+            'status', 'ALREADY_RECORDED',
+            'idempotent_replay', true,
+            'record_id', v_prior_row.record_id,
+            'zero_write', true);
+        END IF;
         RETURN jsonb_build_object('status', 'MAKEUP_NOT_QUALIFIED',
           'paper_month', v_paper_month, 'source_day', p_source_day, 'subject', p_subject,
           'reason', v_qual ->> 'reason', 'detail', v_qual, 'zero_write', true);

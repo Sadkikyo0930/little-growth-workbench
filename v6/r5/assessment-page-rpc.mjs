@@ -15,20 +15,29 @@
  *      服务端没说成功就不显示分数；
  *   3. `restore`：`r5_child_assessment_best` 读回本科本月最佳与尝试次数（跨设备）。
  *
- * 授权/隔离边界：
+ * 授权/隔离边界（M80-NO-REPEAT-OWNER `7643389344`：整理成**正式安全候选**）：
  *   · 默认**不启用**：页面只在 `globalThis.__V6_ASSESSMENT_RPC__ === true` 时调用本模块；
- *     该开关由隔离网关注入（`db/isolated/browser-rpc-gateway.mjs`），生产页面没有它；
- *   · 传输基址只接受回环 + `/isolated-r5` 前缀（`__V6_ASSESSMENT_RPC_BASE__`），
- *     否则本模块直接返回 `ISOLATED_BASE_REQUIRED`，绝不连生产网关；
- *   · 身份用「隔离令牌」`isolated:<family>`，uid 由网关按家庭成员解析（不来自请求体）。
+ *     未注入时 `submitPicks` / `restore` 直接 `RPC_DISABLED`，**不发任何请求**。
+ *   · 端点双轨，白名单判定，别处一律拒绝：
+ *       隔离轨 = http + 回环主机 + `/isolated-r5` 路径前缀（`__V6_ASSESSMENT_RPC_BASE__`）；
+ *       生产轨 = https + `*.api.tcloudbasegateway.com` + **双闸门**
+ *                （`__V6_ASSESSMENT_RPC_ENABLED__` 与 `__V6_MONTHLY_PROD_SYNC__` 同时为 true），
+ *                基址默认取 `rdb-client.mjs` 的 `RDB_BASE`（与家长页同一条传输路径）。
+ *   · 身份**零内置**：本文件不含任何测试身份/令牌/账号字面量。
+ *     生产由页面传入真实 `auth`（CloudBase 会话）；隔离由网关注入 `__V6_R5_TOKEN__`。
+ *     两者都没有 → `NO_AUTH`，绝不退回匿名请求，也不本地算分。
+ *
+ * 本文件随正式包发布，`db/isolated/**` 不在发布清单内（见 docs/v6-release-manifest-20261212.md）。
  */
 
-import { makeRdb } from './rdb-client.mjs';
+import { makeRdb, RDB_BASE } from './rdb-client.mjs';
 import { submitAssessment, readBest } from './assessment-client.mjs';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+// 生产轨只认 CloudBase RDB 网关域名（不做任何硬编码环境 id：真实基址由 rdb-client 提供）
+const GATEWAY_HOST_RE = /^(?:[a-z0-9][a-z0-9-]*\.)+api\.tcloudbasegateway\.com$/;
 
-/** 只接受本机回环 + `/isolated-r5` 路径前缀的基址；其它一律视为未配置。 */
+/** 隔离轨：只接受本机回环 + `/isolated-r5` 路径前缀的基址；其它一律视为未配置。 */
 export function isolatedBase(value) {
   try {
     const u = new URL(String(value || ''));
@@ -40,6 +49,52 @@ export function isolatedBase(value) {
   } catch { return null; }
 }
 
+/**
+ * 生产轨：https + RDB 网关域名 + **双闸门同时打开**才算配置好。
+ * 任一闸门缺失 → null（= 默认关闭，不是错误）。本函数**不读网络、不读存储**。
+ */
+export function prodBase(value) {
+  if (globalThis.__V6_ASSESSMENT_RPC_ENABLED__ !== true) return null;
+  if (globalThis.__V6_MONTHLY_PROD_SYNC__ !== true) return null;
+  try {
+    const u = new URL(String(value || RDB_BASE));
+    if (u.protocol !== 'https:') return null;
+    if (u.username || u.password) return null;
+    if (!GATEWAY_HOST_RE.test(u.hostname)) return null;
+    return u.origin + u.pathname.replace(/\/$/, '');
+  } catch { return null; }
+}
+
+/** 解析本次调用该走哪条轨。返回 `{ base, track }` 或 null（= 不允许发请求）。 */
+export function resolveEndpoint(explicit) {
+  const iso = isolatedBase(explicit);
+  if (iso) return { base: iso, track: 'isolated' };
+  const prod = prodBase(explicit);
+  if (prod) return { base: prod, track: 'prod' };
+  return null;
+}
+
+/**
+ * 身份解析：**只接受注入**（生产传 auth，隔离由网关注入 token 工厂）。
+ * 本文件没有任何内置身份 —— 这是「不把测试身份带进正式版」的可验证落点。
+ */
+export function resolveAuth(familyId, explicitAuth) {
+  if (explicitAuth && typeof explicitAuth.getAccessToken === 'function') return explicitAuth;
+  const tokenFn = globalThis.__V6_R5_TOKEN__;
+  if (typeof tokenFn === 'function') {
+    return {
+      getAccessToken: async () => {
+        const token = await tokenFn(familyId);
+        if (!token) throw new Error('NO_TOKEN');   // 上层会把它变成 RPC_FAILED，不会假装成功
+        return token;
+      },
+    };
+  }
+  const injectedAuth = globalThis.__V6_R5_AUTH__;
+  if (injectedAuth && typeof injectedAuth.getAccessToken === 'function') return injectedAuth;
+  return null;
+}
+
 /** 页面实际点中的那个选项的**载荷**：字符串，或情景题的 [emoji, 中文] 对。 */
 export function payloadOf(question, index) {
   const choices = (question && Array.isArray(question.choices)) ? question.choices : null;
@@ -49,18 +104,24 @@ export function payloadOf(question, index) {
   return choices[j];
 }
 
-function rdbFor(familyId) {
-  const auth = { getAccessToken: async () => 'isolated:' + String(familyId) };
-  return makeRdb(auth);
-}
-
 /**
  * 交卷：把 picks（每题选中的显示下标）翻成载荷后提交。
  * 返回 submitAssessment 的结果，附加 `restored`（提交后回读的最佳/次数）。
  */
-export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', sourceDay }) {
-  const base = isolatedBase(globalThis.__V6_ASSESSMENT_RPC_BASE__);
-  if (!base) return { ok: false, status: 'ISOLATED_BASE_REQUIRED', message: '未配置隔离 RPC 端点，成绩未提交', record: null };
+export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', sourceDay, auth: explicitAuth }) {
+  const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
+  const endpoint = resolveEndpoint(explicit);
+  if (!endpoint) {
+    // 显式给了基址却过不了白名单 = 配置错误（要看得见）；没给基址 = 生产默认关闭（正常态）
+    if (explicit) {
+      return { ok: false, status: 'ENDPOINT_NOT_ALLOWED', message: 'RPC 端点不在允许范围（仅回环隔离轨或 https 生产轨双闸门），成绩未提交', record: null };
+    }
+    return { ok: false, status: 'RPC_DISABLED', message: '云端交卷未启用，成绩只留本机', record: null };
+  }
+  const auth = resolveAuth(familyId, explicitAuth);
+  if (!auth) {
+    return { ok: false, status: 'NO_AUTH', message: '没有可用的登录身份，成绩未提交（不会以匿名身份发送）', record: null };
+  }
   const questions = (paper && Array.isArray(paper.questions)) ? paper.questions : null;
   if (!questions) return { ok: false, status: 'BAD_PAPER_SHAPE', message: '题卷缺少题目，未提交', record: null };
   if (!Array.isArray(picks) || picks.length !== questions.length) {
@@ -74,7 +135,7 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
     }
     answers[String(i + 1)] = payload;   // 题号是 1..N 的规范十进制
   }
-  const rdb = rdbFor(familyId);
+  const rdb = makeRdb(auth);
   // 题卷 id 按类型推导：补测 = 原课程日卷 day-YYYY-MM-DD（不是月测卷），月测 = month-YYYY-MM。
   // 传进来的 paper 是页面对象（含 questions），所以从 month + sourceDay 拼，而不是从对象 toString。
   const paperId = kind === 'makeup'
@@ -92,10 +153,14 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
 }
 
 /** 跨设备恢复：只读回服务端「最佳 + 尝试次数」，不猜、不本地补算。 */
-export async function restore({ familyId, month, subject, kind = 'monthly' }) {
-  const base = isolatedBase(globalThis.__V6_ASSESSMENT_RPC_BASE__);
-  if (!base) return { ok: false, status: 'ISOLATED_BASE_REQUIRED', best: null, attempts: 0 };
-  return readBest({ rdb: rdbFor(familyId), familyId, month, subject, kind, uploadAllowed: true });
+export async function restore({ familyId, month, subject, kind = 'monthly', auth: explicitAuth }) {
+  const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
+  if (!resolveEndpoint(explicit)) {
+    return { ok: false, status: explicit ? 'ENDPOINT_NOT_ALLOWED' : 'RPC_DISABLED', best: null, attempts: 0 };
+  }
+  const auth = resolveAuth(familyId, explicitAuth);
+  if (!auth) return { ok: false, status: 'NO_AUTH', best: null, attempts: 0 };
+  return readBest({ rdb: makeRdb(auth), familyId, month, subject, kind, uploadAllowed: true });
 }
 
 function el(doc, tag, cls, text) {
@@ -164,6 +229,7 @@ export async function restoreLine({ familyId, month, subject }) {
 
 if (typeof globalThis !== 'undefined') {
   globalThis.__V6_ASSESSMENT_RPC_PAGE__ = {
-    isolatedBase, payloadOf, submitPicks, restore, renderResult, restoreLine,
+    isolatedBase, prodBase, resolveEndpoint, resolveAuth,
+    payloadOf, submitPicks, restore, renderResult, restoreLine,
   };
 }

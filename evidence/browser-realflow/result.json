@@ -1,14 +1,7 @@
 {
-  "pass": 13,
-  "fail": 6,
-  "fails": [
-    "F4b 两节都补完后月测页解锁（标题回到 20 题） :: {\"title\":\"数学月末测评 · 已锁定\"}",
-    "F5a 月测交卷 → RECORDED 100 分（month-2026-11，source_day 必须为 null） :: {\"l5\":{\"t\":\"2026-12-12T03:25:44.529Z\",\"rpc\":\"r5_child_record_assessment\",\"token\":\"present\",\"status\":200,\"out_status\":\"RECORDED\",\"family\":\"e2e-family-a01\",\"device\":\"e2e-device-a0001\",\"paper\":\"day-2026-11-15\",\"source_day\":15,\"kind\":\"makeup\"},\"text\":\"\"}",
-    "F5b 再交 5/20（25 分）→ 页面照实显示 25 分 :: {\"text\":\"\"}",
-    "F5c 低分不覆盖：云端最佳仍是 100，尝试次数增加 :: {\"before\":{\"paper\":\"month-2026-11\",\"score\":10,\"total\":20,\"passed\":false,\"correct\":2,\"record_id\":\"v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20\",\"record_type\":\"monthly-exam\",\"recorded_at\":\"2026-12-12T11:25:43\"},\"after\":{\"paper\":\"month-2026-11\",\"score\":10,\"total\":20,\"passed\":false,\"correct\":2,\"record_id\":\"v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20\",\"record_type\":\"monthly-exam\",\"recorded_at\":\"2026-12-12T11:25:43\"},\"attempts\":[1,1]}",
-    "F5d 同分重放 → ALREADY_RECORDED 且行数不变（幂等） :: {\"l5d\":{\"t\":\"2026-12-12T03:25:44.529Z\",\"rpc\":\"r5_child_record_assessment\",\"token\":\"present\",\"status\":200,\"out_status\":\"RECORDED\",\"family\":\"e2e-family-a01\",\"device\":\"e2e-device-a0001\",\"paper\":\"day-2026-11-15\",\"source_day\":15,\"kind\":\"makeup\"},\"rowsBefore\":3,\"rowsAfter\":3}",
-    "F7 四科联合闸门：英语 65 未达 80 → 下月被拒；英语重考 90 → 解锁 :: {\"blockedWhenOneFails\":\"2026-11\",\"blockedWhenAllPass\":\"2026-11\",\"hasFn\":true}"
-  ],
+  "pass": 19,
+  "fail": 0,
+  "fails": [],
   "f1": {
     "page": {
       "title": "数学月末测评 · 已锁定",
@@ -32,7 +25,7 @@
   },
   "f2": {
     "log": {
-      "t": "2026-12-12T03:25:43.919Z",
+      "t": "2026-12-12T04:13:05.685Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -72,7 +65,7 @@
   },
   "f4": {
     "log": {
-      "t": "2026-12-12T03:25:44.529Z",
+      "t": "2026-12-12T04:13:06.284Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -84,25 +77,26 @@
       "kind": "makeup"
     },
     "page": {
-      "title": "数学月末测评 · 已锁定",
-      "locked": true
+      "title": "数学月末测评 · 20题 / 100分",
+      "locked": false
     }
   },
   "f5": {
+    "text": "100 / 100 分 · 答对 20 / 20\n\n成绩已由云端保存（服务端算分，本机不改写）。\n\n本科 80% 达标：已达到（20/20 = 100%）；四科各自 80% 为老板已明确裁定（7571170481 / 7614017595），四科全部达到才算月测通过。\n\n云端最新最佳：100 分 · 本科本月尝试 2 次\n\n1. 8 + 7 = ?\n\n你的选择：15\n\n解析（20以内加法摸底）：8",
     "before": {
       "ok": true,
       "status": "OK",
       "best": {
         "paper": "month-2026-11",
-        "score": 10,
+        "score": 100,
         "total": 20,
-        "passed": false,
-        "correct": 2,
-        "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20",
+        "passed": true,
+        "correct": 20,
+        "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-12T11:25:43"
+        "recorded_at": "2026-12-12T12:13:07"
       },
-      "attempts": 1,
+      "attempts": 2,
       "gate": 0.8
     },
     "after": {
@@ -110,20 +104,20 @@
       "status": "OK",
       "best": {
         "paper": "month-2026-11",
-        "score": 10,
+        "score": 100,
         "total": 20,
-        "passed": false,
-        "correct": 2,
-        "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20",
+        "passed": true,
+        "correct": 20,
+        "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-12T11:25:43"
+        "recorded_at": "2026-12-12T12:13:07"
       },
-      "attempts": 1,
+      "attempts": 3,
       "gate": 0.8
     },
     "rows": [
-      3,
-      3
+      5,
+      5
     ]
   },
   "f6": {
@@ -160,36 +154,12 @@
   },
   "f7": {
     "blockedWhenOneFails": "2026-11",
-    "blockedWhenAllPass": "2026-11",
+    "blockedWhenAllPass": null,
     "hasFn": true
   },
   "requests": [
     {
-      "t": "2026-12-12T03:25:43.776Z",
-      "rpc": "r5_child_record_assessment",
-      "token": "present",
-      "status": 200,
-      "out_status": "MONTH_NOT_QUALIFIED",
-      "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-11",
-      "source_day": null,
-      "kind": "monthly"
-    },
-    {
-      "t": "2026-12-12T03:25:43.919Z",
-      "rpc": "r5_child_record_assessment",
-      "token": "present",
-      "status": 200,
-      "out_status": "RECORDED",
-      "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "day-2026-11-20",
-      "source_day": 20,
-      "kind": "makeup"
-    },
-    {
-      "t": "2026-12-12T03:25:43.928Z",
+      "t": "2026-12-12T04:13:07.318Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -198,10 +168,22 @@
       "device": null,
       "paper": null,
       "source_day": null,
-      "kind": "makeup"
+      "kind": "monthly"
     },
     {
-      "t": "2026-12-12T03:25:43.945Z",
+      "t": "2026-12-12T04:13:07.349Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T04:13:07.870Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -213,31 +195,55 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T03:25:44.529Z",
+      "t": "2026-12-12T04:13:07.877Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T04:13:07.893Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T04:13:07.929Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T04:13:08.425Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
-      "out_status": "RECORDED",
+      "out_status": "ALREADY_RECORDED",
       "family": "e2e-family-a01",
       "device": "e2e-device-a0001",
-      "paper": "day-2026-11-15",
-      "source_day": 15,
-      "kind": "makeup"
-    },
-    {
-      "t": "2026-12-12T03:25:44.534Z",
-      "rpc": "r5_child_assessment_best",
-      "token": "present",
-      "status": 200,
-      "out_status": "OK",
-      "family": "e2e-family-a01",
-      "device": null,
-      "paper": null,
+      "paper": "month-2026-11",
       "source_day": null,
-      "kind": "makeup"
+      "kind": "monthly"
     },
     {
-      "t": "2026-12-12T03:25:44.996Z",
+      "t": "2026-12-12T04:13:08.433Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -249,19 +255,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T03:25:45.003Z",
-      "rpc": "r5_child_assessment_best",
-      "token": "present",
-      "status": 200,
-      "out_status": "OK",
-      "family": "e2e-family-a01",
-      "device": null,
-      "paper": null,
-      "source_day": null,
-      "kind": "monthly"
-    },
-    {
-      "t": "2026-12-12T03:25:45.015Z",
+      "t": "2026-12-12T04:13:08.453Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -273,7 +267,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T03:25:45.023Z",
+      "t": "2026-12-12T04:13:08.460Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,

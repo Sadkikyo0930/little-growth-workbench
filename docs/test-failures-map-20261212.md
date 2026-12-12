@@ -58,3 +58,20 @@
 `ON CONFLICT DO NOTHING` 单线程重放），**不是**真并发（两个连接同时进函数）。
 本轮文档与回帖一律不使用「并发安全」「无竞态」这类措辞，只写「顺序重放幂等」。
 真并发需要多连接同时持锁的测试环境，本轮没有，记为 **null**。
+
+---
+
+## 7. 本轮复核更正（2026-12-12T04:0xZ，`7643389344` 轮）
+
+复核命令：`node --test tests/*.test.mjs` → **292 / 286 过 / 6 失败**（基线 285/279/6，本轮新增 7 条测试全过，失败集合**逐条相同**）。
+
+对第 4 条（`v6-reward-event.test.mjs`）的定位做**精确更正**，原 §2 的说法偏粗：
+
+| 项 | 更正后的实测 |
+|---|---|
+| 首个失败断言 | 不是 `reward remains silent while inactive`，而是 **`reward queue accepts only V6 course record IDs`**：断言写死 `hook.includes('const RECORD=/^v6-')`，而 `v6/r5/reward-hook.mjs:35` 的 `RECORD` 已扩成「`v6c-…-complete-…-d<日>[-<时间串>]` 或 `v6-<16hex>-course-<日>-<科>[-m<YYYYMM>]`」的完整正则（跨月 id 支持）。→ **字面量漂移**，不是行为丢失。 |
+| 13 条断言实测 | 6 条通过 / **7 条因字面量漂移失败**：`RECORD` 字面量、`!q.includes(id)` 去重写法、`!== 'active'` 本地闸门、`memberClaim(recordId)`、`claimImpl:async()=>response`、`R5 bridge 入队顺序` 等，均为**改名/重构后的等价实现或设计变更**。 |
+| 真实风险仍是第 4 条 | 该文件已退化为「源码字面量快照」，**不能守行为**；`v6/r5/reward-hook.mjs` 与 `v6/r5-bridge.js` 的行为回归目前只由 `tests/reward-hook-concurrency.test.mjs`（7/7，真实并发/让位/过期/队列键一致性）覆盖，覆盖面小于原意图。 |
+| 本轮处置 | **不改成永远通过**；不重写该测试（避免「先改测试再证明」）。列为发布风险，建议专项用行为测试替换（需主管排期，未擅自开工）。 |
+
+结论不变：6 条失败**均不阻塞**本轮清单发布；唯一需要盯的是第 4 条对应的两个清单文件缺有效行为回归。
