@@ -78,6 +78,24 @@ if (C && fid) {
   }
 }
 
+/* SUPERVISOR-1419 `7646214181`：**首页恢复时读云端 best**。
+ * 月测成绩以云端为权威：进页面先逐科读 `r5_child_assessment_best`，再按既有
+ * family/month/subject「最高分镜像」契约写入本机月测键（仅更高覆盖、低分不降级），
+ * 之后 renderMonthly80 的 80% 判定读到的就是与云端一致的成绩。
+ * · 默认关闭：`__V6_ASSESSMENT_RPC__` 未注入 → 零请求（生产/离线态行为不变）；
+ * · 失败不伪成功：读取失败的那一科**不写**，结果原样挂在 window 上供页面/证据读取，
+ *   判定继续按本机既有成绩走（不会因为「想让它解锁」就补一条记录）。 */
+let monthlyBestRestore = null;
+if (C && fid && globalThis.__V6_ASSESSMENT_RPC__ === true) {
+  try {
+    const rpcMod = await import('./r5/assessment-page-rpc.mjs');
+    monthlyBestRestore = await rpcMod.restoreMonthlyBest({ familyId: fid, month: (D && D.month) || '2026-11' });
+  } catch (e) {
+    monthlyBestRestore = { ok: false, status: 'RESTORE_THREW', message: String((e && e.message) || e) };
+  }
+}
+window.__V6_MONTHLY_BEST_RESTORE__ = monthlyBestRestore;
+
 /* MONTHLY-80（老板 2026-12-10 裁决 / SUPERVISOR 7571170481）：
  * 四科分别 ≥80% 且当月课程全完成才进下月；未达标/缺考给跨月补测入口（月份写回原月份）。
  * 只读真实 core 记录；不写成绩、不改日常 80% 闸门、不改周测取最佳。

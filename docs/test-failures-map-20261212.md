@@ -94,3 +94,10 @@
 仍无行为用例——bridge 是老式 IIFE，跑起来需要整套 window/CFG/REST 假环境，本轮只加了
 「不得自己发奖 / 不得自己调领取接口 / 记录形状必须与 hook 逐字符同源」三条可执行不变量。
 该函数级行为回归记为 **null**，需专项排期。
+
+## 5. 2026-12-12 15:00 轮复跑（MIRROR + 日课覆盖口径）
+
+- 全量 **301 测试 / 296 过 / 5 失败**（父版 292/287/5）。
+- 失败集合与上轮**逐条相同**：`auto-day-rollover`（缺 `@electric-sql/pglite` 依赖）、`fragment-review-c-isolation` / `fragment-review-d-e2e`（缺 `.isolated-build` 构建产物）、`v6-v2-fragment-contract` / `v6-v2-owned-restore`（缺 `v2-source`）。
+- 本轮新增 9 条 `tests/monthly-best-mirror.test.mjs` 全绿，**新增失败 0**。
+- 环境侧另跑：`db/isolated/run-course-day-covered.mjs` 10/10、`run-assessment-rpc.mjs` 59/59、`run-browser-realflow-e2e.mjs` 28/28。

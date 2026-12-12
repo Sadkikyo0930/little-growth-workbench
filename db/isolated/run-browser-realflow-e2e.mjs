@@ -311,14 +311,17 @@ try {
   ok('F6c', '真实课表只有 11 月（无 12 月课程资产）→ 只能显示待制作，不存在可复用的 12 月卷',
     f6c.hasNov === true && f6c.hasDec === false, f6c);
 
-  /* ========== F7：四科联合闸门 —— **真实四科交卷**（不手造存储键） ==========
-     上一版用 localStorage 手造四科月测记录，且缺 familyId；SUPERVISOR-1214 `7644189490`
-     要求「用真实四科交卷与正确存储契约，不手造错误键」。
-     本版：四科各走一次真实 RPC 交卷（分数由逐题作答决定，服务端算分），
-     再用**服务端返回的 correct/total/score/passed** 喂闸门判定，不用任何手造记录。
-     如实标注的缺口：RPC 交卷分支目前**不写**本机月测键（`v6-<科>-monthly-exam-v1:*`），
-     所以「本机 pendingMonth」读不到 RPC 成绩 —— 这是存储契约缺口，本轮只报告不改产品。 */
-  const SUBJ = ['cn', 'ma', 'sc', 'en'];
+  /* ========== F7：四科联合闸门 —— **真实四科交卷 + 真实首页解锁**（不手造聚合） ==========
+     SUPERVISOR-1419 `7646214181` 裁定：
+       「批准服务端确认后按既有 family/month/subject 最高分镜像契约写入并在首页恢复时读云端 best，
+         失败不伪成功；F7e 当前把缺陷存在当 PASS，必须改为实际首页解锁断言，
+         先低分后达标、再低分仍解锁，不用手造聚合替代。」
+     因此本版**删除**原先 `aggOf()` 手工拼的聚合：判定输入改为真实首页
+     `v6/monthly-assessment-hub.html` 自己的 `evaluatePapers(C,{storage:localStorage,…})` +
+     `monthly80Decision`；分数来自「RPC 交卷 → 按最高分镜像进本机月测键」，并由
+     **第二台独立设备**（全新 context、零本机成绩）打开首页时从云端 best 恢复。
+     顺序按主管要求：先低分（英语 13/20）→ 看首页不放行 → 达标（20/20）→ 放行 → 再低分 → 仍放行。 */
+  const SUBJ = ['cn', 'ma', 'en', 'sc'];
   /* 英语原卷不在 monthly-assessment-data（en 只指向独立页面），题源就是
      v6/english-monthly-assessment.html 顶部的 `const items` —— 与月测注册表同源
      （tools/build-monthly-paper-registry.mjs 从这里提取），所以按下标提交即等价于真实作答。 */
@@ -356,64 +359,121 @@ try {
     return r.body || {};
   }
 
+  /* 先低分：语/数/科 20/20 达标，英语 13/20=65 未达标 */
   const four = {};
-  for (const sub of SUBJ) four[sub] = await realMonthlyAttempt(sub, 20);
-  ok('F7a', '真实四科交卷：cn/ma/sc/en 各 20/20 → 服务端全部 passed=true（RECORDED 或幂等 ALREADY_RECORDED）',
-    SUBJ.every((x) => four[x] && ['RECORDED', 'ALREADY_RECORDED'].includes(four[x].status)
-      && four[x].passed === true && Number(four[x].total) === 20 && Number(four[x].score) === 100),
-    SUBJ.map((x) => [x, four[x] && four[x].status, four[x] && four[x].score]));
+  for (const sub of ['cn', 'ma', 'sc']) four[sub] = await realMonthlyAttempt(sub, 20);
+  four.en = await realMonthlyAttempt('en', 13);
+  ok('F7a', '先低分：语文/数学/科学 20/20 达标；英语 13/20=65 服务端 passed=false',
+    ['cn', 'ma', 'sc'].every((x) => four[x] && ['RECORDED', 'ALREADY_RECORDED'].includes(four[x].status)
+      && four[x].passed === true && Number(four[x].score) === 100)
+    && four.en && four.en.status === 'RECORDED' && four.en.passed === false && Number(four.en.score) === 65,
+    SUBJ.map((x) => [x, four[x] && four[x].status, four[x] && four[x].score, four[x] && four[x].passed]));
 
-  // 英语再交 13/20 = 65 分（未达 80%）：服务端最佳仍是 100（只更高覆盖），但本次 passed=false
-  const en65 = await realMonthlyAttempt('en', 13);
-  ok('F7b', '英语真实重考 13/20=65 → 本次服务端 passed=false（低分不覆盖既有 100）',
-    en65 && en65.status === 'RECORDED' && en65.passed === false && Number(en65.score) === 65
-    && Number(en65.best_score) === 100,
-    { status: en65 && en65.status, score: en65 && en65.score, best: en65 && en65.best_score });
+  /* 设备 B：**第二台独立设备**。只带家庭身份与设备 A 真实的课程完成状态，零本机月测成绩。
+     首页（monthly-assessment-hub.html）加载时先读云端 best 再镜像，随后用同一份真实规则判 80%。 */
+  const stateA = await page.evaluate(() => localStorage.getItem('growth-workbench-v6-adaptive-2'));
+  const DEV_B = 'e2e-device-b0002';
+  const ctxB = await browser.newContext({ viewport: { width: 430, height: 932 }, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
+  ctxB.setDefaultTimeout(20000);
+  await ctxB.addInitScript(({ stateJson, familyId, deviceId, base }) => {
+    try {
+      /* 隔离宿主契约（与 db/isolated 网关同一套夹具）：
+         hub 页用 ensureFamilyIdForPage()，它在隔离宿主内只采信 __V6_IDENTITY_RESOLVER__，
+         身份一律从本机已注入的家庭 id 解析（等价契约，不是「测试替它决定放行」）。 */
+      globalThis.__V6_TEST_BASE_URL__ = base;
+      globalThis.__V6_IDENTITY_RESOLVER__ = async () => {
+        const fid = localStorage.getItem('v6-family-id');
+        return fid ? { ok: true, familyId: fid, role: 'parent' } : { ok: false, code: 'NO_SESSION' };
+      };
+      if (localStorage.getItem('__v6_e2e_seeded') === '1') return;
+      localStorage.setItem('growth-workbench-v6-adaptive-2', stateJson);
+      localStorage.setItem('v6-family-id', familyId);
+      localStorage.setItem('v6-device-id', deviceId);
+      localStorage.setItem('__v6_e2e_seeded', '1');
+    } catch (e) { /* about:blank */ }
+  }, { stateJson: stateA, familyId: FAM, deviceId: DEV_B, base: BASE });
 
-  /* 闸门输入必须是 evaluatePapers 的契约形状（allPassed/below/missing/unreadable），
-     不是裸的「科目→分数」表。上一稿直接传裸表 → monthly80Decision 里 papers.allPassed 恒 undefined
-     → F7d 假失败（reason 还显示 ALLOWED，属该函数诊断信息的小瑕疵，已记录不擅改）。
-     这里单科判定用仓库真实 `paperOutcome()`，聚合形状按 evaluatePapers 的契约构造，
-     输入全部是服务端返回的 correct/total（英语 20 题、语数科 20 题）。 */
-  const aggOf = (recs) => {
-    const below = []; const missing = []; const unreadable = []; const passed = [];
-    for (const k of SUBJ) {
-      const o = paperOutcome({ correct: Number(recs[k].correct), total: Number(recs[k].total) });
-      if (o.status === 'PASS') passed.push(k);
-      else if (o.status === 'BELOW') below.push(k);
-      else if (o.status === 'UNREADABLE') unreadable.push(k);
-      else missing.push(k);
-    }
-    return { ok: true, subjects: recs, passed, below, missing, unreadable,
-      allPassed: passed.length === SUBJ.length };
-  };
-  /* 闸门判定用真实模块（同一份规则，不复制 80%），输入是服务端返回的四科成绩 */
-  const enLowPapers = aggOf({ ...four, en: { correct: 13, total: 20 } });
-  const enOkPapers = aggOf(four);
-  const gateLow = monthly80Decision({ courseComplete: true, papers: enLowPapers, nextMonth: '2026-12' });
-  const gateOk = monthly80Decision({ courseComplete: true, papers: enOkPapers, nextMonth: '2026-12' });
-  ok('F7c', '一科 65 未达 80 → 下月不解锁（四科联合，不是平均分）',
-    gateLow.allowed === false, { gate: gateLow });
-  ok('F7d', '四科都来自服务端且各 ≥80% → 下月解锁（2026-12）',
-    gateOk.allowed === true, { gate: gateOk });
+  async function openHubB() {
+    const pb = await ctxB.newPage();
+    const errs = [];
+    pb.on('pageerror', (e) => errs.push(String((e && e.message) || e)));
+    await pb.goto(`${BASE}/v6/monthly-assessment-hub.html`, { waitUntil: 'load' });
+    await pb.waitForFunction(() => {
+      const b = document.getElementById('monthly80');
+      return b && (b.textContent || '').length > 40;
+    }, null, { timeout: 45000 }).catch(() => {});
+    const dom = await pb.locator('#monthly80').innerText().catch(() => '');
+    const restore = await pb.evaluate(() => window.__V6_MONTHLY_BEST_RESTORE__ || null);
+    const linkCount = await pb.locator('[data-v6-nav="next-month"]').count().catch(() => 0);
+    /* 首页**自己**再算一次（同一份 evaluatePapers/monthly80Decision + 同一份 localStorage），
+       返回真实判定，不用测试侧拼聚合。 */
+    const snap = await pb.evaluate(() => {
+      const r = window.__V6_RENDER_MONTHLY80__ ? window.__V6_RENDER_MONTHLY80__({ locked: false }) : null;
+      const fid = localStorage.getItem('v6-family-id');
+      const has = {};
+      for (const s of ['cn', 'ma', 'en', 'sc']) has[s] = !!localStorage.getItem('v6-' + s + '-monthly-exam-v1:2026-11:' + fid);
+      const rowsOf = (s) => {
+        try { return JSON.parse(localStorage.getItem('v6-' + s + '-monthly-exam-v1:2026-11:' + fid) || '[]').length; }
+        catch (e) { return -1; }
+      };
+      return {
+        has, rowsEn: rowsOf('en'),
+        decision: r && r.decision ? { allowed: r.decision.allowed, reason: r.decision.reason,
+          below: r.decision.belowSubjects, missing: r.decision.missingSubjects, nextMonth: r.decision.nextMonth } : null,
+        papers: r && r.papers ? { allPassed: r.papers.allPassed, en: r.papers.subjects.en
+          ? r.papers.subjects.en.correct + '/' + r.papers.subjects.en.total : null } : null,
+      };
+    });
+    await pb.close().catch(() => {});
+    return { dom, restore, linkCount, snap, errs };
+  }
 
-  // 存储契约缺口：RPC 交卷分支不写本机月测键 → 本机 pendingMonth 读不到服务端成绩
-  const contractGap = await page.evaluate(() => {
-    const C = window.V6MonthlyAssessment;
-    const fid = localStorage.getItem('v6-family-id');
-    const has = {};
-    for (const s of ['cn', 'ma', 'en', 'sc']) {
-      has[s] = !!localStorage.getItem('v6-' + s + '-monthly-exam-v1:2026-11:' + fid);
-    }
-    return { has, pending: typeof C.pendingMonth === 'function' ? C.pendingMonth(localStorage, fid, { scheduleMonth: '2026-11' }) : 'NO_FN' };
-  });
-  ok('F7e', '存储契约缺口如实记录：RPC 交卷后本机月测键仍缺（pendingMonth 读不到服务端成绩）',
-    Object.values(contractGap.has).some((v) => v === false) || contractGap.pending === '2026-11',
-    contractGap);
+  const b1 = await openHubB();
+  ok('F7e1', '设备 B 首页恢复后四科月测键齐全（旧 F7e 记录的缺口：RPC 交卷后本机读不到成绩）',
+    b1.snap.has.cn && b1.snap.has.ma && b1.snap.has.en && b1.snap.has.sc,
+    { has: b1.snap.has, restore: b1.restore && { ok: b1.restore.ok, restored: b1.restore.restored, status: b1.restore.status } });
+  ok('F7e2', '设备 B 首页按真实云端 best 判定：英语未达 80% → 不放行下月（先低分）',
+    b1.snap.decision && b1.snap.decision.allowed === false && b1.snap.decision.reason === 'MONTHLY_SUBJECT_BELOW_80'
+    && Array.isArray(b1.snap.decision.below) && b1.snap.decision.below.includes('en'),
+    b1.snap.decision);
+  ok('F7e3', '设备 B 首页文案「暂不可进入下月…未达 80%」，且不生成下月入口链接',
+    /暂不可进入下月/.test(b1.dom) && /未达 80%/.test(b1.dom) && b1.linkCount === 0,
+    { text: b1.dom.slice(0, 260), linkCount: b1.linkCount });
+
+  /* 设备 A 重考达标 */
+  const enHigh = await realMonthlyAttempt('en', 20);
+  ok('F7b', '英语重考 20/20 → RECORDED，服务端 best=100（首次上传后仅更高覆盖）',
+    enHigh && ['RECORDED', 'ALREADY_RECORDED'].includes(enHigh.status) && enHigh.passed === true
+    && Number(enHigh.score) === 100 && Number(enHigh.best_score) === 100,
+    { status: enHigh && enHigh.status, score: enHigh && enHigh.score, best: enHigh && enHigh.best_score });
+
+  const b2 = await openHubB();
+  ok('F7f1', '设备 B 再进首页：四科全部 ≥80% → 放行 2026-12（真实首页判定，非手造聚合）',
+    b2.snap.decision && b2.snap.decision.allowed === true && b2.snap.decision.nextMonth === '2026-12'
+    && b2.snap.papers && b2.snap.papers.allPassed === true,
+    { decision: b2.snap.decision, papers: b2.snap.papers });
+  ok('F7f2', '设备 B 首页生成下月入口链接（data-v6-nav="next-month"），英语显示 20/20',
+    b2.linkCount === 1 && /可以进入下月/.test(b2.dom) && b2.snap.papers && b2.snap.papers.en === '20/20',
+    { linkCount: b2.linkCount, en: b2.snap.papers && b2.snap.papers.en, text: b2.dom.slice(0, 200) });
+
+  /* 再低分：成绩与解锁都不回退 */
+  const enLow2 = await realMonthlyAttempt('en', 13);
+  ok('F7g0', '英语再考 13/20 → 本次 passed=false，但服务端 best 仍 100（低分不覆盖；同分重放幂等 = ALREADY_RECORDED）',
+    enLow2 && ['RECORDED', 'ALREADY_RECORDED'].includes(enLow2.status)
+    && enLow2.passed === false && Number(enLow2.best_score) === 100,
+    { status: enLow2 && enLow2.status, score: enLow2 && enLow2.score, best: enLow2 && enLow2.best_score });
+  const b3 = await openHubB();
+  ok('F7g1', '再低分后设备 B 首页仍解锁（最佳成绩保留，不被低分打回）',
+    b3.snap.decision && b3.snap.decision.allowed === true && b3.snap.papers && b3.snap.papers.en === '20/20',
+    { decision: b3.snap.decision, en: b3.snap.papers && b3.snap.papers.en });
+  ok('F7g2', '再次进入首页不新增本机行：英语仍是 2 条（65、100），只更高覆盖',
+    b3.snap.rowsEn === 2, { rowsEn: b3.snap.rowsEn });
+  await ctxB.close().catch(() => {});
 
   const gate = { four: SUBJ.map((x) => [x, four[x] && four[x].status, four[x] && four[x].score]),
-    en65: [en65 && en65.status, en65 && en65.score, en65 && en65.passed],
-    gateLow, gateOk, contractGap };
+    enHigh: [enHigh && enHigh.status, enHigh && enHigh.score, enHigh && enHigh.best_score],
+    deviceB: { low: b1.snap.decision, pass: b2.snap.decision, afterLow: b3.snap.decision,
+      rowsEn: b3.snap.rowsEn, restore: b1.restore && { ok: b1.restore.ok, restored: b1.restore.restored } } };
 
   fs.writeFileSync(path.join(EVID, 'result.json'), JSON.stringify({
     pass, fail, fails,

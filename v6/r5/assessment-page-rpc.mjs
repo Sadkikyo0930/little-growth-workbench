@@ -32,6 +32,7 @@
 
 import { makeRdb, RDB_BASE } from './rdb-client.mjs';
 import { submitAssessment, readBest } from './assessment-client.mjs';
+import { mirrorServerResult, restoreMonthlyBest as restoreMonthlyBestImpl, SUBJECT_IDS } from './monthly-best-mirror.mjs';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 // 生产轨只认 CloudBase RDB 网关域名（不做任何硬编码环境 id：真实基址由 rdb-client 提供）
@@ -107,8 +108,13 @@ export function payloadOf(question, index) {
 /**
  * 交卷：把 picks（每题选中的显示下标）翻成载荷后提交。
  * 返回 submitAssessment 的结果，附加 `restored`（提交后回读的最佳/次数）。
+ *
+ * SUPERVISOR-1419 `7646214181`：**服务端确认后**把成绩按既有 family/month/subject 最高分镜像
+ * 契约写进本机月测键（`v6-<科>-monthly-exam-v1:*`），首页/入口的 80% 判定才读得到。
+ * 镜像失败（core 未装载 / 存储不可写）时 `mirror.ok=false` 且**不写**，页面如实显示，
+ * 绝不因为「云端成功」就声称「本机已同步」。
  */
-export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', sourceDay, auth: explicitAuth }) {
+export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', sourceDay, auth: explicitAuth, storage, nowIso }) {
   const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
   const endpoint = resolveEndpoint(explicit);
   if (!endpoint) {
@@ -145,11 +151,46 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
     rdb, familyId, deviceId, paper: paperId, subject, kind, sourceDay, answers, uploadAllowed: true,
   });
   let restored = null;
+  let mirror = null;
   if (out.ok) {
     const best = await readBest({ rdb, familyId, month, subject, kind, uploadAllowed: true });
     if (best.ok) restored = { best: best.best, attempts: best.attempts, gate: best.gate };
+    // 镜像用**本次交卷的服务端返回**（correct/total/passed 全部服务端算），
+    // 不用本地 picks 推算 —— 本模块不参与算分。
+    // 只有月测（kind='monthly'）才镜像进月测键：补测写的是日课完成 + 补测 attempt，
+    // 若把补测分数塞进月测键就是「补课成绩冒充月测成绩」（既有规则明确禁止）。
+    if (kind === 'monthly') {
+      mirror = mirrorServerResult({
+        storage: storage || (typeof localStorage !== 'undefined' ? localStorage : null),
+        familyId, month, subject, server: out, deviceId,
+        savedAt: nowIso || new Date().toISOString(),
+      });
+    } else {
+      mirror = { ok: false, reason: 'NOT_MONTHLY_KIND', wrote: false };
+    }
   }
-  return { ...out, restored };
+  return { ...out, restored, mirror };
+}
+
+/**
+ * 首页/月测入口恢复：四科逐科读云端 best 并镜像到本机月测键。
+ * 全部读取失败或某科读取异常 → 该科不写（失败不伪成功），整体 ok=false。
+ */
+export async function restoreMonthlyBest({ familyId, month, subjects = SUBJECT_IDS, kind = 'monthly', auth: explicitAuth, storage, nowIso }) {
+  const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
+  if (!resolveEndpoint(explicit)) {
+    return { ok: false, status: explicit ? 'ENDPOINT_NOT_ALLOWED' : 'RPC_DISABLED', restored: 0, subjects: {} };
+  }
+  const auth = resolveAuth(familyId, explicitAuth);
+  if (!auth) return { ok: false, status: 'NO_AUTH', restored: 0, subjects: {} };
+  const rdb = makeRdb(auth);
+  const out = await restoreMonthlyBestImpl({
+    readBest: ({ familyId: f, month: m, subject, kind: k }) => readBest({ rdb, familyId: f, month: m, subject, kind: k, uploadAllowed: true }),
+    storage: storage || (typeof localStorage !== 'undefined' ? localStorage : null),
+    familyId, month, subjects, kind, deviceId: null,
+    savedAt: nowIso || new Date().toISOString(),
+  });
+  return { ...out, status: out.ok ? 'OK' : 'PARTIAL' };
 }
 
 /** 跨设备恢复：只读回服务端「最佳 + 尝试次数」，不猜、不本地补算。 */
@@ -205,6 +246,15 @@ export function renderResult({ doc, resultEl, r, paper, picks }) {
     resultEl.append(el(doc, 'p', 'muted',
       '云端最新最佳：' + (bestScore === null ? '无' : bestScore + ' 分') + ' · 本科本月尝试 ' + (b.attempts || 0) + ' 次'));
   }
+  // 本机镜像：只报真实结果（写了 / 低分不覆盖 / 写不了）。
+  if (r.mirror) {
+    const m = r.mirror;
+    let line;
+    if (m.ok && m.wrote) line = '本机已按最高分镜像（当前最佳 ' + m.bestScore + ' 分）：首页与月测入口读到的是同一份成绩。';
+    else if (m.ok) line = '本机无需改写（' + (m.reason === 'LOWER_SCORE_REJECTED' ? '本次分数低于既有最佳，不覆盖' : '既有成绩不更低') + '，当前最佳 ' + m.bestScore + ' 分）。';
+    else line = '本机镜像未写入（' + String(m.reason || 'UNKNOWN') + '）：首页可能仍显示旧成绩，成绩以云端为准。';
+    resultEl.append(el(doc, 'p', 'muted', line));
+  }
   // 逐题解析仍走本地题面（题面本来就是页面自己的），但「答对/答错」用服务端给出的答对数总览，
   // 不逐题声称服务端判了哪一题（服务端只回计数，页面不编造）。
   questions.forEach((item, i) => {
@@ -230,6 +280,6 @@ export async function restoreLine({ familyId, month, subject }) {
 if (typeof globalThis !== 'undefined') {
   globalThis.__V6_ASSESSMENT_RPC_PAGE__ = {
     isolatedBase, prodBase, resolveEndpoint, resolveAuth,
-    payloadOf, submitPicks, restore, renderResult, restoreLine,
+    payloadOf, submitPicks, restore, restoreMonthlyBest, renderResult, restoreLine,
   };
 }

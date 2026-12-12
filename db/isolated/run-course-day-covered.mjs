@@ -6,10 +6,10 @@
  * 判定口径（本轮不改规则，只出证据）：
  *   · 产品原规则 = 日课「完成」是**孩子完成当节课这个动作**（`index.html: v6MarkSubject` 点了就写，
  *     不看小测分数）；80% 只约束**月测卷 / 补测卷**（`MONTHLY_80_RULE`）。
- *   · 因此 `course-attempt` 存在即覆盖 → **与原规则一致**。
- *   · 但 `answer` 是**逐题**记录（`v6/r5-bridge.js` 每题一行，带 index），
- *     一条 `answer` 行就把整日算完成 → **比原规则宽**（孩子只答一题退出也算那天学完了）。
- *   · 本脚本用真实 PGlite 库 + 真实候选 SQL 把三种情形跑出来，结论写进 docs。
+ *   · SUPERFISOR-1419 `7646214181` 之后口径收紧为「只认原有真实完成凭证」：
+ *     `course-complete`（正式完成凭证）算覆盖；`course-attempt` **必须有整轮计数证据**
+ *     （total>=5 且 correct 在 0..total）才算；`answer` 是逐题记录，**单条不算整课**。
+ *   · 本脚本用真实 PGlite 库 + 真实候选 SQL 把各情形跑出来（C1/C2/C2b/C2c/C2d/C3/C4/C5/C6）。
  *
  * 用法：node db/isolated/run-course-day-covered.mjs
  * 无 PGlite → PGLITE_UNAVAILABLE + exit 2（= 未验，不是通过）
@@ -69,24 +69,50 @@ const covered = async (day, subject = 'ma', month = '2026-11') => {
 
 ok('C0', '无任何记录 → 未覆盖（不会凭空算完成）', (await covered(20)) === false);
 
-// 1) 真实课程行：course-attempt，成绩很低（2/10）——原规则里日课完成不看分数
+// 1) 整轮 course-attempt：带题量证据（total>=5，correct 合法）——日课完成不看分数
 await db.exec(`
   INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
   VALUES ('cov-ca-20','${FAM}','course-attempt','ma',NULL,
-    jsonb_build_object('date','2026-11-20','correct',2,'total',10,'passed',false,'rate',20),'u-1');
+    jsonb_build_object('date','2026-11-20','correct',2,'total',10,'passed',false,'rate',20,
+                       'attempt_id','fixture-ca-20'),'u-1');
 `);
-ok('C1', 'course-attempt 低分（2/10，passed=false）→ 仍算该日完成（与原规则一致：日课完成不看分数；80% 只约束月测/补测）',
+ok('C1', '整轮 course-attempt 低分（2/10，passed=false）→ 算该日完成（日课完成不看分数；80% 只约束月测/补测）',
   (await covered(20)) === true);
 
-// 2) 逐题 answer 行：只答了 1 题 —— 这是「存在即覆盖」的边界
+// 2) 单个逐题 answer 行：只答了 1 题 —— SUPERVISOR-1419 `7646214181`：单条 answer 不得算整课
 await db.exec(`
   INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
   VALUES ('cov-ans-21','${FAM}','answer','ma',NULL,
     jsonb_build_object('date','2026-11-21','answer',jsonb_build_object('date','2026-11-21','correct','true','index',1)),'u-1');
 `);
-const singleAnswer = await covered(21);
-ok('C2', '单条逐题 answer 行（只答 1 题）→ 也算整日完成（**比原规则宽**，见结论）',
-  singleAnswer === true, { singleAnswer });
+ok('C2', '单条逐题 answer（只答 1 题）→ **不算**该日完成（原实现「存在即覆盖」比原规则宽，本轮收口）',
+  (await covered(21)) === false);
+
+// 2b) 即使整轮逐题 answer（30 条）也不算完成凭证——完成凭证是 course-complete
+await db.exec(`
+  INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+  SELECT 'cov-ans-22-'||i, '${FAM}', 'answer', 'ma', NULL,
+         jsonb_build_object('date','2026-11-22','answer',jsonb_build_object('date','2026-11-22','correct','true','index',i)), 'u-1'
+    FROM generate_series(1,30) i;
+`);
+ok('C2b', '整轮 30 条 answer 也不算该日完成（逐题记录不是完成凭证；官方凭证是 course-complete）',
+  (await covered(22)) === false);
+
+// 2c) 正式完成凭证 course-complete → 算覆盖（原口径漏了它，本轮补上）
+await db.exec(`
+  INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+  VALUES ('cov-cc-23','${FAM}','course-complete','ma',23,
+    jsonb_build_object('version',1,'source','v6','day',23,'completed_at','2026-11-23T09:00:00+08:00'),'u-1');
+`);
+ok('C2c', 'course-complete（客户端真实完成凭证）→ 算覆盖', (await covered(23)) === true);
+
+// 2d) 残缺 course-attempt：没有题量证据（{date,subject} 这类练几题就退出的行）→ 不算整课
+await db.exec(`
+  INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+  VALUES ('cov-ca-24','${FAM}','course-attempt','ma',NULL,
+    jsonb_build_object('date','2026-11-24','subject','ma'),'u-1');
+`);
+ok('C2d', '残缺 course-attempt（无 total/correct 题量证据）→ 不算该日完成', (await covered(24)) === false);
 
 // 3) 未达标补测不算覆盖（既有设计，保留）
 await db.exec(`

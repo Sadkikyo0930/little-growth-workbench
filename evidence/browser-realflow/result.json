@@ -1,5 +1,5 @@
 {
-  "pass": 23,
+  "pass": 28,
   "fail": 0,
   "fails": [],
   "f1": {
@@ -25,7 +25,7 @@
   },
   "f2": {
     "log": {
-      "t": "2026-12-12T04:23:16.819Z",
+      "t": "2026-12-12T07:12:42.888Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -65,7 +65,7 @@
   },
   "f4": {
     "log": {
-      "t": "2026-12-12T04:23:17.451Z",
+      "t": "2026-12-12T07:12:43.508Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -82,7 +82,7 @@
     }
   },
   "f5": {
-    "text": "100 / 100 分 · 答对 20 / 20\n\n成绩已由云端保存（服务端算分，本机不改写）。\n\n本科 80% 达标：已达到（20/20 = 100%）；四科各自 80% 为老板已明确裁定（7571170481 / 7614017595），四科全部达到才算月测通过。\n\n云端最新最佳：100 分 · 本科本月尝试 2 次\n\n1. 8 + 7 = ?\n\n你的选择：15\n\n解析（20以内加法摸底）：8",
+    "text": "100 / 100 分 · 答对 20 / 20\n\n成绩已由云端保存（服务端算分，本机不改写）。\n\n本科 80% 达标：已达到（20/20 = 100%）；四科各自 80% 为老板已明确裁定（7571170481 / 7614017595），四科全部达到才算月测通过。\n\n云端最新最佳：100 分 · 本科本月尝试 2 次\n\n本机镜像未写入（BAD_COUNTS）：首页可能仍显示旧成绩，成绩以云端为",
     "before": {
       "ok": true,
       "status": "OK",
@@ -94,7 +94,7 @@
         "correct": 20,
         "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-12T12:23:18"
+        "recorded_at": "2026-12-12T15:12:44"
       },
       "attempts": 2,
       "gate": 0.8
@@ -110,7 +110,7 @@
         "correct": 20,
         "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-12T12:23:18"
+        "recorded_at": "2026-12-12T15:12:44"
       },
       "attempts": 3,
       "gate": 0.8
@@ -165,62 +165,67 @@
         100
       ],
       [
-        "sc",
+        "en",
         "RECORDED",
-        100
+        65
       ],
       [
-        "en",
+        "sc",
         "RECORDED",
         100
       ]
     ],
-    "en65": [
+    "enHigh": [
       "RECORDED",
-      65,
-      false
+      100,
+      100
     ],
-    "gateLow": {
-      "allowed": false,
-      "courseComplete": true,
-      "papersAllPassed": false,
-      "belowSubjects": [
-        "en"
-      ],
-      "missingSubjects": [],
-      "unreadableSubjects": [],
-      "nextMonth": "2026-12",
-      "threshold": 0.8,
-      "thresholdSource": "MONTHLY-80-20261210",
-      "reason": "MONTHLY_SUBJECT_BELOW_80",
-      "note": "下月准入 = 课程全完成 + 四科各 ≥80% + 存在下月；仅交卷不足以放行。"
-    },
-    "gateOk": {
-      "allowed": true,
-      "courseComplete": true,
-      "papersAllPassed": true,
-      "belowSubjects": [],
-      "missingSubjects": [],
-      "unreadableSubjects": [],
-      "nextMonth": "2026-12",
-      "threshold": 0.8,
-      "thresholdSource": "MONTHLY-80-20261210",
-      "reason": "ALLOWED",
-      "note": "下月准入 = 课程全完成 + 四科各 ≥80% + 存在下月；仅交卷不足以放行。"
-    },
-    "contractGap": {
-      "has": {
-        "cn": false,
-        "ma": false,
-        "en": false,
-        "sc": false
+    "deviceB": {
+      "low": {
+        "allowed": false,
+        "reason": "MONTHLY_SUBJECT_BELOW_80",
+        "below": [
+          "en"
+        ],
+        "missing": [],
+        "nextMonth": "2026-12"
       },
-      "pending": "2026-11"
+      "pass": {
+        "allowed": true,
+        "reason": "ALLOWED",
+        "below": [],
+        "missing": [],
+        "nextMonth": "2026-12"
+      },
+      "afterLow": {
+        "allowed": true,
+        "reason": "ALLOWED",
+        "below": [],
+        "missing": [],
+        "nextMonth": "2026-12"
+      },
+      "rowsEn": 2,
+      "restore": {
+        "ok": true,
+        "restored": 4
+      }
     }
   },
   "requests": [
     {
-      "t": "2026-12-12T04:23:19.095Z",
+      "t": "2026-12-12T07:12:45.911Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "month-2026-11",
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T07:12:46.023Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -232,19 +237,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T04:23:19.614Z",
-      "rpc": "r5_child_record_assessment",
-      "token": "present",
-      "status": 200,
-      "out_status": "ALREADY_RECORDED",
-      "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-11",
-      "source_day": null,
-      "kind": "monthly"
-    },
-    {
-      "t": "2026-12-12T04:23:19.623Z",
+      "t": "2026-12-12T07:12:46.033Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -256,43 +249,31 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T04:23:19.641Z",
-      "rpc": "r5_child_record_assessment",
+      "t": "2026-12-12T07:12:46.038Z",
+      "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
-      "out_status": "RECORDED",
+      "out_status": "OK",
       "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-11",
+      "device": null,
+      "paper": null,
       "source_day": null,
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T04:23:19.651Z",
-      "rpc": "r5_child_record_assessment",
+      "t": "2026-12-12T07:12:46.040Z",
+      "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
-      "out_status": "UNKNOWN_PAPER",
+      "out_status": "OK",
       "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-12",
+      "device": null,
+      "paper": null,
       "source_day": null,
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T04:23:19.660Z",
-      "rpc": "r5_child_record_assessment",
-      "token": "present",
-      "status": 200,
-      "out_status": "RECORDED",
-      "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-11",
-      "source_day": null,
-      "kind": "monthly"
-    },
-    {
-      "t": "2026-12-12T04:23:19.672Z",
+      "t": "2026-12-12T07:12:46.076Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -304,38 +285,50 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T04:23:19.682Z",
-      "rpc": "r5_child_record_assessment",
+      "t": "2026-12-12T07:12:46.195Z",
+      "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
-      "out_status": "RECORDED",
+      "out_status": "OK",
       "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-11",
+      "device": null,
+      "paper": null,
       "source_day": null,
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T04:23:19.691Z",
-      "rpc": "r5_child_record_assessment",
+      "t": "2026-12-12T07:12:46.204Z",
+      "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
-      "out_status": "RECORDED",
+      "out_status": "OK",
       "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-11",
+      "device": null,
+      "paper": null,
       "source_day": null,
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T04:23:19.699Z",
-      "rpc": "r5_child_record_assessment",
+      "t": "2026-12-12T07:12:46.207Z",
+      "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
-      "out_status": "RECORDED",
+      "out_status": "OK",
       "family": "e2e-family-a01",
-      "device": "e2e-device-a0001",
-      "paper": "month-2026-11",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T07:12:46.209Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
       "source_day": null,
       "kind": "monthly"
     }

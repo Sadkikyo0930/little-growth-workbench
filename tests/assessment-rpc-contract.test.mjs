@@ -210,7 +210,13 @@ test('RPC-S12 月测资格按科目 + 完整排课日覆盖自动判定，不新
   const covFn = SQL.slice(SQL.indexOf('FUNCTION public.r5_course_day_covered'), SQL.indexOf('COMMENT ON FUNCTION public.r5_course_day_covered'));
   assert.match(covFn, /AND r\.subject = p_subject/, '证据必须按科目');
   assert.match(covFn, /r\.family_id = p_family/, '证据必须按家庭');
-  assert.match(covFn, /r\.record_type IN \('course-attempt', 'answer'\)/);
+  // SUPERVISOR-1419 `7646214181`：日课覆盖只认原有真实完成凭证——
+  // course-complete 计入；逐题 answer 单条不得算整课；course-attempt 需整轮证据（total>=5）。
+  assert.match(covFn, /r\.record_type = 'course-complete'/, '正式完成凭证必须计入覆盖');
+  assert.ok(!/record_type IN \('course-attempt', 'answer'\)/.test(covFn), '旧「存在即覆盖」口径必须已被替换');
+  assert.ok(!/r\.record_type = 'answer'/.test(covFn), '逐题 answer 不得单独覆盖整课');
+  assert.match(covFn, /r\.record_type = 'course-attempt'/, '整轮 course-attempt 仍应覆盖');
+  assert.match(covFn, /r5_safe_int\(r\.record_data ->> 'total'\) >= 5/, '整轮证据必须有题量下限');
   assert.ok(!/approval|家长审批|parent_correction/.test(body), '不得引入家长手工审批依赖');
 
   // 闸门：未来月拒；当月与历史月都必须先过资格（"任意一次作答"不再能替代完整历史课程）
