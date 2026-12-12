@@ -83,20 +83,20 @@ ok('C1', '整轮 course-attempt 低分（2/10，passed=false）→ 算该日完�
 await db.exec(`
   INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
   VALUES ('cov-ans-21','${FAM}','answer','ma',NULL,
-    jsonb_build_object('date','2026-11-21','answer',jsonb_build_object('date','2026-11-21','correct','true','index',1)),'u-1');
+    jsonb_build_object('date','2026-12-21','answer',jsonb_build_object('date','2026-12-21','correct','true','index',1)),'u-1');
 `);
-ok('C2', '单条逐题 answer（只答 1 题）→ **不算**该日完成（原实现「存在即覆盖」比原规则宽，本轮收口）',
-  (await covered(21)) === false);
+ok('C2', '单条逐题 answer（只答 1 题，2026-12-21 = 规则生效日后）→ **不算**该日完成',
+  (await covered(21, 'ma', '2026-12')) === false);
 
 // 2b) 即使整轮逐题 answer（30 条）也不算完成凭证——完成凭证是 course-complete
 await db.exec(`
   INSERT INTO public.growth_learning_records (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
   SELECT 'cov-ans-22-'||i, '${FAM}', 'answer', 'ma', NULL,
-         jsonb_build_object('date','2026-11-22','answer',jsonb_build_object('date','2026-11-22','correct','true','index',i)), 'u-1'
+         jsonb_build_object('date','2026-12-22','answer',jsonb_build_object('date','2026-12-22','correct','true','index',i)), 'u-1'
     FROM generate_series(1,30) i;
 `);
-ok('C2b', '整轮 30 条 answer 也不算该日完成（逐题记录不是完成凭证；官方凭证是 course-complete）',
-  (await covered(22)) === false);
+ok('C2b', '整轮 30 条 answer 也不算该日完成（2026-12-22；逐题记录不是完成凭证）',
+  (await covered(22, 'ma', '2026-12')) === false);
 
 // 2c) 正式完成凭证 course-complete → 算覆盖（原口径漏了它，本轮补上）
 await db.exec(`
