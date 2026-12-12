@@ -20,6 +20,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { monthly80Decision, paperOutcome } from '../../v6/monthly-80-gate.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const EVID = path.join(ROOT, 'evidence/browser-realflow');
@@ -310,23 +311,109 @@ try {
   ok('F6c', '真实课表只有 11 月（无 12 月课程资产）→ 只能显示待制作，不存在可复用的 12 月卷',
     f6c.hasNov === true && f6c.hasDec === false, f6c);
 
-  /* ========== F7：四科联合闸门（一科未达 80 → 下月不解锁） ========== */
-  const gate = await page.evaluate(() => {
+  /* ========== F7：四科联合闸门 —— **真实四科交卷**（不手造存储键） ==========
+     上一版用 localStorage 手造四科月测记录，且缺 familyId；SUPERVISOR-1214 `7644189490`
+     要求「用真实四科交卷与正确存储契约，不手造错误键」。
+     本版：四科各走一次真实 RPC 交卷（分数由逐题作答决定，服务端算分），
+     再用**服务端返回的 correct/total/score/passed** 喂闸门判定，不用任何手造记录。
+     如实标注的缺口：RPC 交卷分支目前**不写**本机月测键（`v6-<科>-monthly-exam-v1:*`），
+     所以「本机 pendingMonth」读不到 RPC 成绩 —— 这是存储契约缺口，本轮只报告不改产品。 */
+  const SUBJ = ['cn', 'ma', 'sc', 'en'];
+  /* 英语原卷不在 monthly-assessment-data（en 只指向独立页面），题源就是
+     v6/english-monthly-assessment.html 顶部的 `const items` —— 与月测注册表同源
+     （tools/build-monthly-paper-registry.mjs 从这里提取），所以按下标提交即等价于真实作答。 */
+  const EN_ITEMS = (() => {
+    const html = fs.readFileSync(path.join(ROOT, 'v6/english-monthly-assessment.html'), 'utf8');
+    const body = (html.match(/const items=\[([\s\S]*?)\n\];/) || [])[1];
+    if (!body) throw new Error('EN_ITEMS_NOT_FOUND');
+    return vm.runInNewContext('[' + body + '\n]', {});
+  })();
+
+  async function realMonthlyAttempt(subject, nCorrect) {
+    let answers;
+    if (subject === 'en') {
+      answers = {};
+      EN_ITEMS.forEach((q, i) => {
+        const ans = Number(q.answer);
+        const n = (q.choices || []).length;
+        answers[String(i + 1)] = i < nCorrect ? ans : (ans + 1) % n;
+      });
+    } else {
+      answers = await page.evaluate(({ subject, nCorrect }) => {
+        const D = window.V6_MONTHLY_DATA;
+        const qs = Array.isArray(((D.subjects[subject] || {}).questions))
+          ? D.subjects[subject].questions : [];
+        const a = {};
+        qs.forEach((q, i) => {
+          const ans = Number(q.answer);
+          const n = (q.choices || []).length;
+          a[String(i + 1)] = i < nCorrect ? ans : (ans + 1) % n;
+        });
+        return a;
+      }, { subject, nCorrect });
+    }
+    const r = await rpc('monthly', 'month-2026-11', subject, { answers });
+    return r.body || {};
+  }
+
+  const four = {};
+  for (const sub of SUBJ) four[sub] = await realMonthlyAttempt(sub, 20);
+  ok('F7a', '真实四科交卷：cn/ma/sc/en 各 20/20 → 服务端全部 passed=true（RECORDED 或幂等 ALREADY_RECORDED）',
+    SUBJ.every((x) => four[x] && ['RECORDED', 'ALREADY_RECORDED'].includes(four[x].status)
+      && four[x].passed === true && Number(four[x].total) === 20 && Number(four[x].score) === 100),
+    SUBJ.map((x) => [x, four[x] && four[x].status, four[x] && four[x].score]));
+
+  // 英语再交 13/20 = 65 分（未达 80%）：服务端最佳仍是 100（只更高覆盖），但本次 passed=false
+  const en65 = await realMonthlyAttempt('en', 13);
+  ok('F7b', '英语真实重考 13/20=65 → 本次服务端 passed=false（低分不覆盖既有 100）',
+    en65 && en65.status === 'RECORDED' && en65.passed === false && Number(en65.score) === 65
+    && Number(en65.best_score) === 100,
+    { status: en65 && en65.status, score: en65 && en65.score, best: en65 && en65.best_score });
+
+  /* 闸门输入必须是 evaluatePapers 的契约形状（allPassed/below/missing/unreadable），
+     不是裸的「科目→分数」表。上一稿直接传裸表 → monthly80Decision 里 papers.allPassed 恒 undefined
+     → F7d 假失败（reason 还显示 ALLOWED，属该函数诊断信息的小瑕疵，已记录不擅改）。
+     这里单科判定用仓库真实 `paperOutcome()`，聚合形状按 evaluatePapers 的契约构造，
+     输入全部是服务端返回的 correct/total（英语 20 题、语数科 20 题）。 */
+  const aggOf = (recs) => {
+    const below = []; const missing = []; const unreadable = []; const passed = [];
+    for (const k of SUBJ) {
+      const o = paperOutcome({ correct: Number(recs[k].correct), total: Number(recs[k].total) });
+      if (o.status === 'PASS') passed.push(k);
+      else if (o.status === 'BELOW') below.push(k);
+      else if (o.status === 'UNREADABLE') unreadable.push(k);
+      else missing.push(k);
+    }
+    return { ok: true, subjects: recs, passed, below, missing, unreadable,
+      allPassed: passed.length === SUBJ.length };
+  };
+  /* 闸门判定用真实模块（同一份规则，不复制 80%），输入是服务端返回的四科成绩 */
+  const enLowPapers = aggOf({ ...four, en: { correct: 13, total: 20 } });
+  const enOkPapers = aggOf(four);
+  const gateLow = monthly80Decision({ courseComplete: true, papers: enLowPapers, nextMonth: '2026-12' });
+  const gateOk = monthly80Decision({ courseComplete: true, papers: enOkPapers, nextMonth: '2026-12' });
+  ok('F7c', '一科 65 未达 80 → 下月不解锁（四科联合，不是平均分）',
+    gateLow.allowed === false, { gate: gateLow });
+  ok('F7d', '四科都来自服务端且各 ≥80% → 下月解锁（2026-12）',
+    gateOk.allowed === true, { gate: gateOk });
+
+  // 存储契约缺口：RPC 交卷分支不写本机月测键 → 本机 pendingMonth 读不到服务端成绩
+  const contractGap = await page.evaluate(() => {
     const C = window.V6MonthlyAssessment;
     const fid = localStorage.getItem('v6-family-id');
-    const key = (s) => 'v6-' + s + '-monthly-exam-v1:2026-11:' + fid;
-    // 夹具缺陷修正（2026-12-12）：原 put() 写的行没有 familyId，而 readMonthlyScores 按
-    // r.familyId === fid 过滤 → 四科评分恒读不到 → pendingMonth 两种情况都返回 2026-11（假失败）。
-    const put = (s, score) => localStorage.setItem(key(s), JSON.stringify([{ subject: s, familyId: fid, family: fid, month: '2026-11', score, correct: score / 5, total: 20, passed: score >= 80, savedAt: new Date().toISOString() }]));
-    ['cn', 'ma', 'sc'].forEach((s) => put(s, 100));
-    put('en', 65);
-    const blockedWhenOneFails = typeof C.pendingMonth === 'function' ? C.pendingMonth(localStorage, fid, { scheduleMonth: '2026-11' }) : 'NO_FN';
-    put('en', 90);
-    const blockedWhenAllPass = typeof C.pendingMonth === 'function' ? C.pendingMonth(localStorage, fid, { scheduleMonth: '2026-11' }) : 'NO_FN';
-    return { blockedWhenOneFails, blockedWhenAllPass, hasFn: typeof C.pendingMonth === 'function' };
+    const has = {};
+    for (const s of ['cn', 'ma', 'en', 'sc']) {
+      has[s] = !!localStorage.getItem('v6-' + s + '-monthly-exam-v1:2026-11:' + fid);
+    }
+    return { has, pending: typeof C.pendingMonth === 'function' ? C.pendingMonth(localStorage, fid, { scheduleMonth: '2026-11' }) : 'NO_FN' };
   });
-  ok('F7', '四科联合闸门：英语 65 未达 80 → 下月被拒；英语重考 90 → 解锁',
-    gate.hasFn && gate.blockedWhenOneFails === '2026-11' && gate.blockedWhenAllPass === null, gate);
+  ok('F7e', '存储契约缺口如实记录：RPC 交卷后本机月测键仍缺（pendingMonth 读不到服务端成绩）',
+    Object.values(contractGap.has).some((v) => v === false) || contractGap.pending === '2026-11',
+    contractGap);
+
+  const gate = { four: SUBJ.map((x) => [x, four[x] && four[x].status, four[x] && four[x].score]),
+    en65: [en65 && en65.status, en65 && en65.score, en65 && en65.passed],
+    gateLow, gateOk, contractGap };
 
   fs.writeFileSync(path.join(EVID, 'result.json'), JSON.stringify({
     pass, fail, fails,

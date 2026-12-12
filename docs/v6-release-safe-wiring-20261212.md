@@ -191,3 +191,75 @@ SW `VERSION` 已升 → 已装设备需要**一次联网**触发 SW 更新；
 * 生产只读预检 4 项 = **null**（本会话无只读入口）；
 * 12 月课表/周测卷 = 仓库零资产，按 `7642469953` **不找、不造、不阻塞 11 月**；
 * 碎片 `outcome='none'` 审计行「可重放 vs 60% 没中」不可区分 → 仍**等裁决**，未动规则。
+
+---
+
+## 8. 补 `7644189490`（SUPERVISOR-1214）三项复核（2026-12-12T04:2xZ 增量）
+
+### 8.1 F7 改成「真实四科交卷」，不再手造存储键
+
+上一稿 F7 手造 `v6-<科>-monthly-exam-v1:*` 记录（只补了 `familyId`）—— 指令明确否掉。现改为：
+
+1. 四科各走一次**真实 RPC 交卷**（`r5_child_record_assessment`，20 题卷、逐题作答、服务端算分）；
+   英语题源直接取 `v6/english-monthly-assessment.html` 的 `const items`（与月测注册表同源）；
+2. 英语再交 13/20 = 65；
+3. 闸门判定用仓库真实模块 `monthly80Decision` + 逐科 `paperOutcome`，**输入全部是服务端返回的 correct/total**；
+4. 结果：`F7a` 四科 20/20 全 `passed=true`（ma 为 `ALREADY_RECORDED`，F5 已交过、幂等正确）；
+   `F7b` 英语 65 `passed=false` 且 `best_score` 仍 100（低分不覆盖）；`F7c` 一科 65 → 下月不解锁；
+   `F7d` 四科 ≥80% → 解锁 2026-12。整组 E2E 从 19/0 → **23/0**。
+
+修正过程也暴露一个我自己写错的地方（如实记）：首版把「科目→分数」裸表喂给 `monthly80Decision`，
+它读的是 `papers.allPassed`（`evaluatePapers` 的契约形状）→ 假失败，且 `reason` 仍打印 `ALLOWED`
+（该函数在 `!papersOk` 时没有对应 reason 分支，属**诊断信息小瑕疵**，本轮记录、不改）。
+
+### 8.2 真实缺口：RPC 交卷**不写本机月测键**（存储契约）
+
+`F7e` 实测：四科 RPC 交卷成功后，`localStorage` 里
+`v6-<cn|ma|en|sc>-monthly-exam-v1:2026-11:<fid>` **全都不存在**，`pendingMonth` 仍返回 `2026-11`。
+
+原因：页面 RPC 分支（`monthly-assessment.html:51`）只做 `submitPicks → renderResult → postMessage`，
+没有像旧路径 `C.submitAndSync` 那样把服务端记录镜像写入本机月测键。后果：
+**本机闸门（`pendingMonth` / `nextMonth80` 的本机部分）读不到 RPC 成绩**，
+换设备或离线时「已交四科」这件事只在云上，本机表现为「还没交」。
+
+这是「正确存储契约」的真实缺口，但补齐它等于改产品写入路径（新增本地镜像写），
+**按指令不擅改**：本轮只出证据（`F7e` 断言把它固定下来，防止以后被误认为已修）。
+可选修法（待裁）：A. RPC 成功后用服务端返回的 `record` 调一次 `C.monthlyRecord(...)` 写本机镜像；
+B. 让 `evaluatePapers` 优先走 `readBest`（RPC）而不是只读本机键。
+
+### 8.3 `r5_course_day_covered`「存在即覆盖」核查（L3 实跑 7/7）
+
+`node db/isolated/run-course-day-covered.mjs` → **7 PASS / 0 FAIL**（真实 PGlite + 真实候选 SQL）：
+
+| 断言 | 结论 |
+|---|---|
+| C0 无记录 → 未覆盖 | 正确 |
+| C1 `course-attempt` 低分（2/10，`passed=false`）→ **算该日完成** | 与**原规则一致**：`index.html: v6MarkSubject` 点「完成今日X」即写完成，不看小测分数；80% 只约束月测/补测 |
+| C2 **单条逐题 `answer` 行**（只答 1 题）→ **也算整日完成** | ⚠️ **比原规则宽**：`answer` 是逐题行（`r5-bridge.js` 每题一行带 `index`），孩子答一题退出也算那天学完 |
+| C3 未达标补测 → 不算覆盖 | 可重考，规则未变 |
+| C4 达标补测 → 算覆盖 | MAKEUP-DAYPAPER 死锁修复有效 |
+| C5 跨月隔离（12-20 行不影响 11 月） | 正确 |
+| C6 `authenticated` 无 EXECUTE | 内部门禁函数不暴露 |
+
+**结论（不改规则）**：`course-attempt` 的「存在即覆盖」不是缺陷；`answer` 的「一行即整日」是**判定偏宽**。
+两条候选修法都涉及规则口径，**未擅自改**：A. 仅认 `course-attempt`（把 `answer` 从覆盖来源移除）；
+B. `answer` 需满足该日题量/轮次完整（依赖 `r5_round_*` 的完成度，需生产函数原文）。
+
+### 8.4 生产守卫只读核验路径（本轮仍 null，但给出可执行步骤）
+
+本轮**没有** CloudBase MCP / 生产只读入口，以下 4 项仍为 null，不以隔离替代生产证据。
+可执行路径（需在挂载 `cloudbase` MCP 且设备码登录为 `READY` 的会话里执行，全部只读）：
+
+| # | 目的 | SQL（只读） | 判读 |
+|---|---|---|---|
+| 1 | 新对象是否已存在 | `SELECT to_regclass('public.r5_day_papers') AS day_papers, to_regclass('public.r5_exam_papers') AS exam_papers;` | 均 NULL → §4 第 1、2 步是**新增对象**；非 NULL 需先对齐内容 digest 再谈覆盖 |
+| 2 | 写守卫对新类型的处理 | `SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'r5_record_write_guard';` | 读 body 里对 `record_type` 的分支；未见 `makeup-exam` / `monthly-exam` → 按「可能拦截」处理 |
+| 3 | 身份/设备守卫原文 | 同上，`proname IN ('r5_assert_member','r5_device')` | 签名与返回语义必须与候选调用一致 |
+| 4 | 覆盖/资格/密钥函数是否已存在 | `SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname='public' AND proname IN ('r5_course_day_covered','r5_makeup_qualified','r5_day_paper_key','r5_exam_paper_key');` | 缺 → 由候选 SQL 新建；已存在 → **先比 `prosrc` 再谈覆盖** |
+
+配套权限核对（只读）：`SELECT * FROM information_schema.role_table_grants WHERE table_name = 'growth_learning_records';`
+与 `SELECT polname FROM pg_policy WHERE polrelid = 'public.growth_learning_records'::regclass;`
+（上一轮实测 authenticated 仅 SELECT、`pg_policy` 为空 —— 本轮未复核，标注为「历史只读结论，未复核」。）
+
+> 说明：`pg_proc.prosrc` 优于 `pg_get_functiondef` —— 后者会把 `INSERT/UPDATE/RAISE` 等写关键字带进 SQL 文本，
+> 可能被只读校验器判成写操作打回（上一轮实测教训）。

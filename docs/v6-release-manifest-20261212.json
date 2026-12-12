@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build-release-manifest.mjs",
   "base_ref": "main",
-  "head": "91e3df2e76c37a1d4bdea3432a6b9651d22a2f92",
+  "head": "fff6e670083ff7ec1fef09287eb49c53cf3505e6",
   "scope_note": "增量清单 = 运行时 import 闭包 ∩ 相对 main 的改动；db/isolated、tests、docs、tools、evidence 不入发布",
   "incremental_files": [
     {
