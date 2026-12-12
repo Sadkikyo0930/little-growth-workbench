@@ -94,6 +94,15 @@ function finish(){
  else {
   try{const key='v6-english-monthly-exam-v1';const prior=JSON.parse(localStorage.getItem(key)||'[]');const record={date:new Date().toISOString(),month:'2026-11',score,total:questions.length,correct:total,sections:Object.fromEntries(Object.keys(sections).map(t=>[t,{correct:answers.filter(a=>a.section===t&&a.correct).length,total:answers.filter(a=>a.section===t).length}])),answers};prior.push(record);localStorage.setItem(key,JSON.stringify(prior));
    try{if(window.V6CourseAttempt){const trace=answers.map((a,i)=>({index:i,choice:(a&&a.selected!==undefined)?a.selected:null,correct:!!(a&&a.correct===true)}));window.V6CourseAttempt.finish({subject:'英语',lesson:0,learningDay:Number(new URLSearchParams(location.search).get('learningDay'))||0,assessmentOnly:true,score:total,total:questions.length,at:record.date,answers:trace,source:'english-monthly-assessment'})}}catch(e){}
+   if(globalThis.__V6_ASSESSMENT_RPC__===true&&globalThis.__V6_ASSESSMENT_RPC_PAGE__){
+     const rpcfid=localStorage.getItem('v6-family-id')||null;
+     const rpcdev=localStorage.getItem('v6-device-id')||globalThis.__V6_DEVICE_ID__||'';
+     const rpcpicks=answers.map(a=>(a&&a.selected!==undefined)?a.selected:-1);
+     globalThis.__V6_ASSESSMENT_RPC_PAGE__.submitPicks({familyId:rpcfid,deviceId:rpcdev,month:'2026-11',subject:'en',paper:{questions},picks:rpcpicks,kind:'monthly'})
+       .then(r=>{const el2=$('saveStatus');if(!el2)return;
+         el2.textContent+=r.ok?(' 云端已保存（服务端算分：'+r.record.score+' 分，答对 '+r.record.correct+'/'+r.record.total+'）'):(' 云端未保存：'+(r.message||r.status));})
+       .catch(e=>{const el2=$('saveStatus');if(el2)el2.textContent+=' 云端提交失败，成绩未保存：'+String(e&&e.message||e);});
+   }
    // REVIEW-M 7513762717：英语与语/数/科统一写入 core 月测记录（v6-en-monthly-exam-v1:月份:家庭），
    // 使 hub「四科月底卷是否全部交卷」可真实核验；仍调用真实 core 的 scorePaper/submitAndSync（与其它三科同一函数）。
    // 旧 v6-english-monthly-exam-v1 原样保留，不迁移、不清洗、不覆盖学习记录；阈值/80%/最佳覆盖全部不改。
@@ -114,6 +123,10 @@ function finish(){
  }
 }
 $('modeLabel').textContent=preview?'家长验收预览 · 不保存分数':'正式月末测评 · 保存本设备成绩';
+window.addEventListener('load',function(){if(globalThis.__V6_ASSESSMENT_RPC__!==true)return;
+ const p2=globalThis.__V6_ASSESSMENT_RPC_PAGE__;if(!p2)return;
+ const rf=localStorage.getItem('v6-family-id')||null;if(!rf)return;
+ p2.restoreLine({familyId:rf,month:'2026-11',subject:'en'}).then(function(l){if(l){const m=$('modeLabel');if(m)m.textContent+=l;}}).catch(function(){});});
 $('start').onclick=()=>{
  // REVIEW-M: 与语/数/科统一入口。未获 ALLOWED（含 PENDING/fail-closed/COURSE_NOT_COMPLETE/
  // NOT_ASSESSMENT_DAY/FAMILY_ID_REQUIRED）一律不得开始作答，避免绕过「课程全部完成」限制。
@@ -130,6 +143,7 @@ $('next').onclick=()=>{if(answers.length!==index+1)return;if(index===19)finish()
 $('retry').onclick=()=>{index=0;answers=[];view('welcome')};
 })();
 </script><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./course-attempt.js?v=20261127-four-score-v1"></script>
+<script type="module" src="./r5/assessment-page-rpc.mjs"></script>
 <script type="module">
 // REVIEW-M 7513762717（2026-12-08T10:18:20Z）：英语原卷「直接 URL 锁定」。
 // 本页与语/数/科用同一个 paperEntryDecision，不再有任何科目特例旁路：

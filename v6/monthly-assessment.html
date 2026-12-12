@@ -4,6 +4,7 @@
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
 <script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./v6-voice.js"></script><script src="./v6-monthly-audio.js"></script>
 <script src="./v6-family-boot.js"></script>
+<script type="module" src="./r5/assessment-page-rpc.mjs"></script>
 <script>(function(){'use strict';
 const q=new URLSearchParams(location.search),subject=q.get('subject')||'cn',preview=q.get('preview')==='1';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment;
@@ -33,6 +34,7 @@ document.getElementById('mode').textContent=(preview?'家长预览：不保存�
  const t=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId:fid,month:'2026-11'});
  C.restoreAndRender(t,localStorage,fid,'2026-11').then(r=>{if(r.ok&&r.restored>0)document.getElementById('mode').textContent+='（已从隔离网关恢复 '+r.restored+' 条）';});
 })();
+window.addEventListener('load',function(){if(globalThis.__V6_ASSESSMENT_RPC__!==true)return;const p2=globalThis.__V6_ASSESSMENT_RPC_PAGE__;if(!p2)return;const rf=localStorage.getItem('v6-family-id')||null;if(!rf)return;p2.restoreLine({familyId:rf,month:D.month,subject:subject}).then(function(l){if(l){document.getElementById('mode').textContent+=l;}}).catch(function(){});});
 const host=document.getElementById('paper');let picks=paper.questions.map(()=>-1),done=false;
 paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
 const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point;box.append(meta);
@@ -46,6 +48,7 @@ const submit=document.createElement('button');submit.className='primary';submit.
 window.__V6_INIT_READY__=false;
 submit.onclick=()=>{
  if(picks.some(x=>x<0)){alert('还有题目未作答');return}
+if(globalThis.__V6_ASSESSMENT_RPC__===true&&globalThis.__V6_ASSESSMENT_RPC_PAGE__){done=true;submit.disabled=true;V6MonthlyAudio.stop();const rpcfid=localStorage.getItem('v6-family-id')||familyId;const rpcdev=localStorage.getItem('v6-device-id')||globalThis.__V6_DEVICE_ID__||'';globalThis.__V6_ASSESSMENT_RPC_PAGE__.submitPicks({familyId:rpcfid,deviceId:rpcdev,month:D.month,subject,paper,picks,kind:'monthly'}).then(function(r){globalThis.__V6_ASSESSMENT_RPC_PAGE__.renderResult({doc:document,resultEl:document.getElementById('result'),r:r,paper:paper,picks:picks});if(window.parent!==window){window.parent.postMessage({type:'v6-monthly-assessment-complete',version:1,subject:subject,record:(r&&r.record)||null,preview:preview,authority:'server'},location.origin);}document.getElementById('result').scrollIntoView({behavior:'smooth'});}).catch(function(e){const out=document.getElementById('result');out.hidden=false;out.textContent='云端提交失败，成绩未保存：'+String(e&&e.message||e);});return}
  if(!preview && window.__V6_INIT_READY__!==true){
    const out=document.getElementById('result');out.hidden=false;
    out.textContent='流程模块未就绪或初始化失败，交卷被拒绝（不回退旧逻辑）；请稍后重试。';return;
