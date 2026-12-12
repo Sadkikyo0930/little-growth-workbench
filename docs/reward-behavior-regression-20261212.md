@@ -129,3 +129,20 @@ node --test tests/reward-hook-behavior.test.mjs     # 58/58
 node --test tests/*.test.mjs                        # 292 / 287 过 / 5 失败
 git diff --stat 0b61e4a..HEAD -- v6/                # 运行时文件：本轮应为空
 ```
+
+---
+
+## 7. 同类腐烂风险清单（当前**通过**，但和旧文件是同一类写法）
+
+本轮顺手扫了全仓库仍用「源码字面量 `includes()/indexOf()`」当断言的测试文件（4 个，全部通过）：
+
+| 文件 | 行数 | 钉住的字面量（样本） | 断一次就会怎样 |
+|---|---|---|---|
+| `tests/sw-assessment-client-precache.test.mjs` | 37 | `indexOf('const CORE_FILES=[')`、`indexOf('const freshSync` | `sw.js` 只要被格式化（`const CORE_FILES = [` 加空格）就假失败——**恰是本轮要保护的预缓存清单** |
+| `tests/cloud-day-alignment.test.mjs` | 82 | `indexOf('const CLOUD_BRIDGE_STATUS =` | 变量改名/换行即假失败，而它守的是跨日对齐 |
+| `tests/garage-thumbnail-priority.test.mjs` | 22 | `includes('if (art.thumb && (thumbById[p.vehicle_id` | 缩进/条件重排即假失败，守的是车库缩略图优先级 |
+| `tests/monthly-flow-reviewg.test.mjs` | 124 | `includes('export function `、`includes('type="module"` | 只要文件仍是模块就恒真，**等于没断言** |
+
+两类问题相反：前三个**太脆**（改格式就红，久了就被当成噪音忽略），第四个**太空**（恒真）。
+建议按本轮同一手法逐个换成行为或结构化断言（结构化 = 解析而不是拼字符串），
+**本轮不动**：它们当前全绿，一轮内改 4 个通过中的测试会把「本轮到底改了什么」搅浑。
