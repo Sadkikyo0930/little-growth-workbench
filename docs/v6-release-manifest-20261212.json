@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build-release-manifest.mjs",
   "base_ref": "main",
-  "head": "fff6e670083ff7ec1fef09287eb49c53cf3505e6",
+  "head": "0bd5a52ee03ba1d2b0be4df0b171debfe61bab14",
   "scope_note": "增量清单 = 运行时 import 闭包 ∩ 相对 main 的改动；db/isolated、tests、docs、tools、evidence 不入发布",
   "incremental_files": [
     {
@@ -56,8 +56,8 @@
     },
     {
       "path": "v6/monthly-assessment-hub.html",
-      "bytes": 17460,
-      "sha256": "a0628cc07b31a6f16294c8bf95910f784b3deb309b19bf9f5aef9b1850031475"
+      "bytes": 18639,
+      "sha256": "694f5547794b0d16ed7c3714c2b86e4d02cac94b87c11594a7bfd22c9ca3c301"
     },
     {
       "path": "v6/monthly-assessment.html",
@@ -96,8 +96,8 @@
     },
     {
       "path": "v6/r5/assessment-page-rpc.mjs",
-      "bytes": 12608,
-      "sha256": "4600d8a58cd2fbf016c985788b18c7637200833cfcec4086cf8c99f238574997"
+      "bytes": 15882,
+      "sha256": "c2a76700f457f38e43ab132c4849999f2d6a9bcd309eab5a595533241052a4bb"
     },
     {
       "path": "v6/r5/fragment-client.mjs",
@@ -108,6 +108,11 @@
       "path": "v6/r5/makeup-records-client.mjs",
       "bytes": 19338,
       "sha256": "648663fdf9dcf8956bd4677b6d587f32de1e7a3ff4705b7bfc48f7faf3f11221"
+    },
+    {
+      "path": "v6/r5/monthly-best-mirror.mjs",
+      "bytes": 10467,
+      "sha256": "25ce55df733185a206ee35b9b6c137a506ad744e7d6d60d26e34f5deb5de0287"
     },
     {
       "path": "v6/r5/monthly-records-client.mjs",
@@ -141,8 +146,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8373,
-      "sha256": "39881d55113e6e4f9d415d26f9e0921557e0830e0461097fe2d414b955e77b30"
+      "bytes": 8617,
+      "sha256": "880b1b314d09349642c38a533fb7a73285774a4bdd1e36a7184fb780099d0fa1"
     },
     {
       "path": "v6/v6-family-boot.js",
@@ -170,8 +175,8 @@
       "sha256": "e2fc73f24accbecabeef3775adc2013723663370327bdef8908ec75a0202cd4f"
     }
   ],
-  "incremental_bytes": 1639040,
-  "runtime_closure_count": 68,
+  "incremental_bytes": 1654204,
+  "runtime_closure_count": 69,
   "runtime_closure": [
     {
       "path": "v6/app-icon.svg",
@@ -305,8 +310,8 @@
     },
     {
       "path": "v6/monthly-assessment-hub.html",
-      "bytes": 17460,
-      "sha256": "a0628cc07b31a6f16294c8bf95910f784b3deb309b19bf9f5aef9b1850031475"
+      "bytes": 18639,
+      "sha256": "694f5547794b0d16ed7c3714c2b86e4d02cac94b87c11594a7bfd22c9ca3c301"
     },
     {
       "path": "v6/monthly-assessment.html",
@@ -360,8 +365,8 @@
     },
     {
       "path": "v6/r5/assessment-page-rpc.mjs",
-      "bytes": 12608,
-      "sha256": "4600d8a58cd2fbf016c985788b18c7637200833cfcec4086cf8c99f238574997"
+      "bytes": 15882,
+      "sha256": "c2a76700f457f38e43ab132c4849999f2d6a9bcd309eab5a595533241052a4bb"
     },
     {
       "path": "v6/r5/attempt-recovery.mjs",
@@ -412,6 +417,11 @@
       "path": "v6/r5/member-fragments.mjs",
       "bytes": 8746,
       "sha256": "884ab14c5fc8c1c4cb1c5abbaa794cd8adad1211aff1683a0943583d448fb9d4"
+    },
+    {
+      "path": "v6/r5/monthly-best-mirror.mjs",
+      "bytes": 10467,
+      "sha256": "25ce55df733185a206ee35b9b6c137a506ad744e7d6d60d26e34f5deb5de0287"
     },
     {
       "path": "v6/r5/monthly-records-client.mjs",
@@ -470,8 +480,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8373,
-      "sha256": "39881d55113e6e4f9d415d26f9e0921557e0830e0461097fe2d414b955e77b30"
+      "bytes": 8617,
+      "sha256": "880b1b314d09349642c38a533fb7a73285774a4bdd1e36a7184fb780099d0fa1"
     },
     {
       "path": "v6/v6-assessment-clean.jpg",
