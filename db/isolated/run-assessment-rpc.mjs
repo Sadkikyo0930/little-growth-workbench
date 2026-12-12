@@ -172,7 +172,8 @@ try {
       (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
     SELECT 'v6a-ev-'||p.month||'-'||p.subject||'-'||p.day, '${FAMILY}', 'course-attempt',
            p.subject, NULL,
-           jsonb_build_object('date', p.month||'-'||lpad(p.day::text,2,'0'), 'subject', p.subject),
+           jsonb_build_object('date', p.month||'-'||lpad(p.day::text,2,'0'), 'subject', p.subject,
+                              'correct', 6, 'total', 10, 'attempt_id', 'fixture-'||p.subject||'-'||p.day),
            '${MOM}'
       FROM public.r5_course_month_plan p
      WHERE p.month = '${PMONTH}';
@@ -184,7 +185,8 @@ try {
     INSERT INTO public.growth_learning_records
       (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
     SELECT 'v6a-ev-2026-10-ma-'||d, '${FAMILY}', 'course-attempt', 'ma', NULL,
-           jsonb_build_object('date','2026-10-'||lpad(d::text,2,'0'),'subject','ma'), '${MOM}'
+           jsonb_build_object('date','2026-10-'||lpad(d::text,2,'0'),'subject','ma',
+                              'correct', 6, 'total', 10, 'attempt_id', 'fixture-10-ma-'||d), '${MOM}'
       FROM generate_series(1,5) d;
   `);
   const smallKey = [0, 1, 2, 0, 1].map((answer, i) => ({
@@ -326,7 +328,7 @@ try {
   await db.exec(`INSERT INTO public.growth_learning_records
     (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
     VALUES ('v6a-ev-2026-11-ma-10','${FAMILY}','course-attempt','ma',NULL,
-            '{"date":"2026-11-10","subject":"ma"}'::jsonb,'${MOM}')`);
+            '{"date":"2026-11-10","subject":"ma","correct":6,"total":10,"attempt_id":"fixture-11-ma-10"}'::jsonb,'${MOM}')`);
   await role('authenticated');
   r = await callRpc([FAMILY, DEV, PAPER, 'ma', 'monthly', null, JSON.stringify(A20_FULL)]);
   ok('U15b', '补回该日课后恢复合格（RECORDED / ALREADY_RECORDED）',
@@ -397,7 +399,7 @@ try {
   await db.exec(`INSERT INTO public.growth_learning_records
     (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
     VALUES ('v6a-ev-2026-11-ma-12','${FAMILY}','course-attempt','ma',NULL,
-            '{"date":"2026-11-12","subject":"ma"}'::jsonb,'${MOM}')
+            '{"date":"2026-11-12","subject":"ma","correct":6,"total":10,"attempt_id":"fixture-11-ma-12"}'::jsonb,'${MOM}')
     ON CONFLICT (record_id) DO NOTHING`);
   await role('authenticated');
   const keyMa12 = await getDayKey(paperDay(12), 'ma');

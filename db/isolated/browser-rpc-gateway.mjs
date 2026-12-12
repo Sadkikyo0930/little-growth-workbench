@@ -136,7 +136,8 @@ try {
       (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
     SELECT 'v6a-ev-'||f.family||'-'||p.subject||'-'||p.day, f.family, 'course-attempt',
            p.subject, NULL,
-           jsonb_build_object('date', p.month||'-'||lpad(p.day::text,2,'0'), 'subject', p.subject),
+           jsonb_build_object('date', p.month||'-'||lpad(p.day::text,2,'0'), 'subject', p.subject,
+                              'correct', 6, 'total', 10, 'attempt_id', 'fixture-'||p.subject||'-'||p.day),
            f.parent
       FROM public.r5_course_month_plan p
       CROSS JOIN (VALUES ('${FAM_A}','${PARENT_A}'), ('${FAM_B}','${PARENT_B}')) AS f(family, parent)
@@ -215,7 +216,7 @@ function serveStatic(res, filePath) {
   // 因为页面模块 `v6/r5/assessment-page-rpc.mjs` 已改为「零内置身份」，
   // 正式包里不含 `isolated:<family>` 这类测试令牌 —— 身份只属于本隔离网关。
   if (rel === 'v6/monthly-assessment.html' || rel === 'v6/english-monthly-assessment.html'
-      || rel === 'v6/makeup-assessment.html') {
+      || rel === 'v6/makeup-assessment.html' || rel === 'v6/monthly-assessment-hub.html') {
     const src = data.toString('utf8');
     const inject = `<script>globalThis.__V6_ASSESSMENT_RPC__=true;globalThis.__V6_ASSESSMENT_RPC_BASE__='http://127.0.0.1:${serverPort}/isolated-r5/v1/rdb/rest';`
       + `globalThis.__V6_R5_TOKEN__=function(fid){return fid?'isolated:'+String(fid):null;};</script>`;
