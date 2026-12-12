@@ -1,0 +1,600 @@
+{
+ "schedule_version": "2026-11-04",
+ "schedule_counts": {
+  "英语": 17,
+  "科学": 9,
+  "语文": 17,
+  "数学": 17
+ },
+ "papers": 43,
+ "registry_totals": {
+  "papers": 43,
+  "items": 125,
+  "by_subject": {
+   "sc": 9,
+   "cn": 17,
+   "ma": 17
+  }
+ },
+ "checks": [
+  {
+   "id": "COV-cn",
+   "desc": "语文 排课 17 天 / 日卷 17 卷，逐日一一对应",
+   "ok": true,
+   "extra": {
+    "want": [
+     2,
+     4,
+     6,
+     7,
+     9,
+     11,
+     13,
+     14,
+     16,
+     18,
+     20,
+     21,
+     23,
+     25,
+     27,
+     28,
+     30
+    ],
+    "got": [
+     2,
+     4,
+     6,
+     7,
+     9,
+     11,
+     13,
+     14,
+     16,
+     18,
+     20,
+     21,
+     23,
+     25,
+     27,
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "COV-ma",
+   "desc": "数学 排课 17 天 / 日卷 17 卷，逐日一一对应",
+   "ok": true,
+   "extra": {
+    "want": [
+     2,
+     3,
+     5,
+     6,
+     9,
+     10,
+     12,
+     13,
+     16,
+     17,
+     19,
+     20,
+     23,
+     24,
+     26,
+     27,
+     30
+    ],
+    "got": [
+     2,
+     3,
+     5,
+     6,
+     9,
+     10,
+     12,
+     13,
+     16,
+     17,
+     19,
+     20,
+     23,
+     24,
+     26,
+     27,
+     30
+    ]
+   }
+  },
+  {
+   "id": "COV-sc",
+   "desc": "科学 排课 9 天 / 日卷 9 卷，逐日一一对应",
+   "ok": true,
+   "extra": {
+    "want": [
+     1,
+     5,
+     8,
+     12,
+     15,
+     19,
+     22,
+     26,
+     29
+    ],
+    "got": [
+     1,
+     5,
+     8,
+     12,
+     15,
+     19,
+     22,
+     26,
+     29
+    ]
+   }
+  },
+  {
+   "id": "COV-en",
+   "desc": "英语 17 天不生成日卷（policy: 走原测评路径），且注册表里确实为零",
+   "ok": true,
+   "extra": {
+    "enDays": 17
+   }
+  },
+  {
+   "id": "COV-total",
+   "desc": "排课表总和 = 30 天 × 2 科 = 60 科次，且四科各有排课",
+   "ok": true,
+   "extra": {
+    "英语": 17,
+    "科学": 9,
+    "语文": 17,
+    "数学": 17
+   }
+  },
+  {
+   "id": "CN-2",
+   "desc": "语文 day 2（chinese-classroom.js）课上 2 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-classroom.js",
+    "kind": "story",
+    "base": 2,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-4",
+   "desc": "语文 day 4（chinese-day2-day3-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day2-day3-preview.html",
+    "kind": "flat2",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-6",
+   "desc": "语文 day 6（chinese-day2-day3-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day2-day3-preview.html",
+    "kind": "flat3",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-7",
+   "desc": "语文 day 7（chinese-day4-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day4-preview.html",
+    "kind": "qs",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-9",
+   "desc": "语文 day 9（chinese-day5-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day5-preview.html",
+    "kind": "qs",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-11",
+   "desc": "语文 day 11（chinese-day6-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day6-preview.html",
+    "kind": "quiz",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-13",
+   "desc": "语文 day 13（chinese-day7-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day7-preview.html",
+    "kind": "questions",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-14",
+   "desc": "语文 day 14（chinese-day8-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day8-preview.html",
+    "kind": "questions",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-16",
+   "desc": "语文 day 16（chinese-day9-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day9-preview.html",
+    "kind": "questions",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-18",
+   "desc": "语文 day 18（chinese-day10-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day10-preview.html",
+    "kind": "questions",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-20",
+   "desc": "语文 day 20（chinese-day11-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day11-preview.html",
+    "kind": "questions",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-21",
+   "desc": "语文 day 21（chinese-day12-preview.html）课上 3 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day12-preview.html",
+    "kind": "questions",
+    "base": 3,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-23",
+   "desc": "语文 day 23（chinese-day13-preview.html）课上 4 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day13-preview.html",
+    "kind": "questions",
+    "base": 4,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-25",
+   "desc": "语文 day 25（chinese-day14-preview.html）课上 4 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day14-preview.html",
+    "kind": "data",
+    "base": 4,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-27",
+   "desc": "语文 day 27（chinese-day15-preview.html）课上 4 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day15-preview.html",
+    "kind": "data",
+    "base": 4,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-28",
+   "desc": "语文 day 28（chinese-day16-preview.html）课上 4 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day16-preview.html",
+    "kind": "data",
+    "base": 4,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-30",
+   "desc": "语文 day 30（chinese-day17-preview.html）课上 4 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "ok": true,
+   "extra": {
+    "file": "chinese-day17-preview.html",
+    "kind": "qs",
+    "base": 4,
+    "total": 10,
+    "uniq": 10
+   }
+  },
+  {
+   "id": "CN-SRC",
+   "desc": "语文日卷题干 = 当天课件题（补测考的确实是那天课上的题）",
+   "ok": false,
+   "extra": {
+    "fromCourseware": 10,
+    "fromMonthOnly": 4,
+    "partial": 3,
+    "total": 17,
+    "rows": [
+     {
+      "day": 2,
+      "paper_items": 4,
+      "monthly": 4,
+      "supplement": 0,
+      "overlap": 1,
+      "kind": "PARTIAL"
+     },
+     {
+      "day": 4,
+      "paper_items": 4,
+      "monthly": 4,
+      "supplement": 0,
+      "overlap": 1,
+      "kind": "PARTIAL"
+     },
+     {
+      "day": 6,
+      "paper_items": 3,
+      "monthly": 3,
+      "supplement": 0,
+      "overlap": 1,
+      "kind": "PARTIAL"
+     },
+     {
+      "day": 7,
+      "paper_items": 2,
+      "monthly": 2,
+      "supplement": 0,
+      "overlap": 0,
+      "kind": "MONTH_ONLY"
+     },
+     {
+      "day": 9,
+      "paper_items": 2,
+      "monthly": 2,
+      "supplement": 0,
+      "overlap": 0,
+      "kind": "MONTH_ONLY"
+     },
+     {
+      "day": 11,
+      "paper_items": 3,
+      "monthly": 3,
+      "supplement": 0,
+      "overlap": 0,
+      "kind": "MONTH_ONLY"
+     },
+     {
+      "day": 13,
+      "paper_items": 2,
+      "monthly": 2,
+      "supplement": 0,
+      "overlap": 0,
+      "kind": "MONTH_ONLY"
+     },
+     {
+      "day": 14,
+      "paper_items": 7,
+      "monthly": 0,
+      "supplement": 7,
+      "overlap": 7,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 16,
+      "paper_items": 7,
+      "monthly": 0,
+      "supplement": 7,
+      "overlap": 7,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 18,
+      "paper_items": 7,
+      "monthly": 0,
+      "supplement": 7,
+      "overlap": 7,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 20,
+      "paper_items": 7,
+      "monthly": 0,
+      "supplement": 7,
+      "overlap": 7,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 21,
+      "paper_items": 7,
+      "monthly": 0,
+      "supplement": 7,
+      "overlap": 7,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 23,
+      "paper_items": 6,
+      "monthly": 0,
+      "supplement": 6,
+      "overlap": 6,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 25,
+      "paper_items": 6,
+      "monthly": 0,
+      "supplement": 6,
+      "overlap": 6,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 27,
+      "paper_items": 6,
+      "monthly": 0,
+      "supplement": 6,
+      "overlap": 6,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 28,
+      "paper_items": 6,
+      "monthly": 0,
+      "supplement": 6,
+      "overlap": 6,
+      "kind": "COURSEWARE"
+     },
+     {
+      "day": 30,
+      "paper_items": 6,
+      "monthly": 0,
+      "supplement": 6,
+      "overlap": 6,
+      "kind": "COURSEWARE"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CN-LEN",
+   "desc": "语文日卷题量 = 课上 10 题",
+   "ok": false,
+   "extra": {
+    "lens": [
+     [
+      2,
+      4
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      7,
+      2
+     ],
+     [
+      9,
+      2
+     ],
+     [
+      11,
+      3
+     ],
+     [
+      13,
+      2
+     ],
+     [
+      14,
+      7
+     ],
+     [
+      16,
+      7
+     ],
+     [
+      18,
+      7
+     ],
+     [
+      20,
+      7
+     ],
+     [
+      21,
+      7
+     ],
+     [
+      23,
+      6
+     ],
+     [
+      25,
+      6
+     ],
+     [
+      27,
+      6
+     ],
+     [
+      28,
+      6
+     ],
+     [
+      30,
+      6
+     ]
+    ]
+   }
+  }
+ ],
+ "pass": 22,
+ "fails": [
+  "CN-SRC",
+  "CN-LEN"
+ ],
+ "run_note": "node db/isolated/run-subject-coverage-audit.mjs --json（只读审计，不写库、不改产品文件）",
+ "findings_detail": {
+  "CN-SRC": "语文日卷题干是否为当天课件题；day2/4/6 仅 1 题意外重叠（判 PARTIAL），day7/9/11/13 零重叠（MONTH_ONLY）",
+  "CN-LEN": "语文日卷题量 2-7 题，当天课件 10 题",
+  "gate_impact": "passed = correct*100 >= total*80（整数比较）：total=2 时须全对，total=3 时须 3/3，total=4 时须 4/4"
+ }
+}
