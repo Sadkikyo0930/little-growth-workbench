@@ -55,7 +55,10 @@ for (const p of papers) paperOf.set(p.subject + '|' + p.day, p);
 /* ---------- 3. 语文课件运行时 10 题 ---------- */
 const CODE = { 语文: 'cn', 数学: 'ma', 科学: 'sc', 英语: 'en' };
 const CN_SPECS = new Map([
-  [2, ['chinese-classroom.js', 'story']],
+  // 第 2 天走**课件主页**（v6/index.html 的 novQuizRender），不是 iframe 页也不是 classroom 故事卡：
+  // index.html 的 `show()` 明确把第 2 天排除（`Number(novSelected)!==2`），当天由旧版 novQuizRender 出题。
+  // 运行时：NOV_STORIES[story].slice(3) 的 4 题 + additions[2] 前 (10-4) 题 = 10 题。
+  [2, ['index.html', 'novstory']],
   [4, ['chinese-day2-day3-preview.html', 'flat2']],
   [6, ['chinese-day2-day3-preview.html', 'flat3']],
   [7, ['chinese-day4-preview.html', 'qs']],
@@ -101,6 +104,16 @@ function lessonRows(day, file, kind) {
     { cwd: ROOT, encoding: 'utf8', maxBuffer: 3e6 });
   const sb = { window: { V6ChineseDailyQuestions: bank } };
   if (kind === 'story') return literal(src, 'lessons', sb)[0].slice(4).map((q) => [q[0], q.slice(1), 0]);
+  if (kind === 'novstory') {
+    const stories = literal(src, 'NOV_STORIES', sb);
+    const plan = literal(src, 'NOV_PLAN', sb);
+    const p = plan.find((x) => Number(x && x.day) === 2);
+    if (!p || !Number.isInteger(Number(p.story))) throw new Error('DAY2_PLAN_MISSING');
+    return stories[Number(p.story)].slice(3).map((row) => {
+      const parts = String(row).split('|');
+      return [parts[0], [parts[1], parts[2], parts[3]], Number(parts[4] || 0)];
+    });
+  }
   if (kind === 'flat2' || kind === 'flat3') {
     const flat = literal(src, 'lessons', sb);
     const idx = kind === 'flat2' ? 2 : 3;
@@ -130,6 +143,20 @@ ok('COV-total', '排课表总和 = 30 天 × 2 科 = ' + days.reduce((a, d) => a
   (SCHED.counts || null));
 
 /* ---------- B. 语文「不足 10 题补足」：课上必须 10 题 ---------- */
+/**
+ * 运行时的 **当天真实 10 题**（两种页面路径口径不同，别混用）：
+ *   · 第 2 天：课件主页 novQuizRender → 基础 4 题 + additions[2] 取前 (10-4) 题；
+ *   · 其余 16 天：iframe 页 `extend(learningDay, base)` → 基础题 + additions[learningDay] **全量**。
+ */
+function runtimeRows(d, base) {
+  const add = (bank.additions || {})[d] || [];
+  if (d === 2) {
+    const pad = Math.max(0, 10 - base.length);
+    return base.concat(add.slice(0, pad).map((r) => [r[0], r[1].map(String), Number(r[2])]));
+  }
+  return base.concat(add.map((r) => [r[0], r[1].map(String), Number(r[2])]));
+}
+
 const cnDays = [...(subjectDays.get('语文') || [])].sort((a, b) => a - b);
 const lessonSets = new Map();
 for (const d of cnDays) {
@@ -137,7 +164,7 @@ for (const d of cnDays) {
   if (!spec) { ok('CN-' + d, '语文 day ' + d + ' 有课件映射', false, { spec: null }); continue; }
   const [file, kind] = spec;
   const rows = lessonRows(d, file, kind);
-  const all = bank.extend(d, rows);
+  const all = runtimeRows(d, rows);
   lessonSets.set(d, all);
   const uniq = new Set(all.map((q) => norm(q[0])));
   ok('CN-' + d, '语文 day ' + d + '（' + file + '）课上 ' + rows.length + ' → 补足后 ' + all.length + ' 题，题干不重复、每题 3 选项且答案合法',
@@ -146,7 +173,20 @@ for (const d of cnDays) {
     { file, kind, base: rows.length, total: all.length, uniq: uniq.size });
 }
 
-/* ---------- B2. 语文：日卷题干 vs 课上题干（按生成器真实取题口径） ---------- */
+/* ---------- B2. 语文：日卷（注册表真实产物）vs 当天课件 10 题 ---------- */
+/**
+ * SUPERVISOR-1921 `7650656741` ① 已批准修 D1/D2。本段的判定口径改成：
+ *   「注册表里 cn 日卷的题干序列」必须与「课件运行时那 10 题」**逐题相同**。
+ * 两侧实现**互相独立**：
+ *   · 左：tools/cn-courseware-day-questions.mjs（生成器用的取题器，直接跑真实课件源码）；
+ *   · 右：本文件的 lessonRows + runtimeRows（自带的取题实现 + 基线 blob）。
+ * 同时保留**旧管线（monthly + supplement）**的对照统计，作为 A/B 证据：它答的是
+ *   「修之前那天日卷上有几题、和课上重合几题」，只做记录，不参与 PASS 判定。
+ */
+const { pathToFileURL } = await import('node:url');
+const { buildCoursewareDayQuestions } = await import(pathToFileURL(path.join(ROOT, 'tools/cn-courseware-day-questions.mjs')).href);
+const cwPaper = buildCoursewareDayQuestions({ days: cnDays, schedule: SCHED });
+
 const maCtx = { window: {} };
 vm.runInNewContext(readFileSync(path.join(ROOT, 'v6/monthly-assessment-data.js'), 'utf8'), maCtx);
 const MAD = Object.values(maCtx.window)[0];
@@ -155,36 +195,38 @@ const supCtx = { window: {} };
 vm.runInNewContext(readFileSync(path.join(ROOT, 'v6/cn-daily-supplement.js'), 'utf8'), supCtx);
 const SUP = Object.values(supCtx.window)[0];
 
-/** 与 tools/build-day-paper-registry.mjs 同口径：monthly(q.day==d) 再叠加 supplement[d] */
-function paperPromptsCn(d) {
+/** 旧管线（修之前）：monthly(q.day==d) 再叠加 supplement[d] —— 仅用于 A/B 对照 */
+function legacyPaperPromptsCn(d) {
   const a = maCn.filter((q) => Number(q.day) === d).map((q) => q.q);
   const b = (((SUP.days || {})[d] || {}).questions || []).map((q) => q.q);
   return { monthly: a, supplement: b, all: a.concat(b) };
 }
 
-let fromCourseware = 0, fromMonthOnly = 0, zeroOverlap = 0;
+let exact = 0;
 const cmpRows = [];
+const legacyRows = [];
 for (const d of cnDays) {
-  const paper = paperPromptsCn(d);
+  const paper = (cwPaper.byDay.get(d) || { rows: [] }).rows;
   const lesson = lessonSets.get(d) || [];
-  const lessonNorm = new Set(lesson.map((q) => norm(q[0])));
-  const hit = paper.all.filter((q) => lessonNorm.has(norm(q))).length;
-  const kind = paper.all.length === 0 ? 'EMPTY'
-    : hit === 0 ? 'MONTH_ONLY'
-    : (paper.supplement.length && hit >= paper.supplement.length * 0.8) ? 'COURSEWARE' : 'PARTIAL';
-  if (kind === 'COURSEWARE') fromCourseware++;
-  else if (kind === 'MONTH_ONLY') fromMonthOnly++;
-  else if (kind === 'PARTIAL') zeroOverlap++;
-  cmpRows.push({ day: d, paper_items: paper.all.length, monthly: paper.monthly.length,
-    supplement: paper.supplement.length, overlap: hit, kind });
-  if (!JSON_OUT) console.log('CMP day ' + String(d).padStart(2) + '  paper=' + paper.all.length +
-    ' (monthly ' + paper.monthly.length + ' + sup ' + paper.supplement.length + ')' +
-    '  overlap=' + hit + '/' + paper.all.length + '  ' + kind);
+  const a = paper.map((r) => norm(r[0]));
+  const b = lesson.map((q) => norm(q[0]));
+  const sameOrder = a.length === b.length && a.every((x, i) => x === b[i]);
+  if (sameOrder) exact++;
+  const legacy = legacyPaperPromptsCn(d);
+  const lessonNorm = new Set(b);
+  const legacyHit = legacy.all.filter((q) => lessonNorm.has(norm(q))).length;
+  cmpRows.push({ day: d, paper_items: paper.length, lesson_items: lesson.length, same_order: sameOrder,
+    first_paper: paper.length ? paper[0][0] : null, first_lesson: lesson.length ? lesson[0][0] : null });
+  legacyRows.push({ day: d, legacy_items: legacy.all.length, legacy_overlap: legacyHit });
+  if (!JSON_OUT) console.log('CMP day ' + String(d).padStart(2) + '  registry=' + paper.length +
+    ' 课件=' + lesson.length + '  same_order=' + sameOrder +
+    '  [旧管线 ' + legacy.all.length + ' 题 / 与课上重合 ' + legacyHit + ']');
 }
-ok('CN-SRC', '语文日卷题干 = 当天课件题（补测考的确实是那天课上的题）',
-  fromCourseware === cnDays.length, { fromCourseware, fromMonthOnly, partial: zeroOverlap, total: cnDays.length, rows: cmpRows });
+ok('CN-SRC', '语文日卷题干序列 = 当天课件运行时 10 题（逐题同序，注册表即课件）',
+  exact === cnDays.length, { exact, total: cnDays.length, rows: cmpRows, legacy: legacyRows });
 ok('CN-LEN', '语文日卷题量 = 课上 10 题',
-  cmpRows.every((r) => r.paper_items === 10), { lens: cmpRows.map((r) => [r.day, r.paper_items]) });
+  cmpRows.every((r) => r.paper_items === 10 && r.lesson_items === 10),
+  { lens: cmpRows.map((r) => [r.day, r.paper_items, r.lesson_items]) });
 
 /* ---------- C. 补测卷 vs 课上题：同一批题？ ---------- */
 /* 这是本轮要回答的核心问题：孩子补 11-07 的语文课时，补测卷上的题是不是他那天课上那 10 题。 */

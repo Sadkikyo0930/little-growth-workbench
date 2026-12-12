@@ -1,4 +1,5 @@
 {
+ "generated_at": "2026-12-12T12:11:41.291Z",
  "schedule_version": "2026-11-04",
  "schedule_counts": {
   "英语": 17,
@@ -9,7 +10,7 @@
  "papers": 43,
  "registry_totals": {
   "papers": 43,
-  "items": 125,
+  "items": 210,
   "by_subject": {
    "sc": 9,
    "cn": 17,
@@ -157,12 +158,12 @@
   },
   {
    "id": "CN-2",
-   "desc": "语文 day 2（chinese-classroom.js）课上 2 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
+   "desc": "语文 day 2（index.html）课上 4 → 补足后 10 题，题干不重复、每题 3 选项且答案合法",
    "ok": true,
    "extra": {
-    "file": "chinese-classroom.js",
-    "kind": "story",
-    "base": 2,
+    "file": "index.html",
+    "kind": "novstory",
+    "base": 4,
     "total": 10,
     "uniq": 10
    }
@@ -361,149 +362,234 @@
   },
   {
    "id": "CN-SRC",
-   "desc": "语文日卷题干 = 当天课件题（补测考的确实是那天课上的题）",
-   "ok": false,
+   "desc": "语文日卷题干序列 = 当天课件运行时 10 题（逐题同序，注册表即课件）",
+   "ok": true,
    "extra": {
-    "fromCourseware": 10,
-    "fromMonthOnly": 4,
-    "partial": 3,
+    "exact": 17,
     "total": 17,
     "rows": [
      {
       "day": 2,
-      "paper_items": 4,
-      "monthly": 4,
-      "supplement": 0,
-      "overlap": 1,
-      "kind": "PARTIAL"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "水为什么慢慢变少了？",
+      "first_lesson": "水为什么慢慢变少了？"
      },
      {
       "day": 4,
-      "paper_items": 4,
-      "monthly": 4,
-      "supplement": 0,
-      "overlap": 1,
-      "kind": "PARTIAL"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "诗中远远能看到什么？",
+      "first_lesson": "诗中远远能看到什么？"
      },
      {
       "day": 6,
-      "paper_items": 3,
-      "monthly": 3,
-      "supplement": 0,
-      "overlap": 1,
-      "kind": "PARTIAL"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "“白”字的拼音含哪个韵母？",
+      "first_lesson": "“白”字的拼音含哪个韵母？"
      },
      {
       "day": 7,
-      "paper_items": 2,
-      "monthly": 2,
-      "supplement": 0,
-      "overlap": 0,
-      "kind": "MONTH_ONLY"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "小娃乘什么去采白莲？",
+      "first_lesson": "小娃乘什么去采白莲？"
      },
      {
       "day": 9,
-      "paper_items": 2,
-      "monthly": 2,
-      "supplement": 0,
-      "overlap": 0,
-      "kind": "MONTH_ONLY"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "是谁在岸边为李白送行？",
+      "first_lesson": "是谁在岸边为李白送行？"
      },
      {
       "day": 11,
-      "paper_items": 3,
-      "monthly": 3,
-      "supplement": 0,
-      "overlap": 0,
-      "kind": "MONTH_ONLY"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "《悯农》里，农民什么时候在田里劳动？",
+      "first_lesson": "《悯农》里，农民什么时候在田里劳动？"
      },
      {
       "day": 13,
-      "paper_items": 2,
-      "monthly": 2,
-      "supplement": 0,
-      "overlap": 0,
-      "kind": "MONTH_ONLY"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "李白把小时候看到的月亮比作什么？",
+      "first_lesson": "李白把小时候看到的月亮比作什么？"
      },
      {
       "day": 14,
-      "paper_items": 7,
-      "monthly": 0,
-      "supplement": 7,
-      "overlap": 7,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "小狐狸为什么猜脚印的主人刚从河里出来？",
+      "first_lesson": "小狐狸为什么猜脚印的主人刚从河里出来？"
      },
      {
       "day": 16,
-      "paper_items": 7,
-      "monthly": 0,
-      "supplement": 7,
-      "overlap": 7,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "风筝为什么会飞走？",
+      "first_lesson": "风筝为什么会飞走？"
      },
      {
       "day": 18,
-      "paper_items": 7,
-      "monthly": 0,
-      "supplement": 7,
-      "overlap": 7,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "谁借走了《动物的家》？",
+      "first_lesson": "谁借走了《动物的家》？"
      },
      {
       "day": 20,
-      "paper_items": 7,
-      "monthly": 0,
-      "supplement": 7,
-      "overlap": 7,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "中午的影子与早上相比，通常会怎样？",
+      "first_lesson": "中午的影子与早上相比，通常会怎样？"
      },
      {
       "day": 21,
-      "paper_items": 7,
-      "monthly": 0,
-      "supplement": 7,
-      "overlap": 7,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "小宇想把什么送给爷爷？",
+      "first_lesson": "小宇想把什么送给爷爷？"
      },
      {
       "day": 23,
-      "paper_items": 6,
-      "monthly": 0,
-      "supplement": 6,
-      "overlap": 6,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "《画》中，为什么走近听不到水声？",
+      "first_lesson": "《画》中，为什么走近听不到水声？"
      },
      {
       "day": 25,
-      "paper_items": 6,
-      "monthly": 0,
-      "supplement": 6,
-      "overlap": 6,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "小宇在校门口发现了什么？",
+      "first_lesson": "小宇在校门口发现了什么？"
      },
      {
       "day": 27,
-      "paper_items": 6,
-      "monthly": 0,
-      "supplement": 6,
-      "overlap": 6,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "小美为什么特别珍惜黄色书签？",
+      "first_lesson": "小美为什么特别珍惜黄色书签？"
      },
      {
       "day": 28,
-      "paper_items": 6,
-      "monthly": 0,
-      "supplement": 6,
-      "overlap": 6,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "蒲公英的种子为什么能够随风飞行？",
+      "first_lesson": "蒲公英的种子为什么能够随风飞行？"
      },
      {
       "day": 30,
-      "paper_items": 6,
-      "monthly": 0,
-      "supplement": 6,
-      "overlap": 6,
-      "kind": "COURSEWARE"
+      "paper_items": 10,
+      "lesson_items": 10,
+      "same_order": true,
+      "first_paper": "朵朵一开始为什么觉得博物馆里有恐龙？",
+      "first_lesson": "朵朵一开始为什么觉得博物馆里有恐龙？"
+     }
+    ],
+    "legacy": [
+     {
+      "day": 2,
+      "legacy_items": 4,
+      "legacy_overlap": 1
+     },
+     {
+      "day": 4,
+      "legacy_items": 4,
+      "legacy_overlap": 1
+     },
+     {
+      "day": 6,
+      "legacy_items": 3,
+      "legacy_overlap": 1
+     },
+     {
+      "day": 7,
+      "legacy_items": 2,
+      "legacy_overlap": 0
+     },
+     {
+      "day": 9,
+      "legacy_items": 2,
+      "legacy_overlap": 0
+     },
+     {
+      "day": 11,
+      "legacy_items": 3,
+      "legacy_overlap": 0
+     },
+     {
+      "day": 13,
+      "legacy_items": 2,
+      "legacy_overlap": 0
+     },
+     {
+      "day": 14,
+      "legacy_items": 7,
+      "legacy_overlap": 7
+     },
+     {
+      "day": 16,
+      "legacy_items": 7,
+      "legacy_overlap": 7
+     },
+     {
+      "day": 18,
+      "legacy_items": 7,
+      "legacy_overlap": 7
+     },
+     {
+      "day": 20,
+      "legacy_items": 7,
+      "legacy_overlap": 7
+     },
+     {
+      "day": 21,
+      "legacy_items": 7,
+      "legacy_overlap": 7
+     },
+     {
+      "day": 23,
+      "legacy_items": 6,
+      "legacy_overlap": 6
+     },
+     {
+      "day": 25,
+      "legacy_items": 6,
+      "legacy_overlap": 6
+     },
+     {
+      "day": 27,
+      "legacy_items": 6,
+      "legacy_overlap": 6
+     },
+     {
+      "day": 28,
+      "legacy_items": 6,
+      "legacy_overlap": 6
+     },
+     {
+      "day": 30,
+      "legacy_items": 6,
+      "legacy_overlap": 6
      }
     ]
    }
@@ -511,90 +597,98 @@
   {
    "id": "CN-LEN",
    "desc": "语文日卷题量 = 课上 10 题",
-   "ok": false,
+   "ok": true,
    "extra": {
     "lens": [
      [
       2,
-      4
+      10,
+      10
      ],
      [
       4,
-      4
+      10,
+      10
      ],
      [
       6,
-      3
+      10,
+      10
      ],
      [
       7,
-      2
+      10,
+      10
      ],
      [
       9,
-      2
+      10,
+      10
      ],
      [
       11,
-      3
+      10,
+      10
      ],
      [
       13,
-      2
+      10,
+      10
      ],
      [
       14,
-      7
+      10,
+      10
      ],
      [
       16,
-      7
+      10,
+      10
      ],
      [
       18,
-      7
+      10,
+      10
      ],
      [
       20,
-      7
+      10,
+      10
      ],
      [
       21,
-      7
+      10,
+      10
      ],
      [
       23,
-      6
+      10,
+      10
      ],
      [
       25,
-      6
+      10,
+      10
      ],
      [
       27,
-      6
+      10,
+      10
      ],
      [
       28,
-      6
+      10,
+      10
      ],
      [
       30,
-      6
+      10,
+      10
      ]
     ]
    }
   }
  ],
- "pass": 22,
- "fails": [
-  "CN-SRC",
-  "CN-LEN"
- ],
- "run_note": "node db/isolated/run-subject-coverage-audit.mjs --json（只读审计，不写库、不改产品文件）",
- "findings_detail": {
-  "CN-SRC": "语文日卷题干是否为当天课件题；day2/4/6 仅 1 题意外重叠（判 PARTIAL），day7/9/11/13 零重叠（MONTH_ONLY）",
-  "CN-LEN": "语文日卷题量 2-7 题，当天课件 10 题",
-  "gate_impact": "passed = correct*100 >= total*80（整数比较）：total=2 时须全对，total=3 时须 3/3，total=4 时须 4/4"
- }
+ "pass": 24,
+ "fails": []
 }

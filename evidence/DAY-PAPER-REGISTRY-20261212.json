@@ -4,9 +4,81 @@
   "policy": {
     "namespace": "day-YYYY-MM-DD（补测专用，与 month-YYYY-MM 物理分表）",
     "kind_binding": "makeup only",
-    "selection": "与 core.makeupQuestionsForDay 逐字一致（cn 叠加 cn-daily-supplement）",
-    "new_content": "none（零创作、零改题）",
-    "english": "不生成（英语走原测评路径，不复制题目）"
+    "selection": "cn = 真实课件运行时 10 题（tools/cn-courseware-day-questions.mjs）；ma/sc = core.makeupQuestionsForDay（叠加 cn-daily-supplement 仅限 cn 旧口径）",
+    "cn_paper_rule": "SUPERVISOR-1921 7650656741 ①：语文按真实课件运行时 10 题生成日卷，8/10 达标（= 既有 80% 闸门，规则未改）",
+    "new_content": "none（零创作、零改题：题干逐字取自课件资产，仅按确定性顺序排列，未做选项洗牌）",
+    "english": "不生成（英语走原测评路径，不复制题目）",
+    "stems": "逐题登记 stem；r5_day_paper_items 只返回题干/选项，answer/correct 仅属主可读"
+  },
+  "cn_courseware_sources": {
+    "2": {
+      "file": "v6/index.html",
+      "kind": "index-main-page"
+    },
+    "4": {
+      "file": "v6/chinese-day2-day3-preview.html",
+      "kind": "extendFlat"
+    },
+    "6": {
+      "file": "v6/chinese-day2-day3-preview.html",
+      "kind": "extendFlat"
+    },
+    "7": {
+      "file": "v6/chinese-day4-preview.html",
+      "kind": "extend"
+    },
+    "9": {
+      "file": "v6/chinese-day5-preview.html",
+      "kind": "extend"
+    },
+    "11": {
+      "file": "v6/chinese-day6-preview.html",
+      "kind": "extend"
+    },
+    "13": {
+      "file": "v6/chinese-day7-preview.html",
+      "kind": "extend"
+    },
+    "14": {
+      "file": "v6/chinese-day8-preview.html",
+      "kind": "extend"
+    },
+    "16": {
+      "file": "v6/chinese-day9-preview.html",
+      "kind": "extend"
+    },
+    "18": {
+      "file": "v6/chinese-day10-preview.html",
+      "kind": "extend"
+    },
+    "20": {
+      "file": "v6/chinese-day11-preview.html",
+      "kind": "extend"
+    },
+    "21": {
+      "file": "v6/chinese-day12-preview.html",
+      "kind": "extend"
+    },
+    "23": {
+      "file": "v6/chinese-day13-preview.html",
+      "kind": "extend"
+    },
+    "25": {
+      "file": "v6/chinese-day14-preview.html",
+      "kind": "extend"
+    },
+    "27": {
+      "file": "v6/chinese-day15-preview.html",
+      "kind": "extend"
+    },
+    "28": {
+      "file": "v6/chinese-day16-preview.html",
+      "kind": "extend"
+    },
+    "30": {
+      "file": "v6/chinese-day17-preview.html",
+      "kind": "extend"
+    }
   },
   "source_sha256": {
     "v6/monthly-assessment-data.js": "85462e7bc7159851d926a471ef8a3fd183e3edef484806eb65746e19de99a27c",
@@ -14,7 +86,7 @@
     "v6/cn-daily-supplement.js": "bd877af50d75eb74b9c0fda5f1be418c4e65bf730adaab809c708fe2f18e71b5"
   },
   "schedule_digest": "2bf04a4a5cde3006b6d27ab9349e678b2ba9613d9a33d1a2ba2263a11c7d106f",
-  "registry_digest": "09b32a71ff0f16b9e3d59cf1077254bdffb773b8f6b92128319b012ceb0b3c8e",
+  "registry_digest": "bc5d1dca1d766e13ed3dedf7d059ef148f9fa90a0d83a957bc596478dac3d38d",
   "papers": [
     {
       "paper_id": "day-2026-11-01",
@@ -28,12 +100,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《水的旅行》中，湿衣服晒干后水主要去了哪里？",
           "src": "sc-day1#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "冷杯子外壁的小水珠主要来自哪里？",
           "src": "sc-day1#2",
           "opt": 3,
           "answer": 1
@@ -45,32 +119,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 2,
-      "item_count": 4,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 4
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day2#1",
+          "stem": "水为什么慢慢变少了？",
+          "src": "cn-course-day2#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day2#2",
+          "stem": "水蒸气遇冷可能变成什么？",
+          "src": "cn-course-day2#2",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 3,
-          "src": "cn-day2#3",
+          "stem": "许多小水滴聚在一起可能形成什么？",
+          "src": "cn-course-day2#3",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 4,
-          "src": "cn-day2#4",
+          "stem": "故事里的水经历了什么变化？",
+          "src": "cn-course-day2#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "stem": "小雨最先在哪里看到一小碟水？",
+          "src": "cn-course-day2#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "stem": "故事中，是谁向小雨解释水变少的原因？",
+          "src": "cn-course-day2#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "水蒸气进入了哪里？",
+          "src": "cn-course-day2#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "许多小水滴聚在一起，会形成什么？",
+          "src": "cn-course-day2#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "云里的水滴长大后，可能怎样？",
+          "src": "cn-course-day2#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "故事里的水从清晨到什么时候变少了？",
+          "src": "cn-course-day2#10",
           "opt": 3,
           "answer": 0
         }
@@ -88,6 +208,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "8 + 7 = ?",
           "src": "ma-day2#1",
           "opt": 3,
           "answer": 1
@@ -106,12 +227,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "计算 9 + 6 时，先把 6 分成哪两个数来凑十？",
           "src": "ma-day3#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "十格板已经放了 8 个，再放几个正好填满 10？",
           "src": "ma-day3#2",
           "opt": 3,
           "answer": 1
@@ -123,32 +246,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 4,
-      "item_count": 4,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 4
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day4#1",
+          "stem": "诗中远远能看到什么？",
+          "src": "cn-course-day4#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day4#2",
+          "stem": "诗中靠近听，水有什么特点？",
+          "src": "cn-course-day4#2",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 3,
-          "src": "cn-day4#3",
+          "stem": "哪张图表示“桥”？",
+          "src": "cn-course-day4#3",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 4,
-          "src": "cn-day4#4",
+          "stem": "《画》中，春天过去以后，什么还在？",
+          "src": "cn-course-day4#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "stem": "诗里的人走近时，鸟有什么表现？",
+          "src": "cn-course-day4#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "stem": "“春去花还在”写到了哪个季节？",
+          "src": "cn-course-day4#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "诗中既有山，也写到了哪一种动物？",
+          "src": "cn-course-day4#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "“远看”与诗里的哪个词语相对？",
+          "src": "cn-course-day4#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "今天学习的这首山水花鸟诗，名字是什么？",
+          "src": "cn-course-day4#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "哪一句写出了“人来了，鸟也不害怕”的特点？",
+          "src": "cn-course-day4#10",
           "opt": 3,
           "answer": 0
         }
@@ -166,6 +335,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "7 + 5 = ?",
           "src": "ma-day5#1",
           "opt": 3,
           "answer": 1
@@ -184,18 +354,21 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《种子的秘密》中，种子发芽通常需要什么？",
           "src": "sc-day5#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "种子先长出的部分常常是什么？",
           "src": "sc-day5#2",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 3,
+          "stem": "怎样记录种子的生长变化？",
           "src": "sc-day5#3",
           "opt": 3,
           "answer": 0
@@ -207,28 +380,80 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 6,
-      "item_count": 3,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 3
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day6#1",
+          "stem": "“白”字的拼音含哪个韵母？",
+          "src": "cn-course-day6#1",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day6#2",
+          "stem": "“猫”字的拼音含哪个韵母？",
+          "src": "cn-course-day6#2",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 3,
-          "src": "cn-day6#3",
+          "stem": "“开”字的拼音含哪个韵母？",
+          "src": "cn-course-day6#3",
           "opt": 3,
-          "answer": 1
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "stem": "“来”的拼音 lái 中，韵母是哪一个？",
+          "src": "cn-course-day6#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "stem": "本课“爱 ài”对应哪个复韵母？",
+          "src": "cn-course-day6#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "stem": "“桃 táo”中能听到哪个复韵母？",
+          "src": "cn-course-day6#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "“好 hǎo”中能听到哪个复韵母？",
+          "src": "cn-course-day6#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "哪一组词语都含有 ai？",
+          "src": "cn-course-day6#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "哪一组例字都含有 ao？",
+          "src": "cn-course-day6#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "今天重点复习的是哪两个复韵母？",
+          "src": "cn-course-day6#10",
+          "opt": 3,
+          "answer": 0
         }
       ]
     },
@@ -244,6 +469,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "14 - 6 = ?",
           "src": "ma-day6#1",
           "opt": 3,
           "answer": 1
@@ -255,20 +481,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 7,
-      "item_count": 2,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 2
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day7#1",
+          "stem": "小娃乘什么去采白莲？",
+          "src": "cn-course-day7#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day7#2",
+          "stem": "小娃采的是什么？",
+          "src": "cn-course-day7#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "stem": "为什么水面上留下了一条痕迹？",
+          "src": "cn-course-day7#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "stem": "《池上》的作者是谁？",
+          "src": "cn-course-day7#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "stem": "“小娃撑小艇”写的是哪种活动？",
+          "src": "cn-course-day7#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "stem": "“不解藏踪迹”说明小娃不知道做什么？",
+          "src": "cn-course-day7#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "诗里的小娃采完白莲以后要做什么？",
+          "src": "cn-course-day7#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "“浮萍一道开”中的浮萍在什么地方？",
+          "src": "cn-course-day7#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "从哪句可以知道小娃是在划船？",
+          "src": "cn-course-day7#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "哪一项属于《池上》里的景物？",
+          "src": "cn-course-day7#10",
           "opt": 3,
           "answer": 0
         }
@@ -286,12 +570,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《影子的侦探》中，影子通常出现在物体的哪一侧？",
           "src": "sc-day8#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "手电筒靠近玩具时，影子可能怎样？",
           "src": "sc-day8#2",
           "opt": 3,
           "answer": 0
@@ -303,20 +589,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 9,
-      "item_count": 2,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 2
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day9#1",
+          "stem": "是谁在岸边为李白送行？",
+          "src": "cn-course-day9#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day9#2",
+          "stem": "李白听到了什么声音？",
+          "src": "cn-course-day9#2",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "stem": "诗人用什么比喻友情深厚？",
+          "src": "cn-course-day9#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "stem": "《赠汪伦》的作者是谁？",
+          "src": "cn-course-day9#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "stem": "诗人李白准备乘什么离开？",
+          "src": "cn-course-day9#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "stem": "“忽闻岸上踏歌声”中的“忽闻”是什么意思？",
+          "src": "cn-course-day9#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "诗中的桃花潭水有什么特点？",
+          "src": "cn-course-day9#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "送别时的歌声是从哪里传来的？",
+          "src": "cn-course-day9#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "“不及汪伦送我情”中，“情”指的是什么？",
+          "src": "cn-course-day9#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "下面哪一项最符合这首诗的送别情景？",
+          "src": "cn-course-day9#10",
           "opt": 3,
           "answer": 0
         }
@@ -334,12 +678,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "用破十法算 13 - 8：10 - 8 = 2，再加 3 得多少？",
           "src": "ma-day9#1",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 2,
+          "stem": "10 可以分成 7 和几？",
           "src": "ma-day9#2",
           "opt": 3,
           "answer": 1
@@ -358,6 +704,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "用平十法算 15 - 7：先减 5 得 10，再减 2 得多少？",
           "src": "ma-day10#1",
           "opt": 3,
           "answer": 1
@@ -369,26 +716,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 11,
-      "item_count": 3,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 3
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day11#1",
+          "stem": "《悯农》里，农民什么时候在田里劳动？",
+          "src": "cn-course-day11#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day11#2",
+          "stem": "禾苗长大后会结出什么？",
+          "src": "cn-course-day11#2",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 3,
-          "src": "cn-day11#3",
+          "stem": "为什么要珍惜米饭？",
+          "src": "cn-course-day11#3",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 4,
+          "stem": "《悯农》的作者是谁？",
+          "src": "cn-course-day11#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "stem": "诗中，农民正在做什么？",
+          "src": "cn-course-day11#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "stem": "诗中农民的汗水滴到哪里？",
+          "src": "cn-course-day11#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "“谁知盘中餐”中的“餐”指什么？",
+          "src": "cn-course-day11#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "哪一句直接写出了粮食来之不易？",
+          "src": "cn-course-day11#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "学完这首诗，吃饭时应该怎样做？",
+          "src": "cn-course-day11#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "本课的“田”字与哪种地方有关？",
+          "src": "cn-course-day11#10",
           "opt": 3,
           "answer": 0
         }
@@ -406,6 +805,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "12 - 4 = ?",
           "src": "ma-day12#1",
           "opt": 3,
           "answer": 1
@@ -424,18 +824,21 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《声音的旅行》中，拨动橡皮筋发声时它在做什么？",
           "src": "sc-day12#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "声音可以通过下面哪一项传播？",
           "src": "sc-day12#2",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 3,
+          "stem": "保护耳朵的好习惯是？",
           "src": "sc-day12#3",
           "opt": 3,
           "answer": 0
@@ -447,20 +850,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 13,
-      "item_count": 2,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 2
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day13#1",
+          "stem": "李白把小时候看到的月亮比作什么？",
+          "src": "cn-course-day13#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day13#2",
+          "stem": "哪个字读 yuè？",
+          "src": "cn-course-day13#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "stem": "为什么走路时月亮好像跟着我们？",
+          "src": "cn-course-day13#3",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 4,
+          "stem": "《古朗月行》的作者是谁？",
+          "src": "cn-course-day13#4",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 5,
+          "stem": "“呼作白玉盘”中的“呼作”可以怎样理解？",
+          "src": "cn-course-day13#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 6,
+          "stem": "诗中除了白玉盘，还把月亮想象成什么？",
+          "src": "cn-course-day13#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "“又疑瑶台镜”中的“镜”指哪种东西？",
+          "src": "cn-course-day13#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "诗中的“青云端”让我们想到哪里？",
+          "src": "cn-course-day13#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "小狮子和小兔子在什么时候观察月亮？",
+          "src": "cn-course-day13#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "故事中，月亮真的是在追着小狮子跑吗？",
+          "src": "cn-course-day13#10",
           "opt": 3,
           "answer": 0
         }
@@ -478,6 +939,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "6 + 7 - 5 = ?",
           "src": "ma-day13#1",
           "opt": 3,
           "answer": 1
@@ -489,52 +951,80 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 14,
-      "item_count": 7,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 7
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day14#1",
-          "opt": 3,
-          "answer": 1
-        },
-        {
-          "q": 2,
-          "src": "cn-day14#2",
+          "stem": "小狐狸为什么猜脚印的主人刚从河里出来？",
+          "src": "cn-course-day14#1",
           "opt": 3,
           "answer": 0
         },
         {
-          "q": 3,
-          "src": "cn-day14#3",
+          "q": 2,
+          "stem": "小兔为什么一开始害怕？",
+          "src": "cn-course-day14#2",
           "opt": 3,
           "answer": 1
         },
         {
+          "q": 3,
+          "stem": "故事告诉我们什么？",
+          "src": "cn-course-day14#3",
+          "opt": 3,
+          "answer": 2
+        },
+        {
           "q": 4,
-          "src": "cn-day14#4",
+          "stem": "故事中发现奇怪脚印的小兔叫什么？",
+          "src": "cn-course-day14#4",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 5,
-          "src": "cn-day14#5",
+          "stem": "脚印从哪里一直延伸到树林深处？",
+          "src": "cn-course-day14#5",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day14#6",
+          "stem": "小兔发现脚印后，请来了谁帮忙？",
+          "src": "cn-course-day14#6",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 7,
-          "src": "cn-day14#7",
+          "stem": "他们沿脚印走时，在草地上看见了什么？",
+          "src": "cn-course-day14#7",
           "opt": 3,
-          "answer": 1
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "脚印到底是谁留下的？",
+          "src": "cn-course-day14#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "他们拨开草丛时，小鸭子正在做什么？",
+          "src": "cn-course-day14#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "还没有找到证据时，小狐狸建议怎样做？",
+          "src": "cn-course-day14#10",
+          "opt": 3,
+          "answer": 0
         }
       ]
     },
@@ -550,12 +1040,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《磁铁小实验》中，哪样物品通常能被磁铁吸住？",
           "src": "sc-day15#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "两个磁铁相同的磁极靠近时会怎样？",
           "src": "sc-day15#2",
           "opt": 3,
           "answer": 0
@@ -567,50 +1059,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 16,
-      "item_count": 7,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 7
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day16#1",
+          "stem": "风筝为什么会飞走？",
+          "src": "cn-course-day16#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day16#2",
+          "stem": "他们先找到了什么线索？",
+          "src": "cn-course-day16#2",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 3,
-          "src": "cn-day16#3",
+          "stem": "这个故事告诉我们什么？",
+          "src": "cn-course-day16#3",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 4,
+          "stem": "小明和妹妹去哪里放风筝？",
+          "src": "cn-course-day16#4",
           "opt": 3,
           "answer": 0
         },
         {
-          "q": 4,
-          "src": "cn-day16#4",
-          "opt": 3,
-          "answer": 1
-        },
-        {
           "q": 5,
-          "src": "cn-day16#5",
+          "stem": "他们放的风筝是什么颜色？",
+          "src": "cn-course-day16#5",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day16#6",
+          "stem": "小明根据风向，猜风筝朝哪里飞了？",
+          "src": "cn-course-day16#6",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 7,
-          "src": "cn-day16#7",
+          "stem": "最后，风筝挂在什么地方？",
+          "src": "cn-course-day16#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "妹妹想爬树拿风筝时，小明做了什么？",
+          "src": "cn-course-day16#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "最后是谁帮助取下了风筝？",
+          "src": "cn-course-day16#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "管理员用什么安全地取下风筝？",
+          "src": "cn-course-day16#10",
           "opt": 3,
           "answer": 0
         }
@@ -628,12 +1148,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "盒里有 9 支铅笔，拿走 4 支，还剩几支？",
           "src": "ma-day16#1",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 2,
+          "stem": "求“两部分合起来一共多少”，需要知道什么？",
           "src": "ma-day16#2",
           "opt": 3,
           "answer": 0
@@ -652,6 +1174,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "3 组，每组 2 个方块，一共多少个？",
           "src": "ma-day17#1",
           "opt": 3,
           "answer": 1
@@ -663,52 +1186,80 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 18,
-      "item_count": 7,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 7
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day18#1",
+          "stem": "谁借走了《动物的家》？",
+          "src": "cn-course-day18#1",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 2,
-          "src": "cn-day18#2",
+          "stem": "小乐为什么把书包上纸？",
+          "src": "cn-course-day18#2",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 3,
-          "src": "cn-day18#3",
+          "stem": "这个故事告诉我们什么？",
+          "src": "cn-course-day18#3",
           "opt": 3,
-          "answer": 1
+          "answer": 2
         },
         {
           "q": 4,
-          "src": "cn-day18#4",
+          "stem": "小宇想借的书叫什么？",
+          "src": "cn-course-day18#4",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 5,
-          "src": "cn-day18#5",
+          "stem": "小宇在书架上最初看到了什么？",
+          "src": "cn-course-day18#5",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day18#6",
+          "stem": "是谁和小宇一起寻找图书？",
+          "src": "cn-course-day18#6",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 7,
-          "src": "cn-day18#7",
+          "stem": "他们在桌上发现了什么线索？",
+          "src": "cn-course-day18#7",
           "opt": 3,
-          "answer": 1
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "借书卡上写着谁的名字？",
+          "src": "cn-course-day18#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "后来大家决定做什么，方便管理借书？",
+          "src": "cn-course-day18#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "刚开始以为小乐不爱惜书，听了解释后应该怎样？",
+          "src": "cn-course-day18#10",
+          "opt": 3,
+          "answer": 0
         }
       ]
     },
@@ -724,6 +1275,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "4 组，每组 5 颗糖，一共多少颗？",
           "src": "ma-day19#1",
           "opt": 3,
           "answer": 2
@@ -742,12 +1294,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《天气观察站》中，测量气温用什么工具？",
           "src": "sc-day19#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "想比较三天天气，最好怎样做？",
           "src": "sc-day19#2",
           "opt": 3,
           "answer": 0
@@ -759,50 +1313,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 20,
-      "item_count": 7,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 7
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day20#1",
+          "stem": "中午的影子与早上相比，通常会怎样？",
+          "src": "cn-course-day20#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day20#2",
+          "stem": "为什么影子的长短会变化？",
+          "src": "cn-course-day20#2",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 3,
-          "src": "cn-day20#3",
+          "stem": "阴天时，为什么影子可能很淡？",
+          "src": "cn-course-day20#3",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 4,
-          "src": "cn-day20#4",
+          "stem": "小宇和小美在哪里观察影子？",
+          "src": "cn-course-day20#4",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 5,
-          "src": "cn-day20#5",
+          "stem": "小宇举起右手时，影子怎样了？",
+          "src": "cn-course-day20#5",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day20#6",
+          "stem": "他们为什么站在同一个位置做观察？",
+          "src": "cn-course-day20#6",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 7,
-          "src": "cn-day20#7",
+          "stem": "他们请谁帮助标记影子的末端？",
+          "src": "cn-course-day20#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "故事里，下午四点的影子与中午相比怎样？",
+          "src": "cn-course-day20#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "按照老师的解释，影子是怎样形成的？",
+          "src": "cn-course-day20#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "他们把观察结果写在什么地方？",
+          "src": "cn-course-day20#10",
           "opt": 3,
           "answer": 0
         }
@@ -820,6 +1402,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "2 × 3 表示下面哪个算式？",
           "src": "ma-day20#1",
           "opt": 3,
           "answer": 1
@@ -831,52 +1414,80 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 21,
-      "item_count": 7,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 7
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day21#1",
-          "opt": 3,
-          "answer": 2
-        },
-        {
-          "q": 2,
-          "src": "cn-day21#2",
-          "opt": 3,
-          "answer": 2
-        },
-        {
-          "q": 3,
-          "src": "cn-day21#3",
+          "stem": "小宇想把什么送给爷爷？",
+          "src": "cn-course-day21#1",
           "opt": 3,
           "answer": 0
         },
         {
-          "q": 4,
-          "src": "cn-day21#4",
+          "q": 2,
+          "stem": "为什么爷爷一开始没有收到信？",
+          "src": "cn-course-day21#2",
           "opt": 3,
-          "answer": 1
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "stem": "这个故事告诉我们什么？",
+          "src": "cn-course-day21#3",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 4,
+          "stem": "小宇准备礼物，是因为谁快过生日了？",
+          "src": "cn-course-day21#4",
+          "opt": 3,
+          "answer": 0
         },
         {
           "q": 5,
-          "src": "cn-day21#5",
+          "stem": "小宇的画上，有谁手拉手？",
+          "src": "cn-course-day21#5",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day21#6",
+          "stem": "妈妈建议用什么方式把画送到远处？",
+          "src": "cn-course-day21#6",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 7,
-          "src": "cn-day21#7",
+          "stem": "小宇和妈妈到哪里寄信？",
+          "src": "cn-course-day21#7",
           "opt": 3,
-          "answer": 2
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "寄信前，他们把画装进什么里面？",
+          "src": "cn-course-day21#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "信里，小宇除了祝生日快乐，还表达了什么？",
+          "src": "cn-course-day21#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "爷爷收到画后，把它放进哪里？",
+          "src": "cn-course-day21#10",
+          "opt": 3,
+          "answer": 0
         }
       ]
     },
@@ -892,12 +1503,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《漂浮与下沉》中，橡皮泥捏成小船后可能怎样？",
           "src": "sc-day22#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "观察物体浮沉时应该怎样做？",
           "src": "sc-day22#2",
           "opt": 3,
           "answer": 0
@@ -909,44 +1522,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 23,
-      "item_count": 6,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 6
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day23#1",
+          "stem": "《画》中，为什么走近听不到水声？",
+          "src": "cn-course-day23#1",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day23#2",
-          "opt": 3,
-          "answer": 2
-        },
-        {
-          "q": 3,
-          "src": "cn-day23#3",
+          "stem": "《池上》中，什么暴露了小娃划船的踪迹？",
+          "src": "cn-course-day23#2",
           "opt": 3,
           "answer": 1
         },
         {
+          "q": 3,
+          "stem": "“谁知盘中餐”的下一句是？",
+          "src": "cn-course-day23#3",
+          "opt": 3,
+          "answer": 2
+        },
+        {
           "q": 4,
-          "src": "cn-day23#4",
+          "stem": "《赠汪伦》主要表达什么感情？",
+          "src": "cn-course-day23#4",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 5,
-          "src": "cn-day23#5",
+          "stem": "《画》中，人来到时鸟为什么没有惊飞？",
+          "src": "cn-course-day23#5",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day23#6",
+          "stem": "《池上》的“偷采白莲回”中，采莲的是谁？",
+          "src": "cn-course-day23#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "《悯农》中，哪一句写了农民流汗的情景？",
+          "src": "cn-course-day23#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "《古朗月行》里的白玉盘比喻什么？",
+          "src": "cn-course-day23#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "哪一组诗名和作者配对正确？",
+          "src": "cn-course-day23#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "下面哪一句同时写到了人和鸟？",
+          "src": "cn-course-day23#10",
           "opt": 3,
           "answer": 0
         }
@@ -964,6 +1611,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "一辆玩具车 5 元，买 2 辆一共要多少钱？",
           "src": "ma-day23#1",
           "opt": 3,
           "answer": 1
@@ -982,6 +1630,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "5 + 5 + 5 = 5 × 几？",
           "src": "ma-day24#1",
           "opt": 3,
           "answer": 1
@@ -993,46 +1642,80 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 25,
-      "item_count": 6,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 6
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day25#1",
-          "opt": 3,
-          "answer": 2
-        },
-        {
-          "q": 2,
-          "src": "cn-day25#2",
-          "opt": 3,
-          "answer": 2
-        },
-        {
-          "q": 3,
-          "src": "cn-day25#3",
+          "stem": "小宇在校门口发现了什么？",
+          "src": "cn-course-day25#1",
           "opt": 3,
           "answer": 0
         },
         {
+          "q": 2,
+          "stem": "老师为什么不能直接把雨伞借给乐乐？",
+          "src": "cn-course-day25#2",
+          "opt": 3,
+          "answer": 1
+        },
+        {
+          "q": 3,
+          "stem": "黄色丝带上的字是什么？",
+          "src": "cn-course-day25#3",
+          "opt": 3,
+          "answer": 1
+        },
+        {
           "q": 4,
-          "src": "cn-day25#4",
+          "stem": "这个故事告诉我们什么？",
+          "src": "cn-course-day25#4",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 5,
-          "src": "cn-day25#5",
+          "stem": "蓝色雨伞最初在哪里被发现？",
+          "src": "cn-course-day25#5",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day25#6",
+          "stem": "发现雨伞后，小宇先把它交给谁？",
+          "src": "cn-course-day25#6",
           "opt": 3,
-          "answer": 2
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "乐乐想借伞去做什么？",
+          "src": "cn-course-day25#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "还没有确认蓝伞主人时，老师给乐乐用了哪把伞？",
+          "src": "cn-course-day25#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "最后确认，这把蓝伞是谁的？",
+          "src": "cn-course-day25#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "看到别人落下的物品，哪种做法符合本课故事？",
+          "src": "cn-course-day25#10",
+          "opt": 3,
+          "answer": 0
         }
       ]
     },
@@ -1048,6 +1731,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "4×4 图形数独每行每列四种图形各一次。某行已有 ○ △ □，还缺哪一个？",
           "src": "ma-day26#1",
           "opt": 3,
           "answer": 2
@@ -1066,12 +1750,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《昆虫与小动物》中，蝴蝶通常有几条腿？",
           "src": "sc-day26#1",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 2,
+          "stem": "蜘蛛是不是昆虫？",
           "src": "sc-day26#2",
           "opt": 3,
           "answer": 1
@@ -1083,46 +1769,80 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 27,
-      "item_count": 6,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 6
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day27#1",
+          "stem": "小美为什么特别珍惜黄色书签？",
+          "src": "cn-course-day27#1",
           "opt": 3,
-          "answer": 2
+          "answer": 0
         },
         {
           "q": 2,
-          "src": "cn-day27#2",
+          "stem": "为什么窗台上的黄色叶子不是小美的书签？",
+          "src": "cn-course-day27#2",
           "opt": 3,
-          "answer": 0
+          "answer": 1
         },
         {
           "q": 3,
-          "src": "cn-day27#3",
+          "stem": "哪一条线索最终帮助他们找到书签？",
+          "src": "cn-course-day27#3",
+          "opt": 3,
+          "answer": 2
+        },
+        {
+          "q": 4,
+          "stem": "故事主要想告诉我们什么？",
+          "src": "cn-course-day27#4",
           "opt": 3,
           "answer": 1
         },
         {
-          "q": 4,
-          "src": "cn-day27#4",
+          "q": 5,
+          "stem": "小美的书签是用什么叶子制作的？",
+          "src": "cn-course-day27#5",
           "opt": 3,
           "answer": 0
         },
         {
-          "q": 5,
-          "src": "cn-day27#5",
+          "q": 6,
+          "stem": "书签的黄色叶子下面系着什么？",
+          "src": "cn-course-day27#6",
           "opt": 3,
-          "answer": 1
+          "answer": 0
         },
         {
-          "q": 6,
-          "src": "cn-day27#6",
+          "q": 7,
+          "stem": "小美最后一次把书签夹在书的哪里？",
+          "src": "cn-course-day27#7",
           "opt": 3,
-          "answer": 2
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "他们翻开那一页，发现了什么？",
+          "src": "cn-course-day27#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "他们最后在哪里找到了书签？",
+          "src": "cn-course-day27#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "那位同学为什么收起了书签？",
+          "src": "cn-course-day27#10",
+          "opt": 3,
+          "answer": 0
         }
       ]
     },
@@ -1138,6 +1858,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "一行要填 1、2、3、4 各一次，已有 1、2、3，空格应填？",
           "src": "ma-day27#1",
           "opt": 3,
           "answer": 1
@@ -1149,44 +1870,78 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 28,
-      "item_count": 6,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 6
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day28#1",
+          "stem": "蒲公英的种子为什么能够随风飞行？",
+          "src": "cn-course-day28#1",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 2,
-          "src": "cn-day28#2",
+          "stem": "种子第一次落在什么地方？",
+          "src": "cn-course-day28#2",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 3,
-          "src": "cn-day28#3",
+          "stem": "为什么湿润的泥土可能比干硬的石头更适合种子生长？",
+          "src": "cn-course-day28#3",
           "opt": 3,
           "answer": 2
         },
         {
           "q": 4,
-          "src": "cn-day28#4",
-          "opt": 3,
-          "answer": 2
-        },
-        {
-          "q": 5,
-          "src": "cn-day28#5",
+          "stem": "小宇看到河边的小苗，为什么不能确定就是之前的那颗种子？",
+          "src": "cn-course-day28#4",
           "opt": 3,
           "answer": 1
         },
         {
+          "q": 5,
+          "stem": "小宇在公园发现的白色小绒球是什么？",
+          "src": "cn-course-day28#5",
+          "opt": 3,
+          "answer": 0
+        },
+        {
           "q": 6,
-          "src": "cn-day28#6",
+          "stem": "种子在石头上落下后，为什么又飞了起来？",
+          "src": "cn-course-day28#6",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "种子第二次落在哪里？",
+          "src": "cn-course-day28#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "妈妈说，种子萌发可能需要哪些条件？",
+          "src": "cn-course-day28#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "所有种子都一定能长大吗？",
+          "src": "cn-course-day28#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "小宇过了多久，再到河边看小苗？",
+          "src": "cn-course-day28#10",
           "opt": 3,
           "answer": 0
         }
@@ -1204,12 +1959,14 @@
       "answers": [
         {
           "q": 1,
+          "stem": "《小小科学家挑战》中，实验结果与预测不同时应该怎样？",
           "src": "sc-day29#1",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 2,
+          "stem": "想知道光对植物的影响，应尽量保持什么？",
           "src": "sc-day29#2",
           "opt": 3,
           "answer": 0
@@ -1221,46 +1978,80 @@
       "subject": "cn",
       "subject_name": "语文",
       "day": 30,
-      "item_count": 6,
+      "item_count": 10,
       "option_count_histogram": {
-        "3": 6
+        "3": 10
       },
       "answers": [
         {
           "q": 1,
-          "src": "cn-day30#1",
-          "opt": 3,
-          "answer": 0
-        },
-        {
-          "q": 2,
-          "src": "cn-day30#2",
+          "stem": "朵朵一开始为什么觉得博物馆里有恐龙？",
+          "src": "cn-course-day30#1",
           "opt": 3,
           "answer": 1
         },
         {
-          "q": 3,
-          "src": "cn-day30#3",
+          "q": 2,
+          "stem": "小宇发现脚印整齐，说明他在做什么？",
+          "src": "cn-course-day30#2",
           "opt": 3,
-          "answer": 2
+          "answer": 0
+        },
+        {
+          "q": 3,
+          "stem": "为什么不能只凭一串脚印就确定恐龙的种类？",
+          "src": "cn-course-day30#3",
+          "opt": 3,
+          "answer": 1
         },
         {
           "q": 4,
-          "src": "cn-day30#4",
+          "stem": "故事最想告诉我们什么？",
+          "src": "cn-course-day30#4",
           "opt": 3,
           "answer": 1
         },
         {
           "q": 5,
-          "src": "cn-day30#5",
+          "stem": "小宇、朵朵和妈妈去了哪里？",
+          "src": "cn-course-day30#5",
           "opt": 3,
           "answer": 0
         },
         {
           "q": 6,
-          "src": "cn-day30#6",
+          "stem": "他们一进展厅，先看见了什么？",
+          "src": "cn-course-day30#6",
           "opt": 3,
-          "answer": 1
+          "answer": 0
+        },
+        {
+          "q": 7,
+          "stem": "展厅里展示的脚印有几个脚趾？",
+          "src": "cn-course-day30#7",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 8,
+          "stem": "脚印在什么地方前消失了？",
+          "src": "cn-course-day30#8",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 9,
+          "stem": "讲解员说，地上的脚印图案根据什么制作？",
+          "src": "cn-course-day30#9",
+          "opt": 3,
+          "answer": 0
+        },
+        {
+          "q": 10,
+          "stem": "研究脚印能帮助科学家了解什么？",
+          "src": "cn-course-day30#10",
+          "opt": 3,
+          "answer": 0
         }
       ]
     },
@@ -1276,6 +2067,7 @@
       "answers": [
         {
           "q": 1,
+          "stem": "前排放 3 个方块，后排放 2 个方块，没有隐藏方块，一共几个？",
           "src": "ma-day30#1",
           "opt": 3,
           "answer": 1
@@ -1287,7 +2079,7 @@
     {
       "day": 1,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 1,
@@ -1302,7 +2094,7 @@
     {
       "day": 3,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 3,
@@ -1322,7 +2114,7 @@
     {
       "day": 5,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 6,
@@ -1342,7 +2134,7 @@
     {
       "day": 8,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 8,
@@ -1357,7 +2149,7 @@
     {
       "day": 10,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 10,
@@ -1377,7 +2169,7 @@
     {
       "day": 12,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 13,
@@ -1397,7 +2189,7 @@
     {
       "day": 15,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 15,
@@ -1412,7 +2204,7 @@
     {
       "day": 17,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 17,
@@ -1432,7 +2224,7 @@
     {
       "day": 19,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 20,
@@ -1452,7 +2244,7 @@
     {
       "day": 22,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 22,
@@ -1467,7 +2259,7 @@
     {
       "day": 24,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 24,
@@ -1487,7 +2279,7 @@
     {
       "day": 26,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 27,
@@ -1507,7 +2299,7 @@
     {
       "day": 29,
       "subject": "cn",
-      "reason": "NO_QUESTIONS"
+      "reason": "NO_SCHEDULED_COURSEWEAR_PAPER"
     },
     {
       "day": 29,
@@ -1526,7 +2318,7 @@
   ],
   "totals": {
     "papers": 43,
-    "items": 125,
+    "items": 210,
     "by_subject": {
       "sc": 9,
       "cn": 17,

@@ -28,7 +28,12 @@ test('DP-1 日卷注册表与生成器一致（--check 通过，无漂移）', (
 test('DP-2 注册表规模与命名空间正确（day-YYYY-MM-DD，无英语）', () => {
   const m = J('evidence/DAY-PAPER-REGISTRY-20261212.json');
   assert.equal(m.totals.papers, 43);
-  assert.equal(m.totals.items, 125);
+  // SUPERVISOR-1921 7650656741 ① 修 D1/D2 后，cn 由「月测库按日过滤（2~7 题）」改为
+  // 「当天真实课件运行时 10 题」：17 个语文排课日 × 10 = 170；ma/sc 题源本轮未动（见只读核对）。
+  // 125 - cn旧题量 + 170 = 210（cn 旧题量 85）。
+  assert.equal(m.totals.items, 210);
+  assert.equal(m.totals.by_subject.cn, 17);
+  for (const p of m.papers.filter((x) => x.subject === 'cn')) assert.equal(p.item_count, 10);
   assert.deepEqual(Object.keys(m.totals.by_subject).sort(), ['cn', 'ma', 'sc']);
   for (const p of m.papers) {
     assert.match(p.paper_id, /^day-\d{4}-\d{2}-\d{2}$/);
@@ -41,7 +46,7 @@ test('DP-2 注册表规模与命名空间正确（day-YYYY-MM-DD，无英语）'
 test('DP-3 逐题结构自洽（题号 1..N、答案落在选项内、选项不重复）', () => {
   const m = J('evidence/DAY-PAPER-REGISTRY-20261212.json');
   assert.equal(m.papers.length > 0, true);
-  // evidence 只存 q/src/opt/answer（不存题面），所以这里只能核对题号连续与答案边界；
+  // evidence 存 q/stem/src/opt/answer（题面已登记），这里核对题号连续与答案边界；
   // 逐题 choices/correct 一致性由 SQL 触发器在库内强制（run-assessment-rpc.mjs 会真跑触发器）。
   for (const p of m.papers) {
     p.answers.forEach((a, i) => {

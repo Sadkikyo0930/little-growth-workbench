@@ -1,0 +1,234 @@
+{
+ "generated_at": "2026-12-12T12:11:40.592Z",
+ "note": "只读核对：日卷题干是否出现在当天真实课件题里。不做任何题卷/规则改动。",
+ "math_bank": "OK bank=540 questions / 30 days",
+ "sc_courseware": "v6/science-classroom.html lessons[lesson-1][5]（9 课 × 5 题）",
+ "summary": {
+  "ma": {
+   "days": 17,
+   "paper_items": 20,
+   "courseware_items": 306,
+   "overlap_total": 0,
+   "days_with_zero_overlap": 17,
+   "exact_days": 0
+  },
+  "sc": {
+   "days": 9,
+   "paper_items": 20,
+   "courseware_items": 45,
+   "overlap_total": 5,
+   "days_with_zero_overlap": 4,
+   "exact_days": 0
+  }
+ },
+ "rows": [
+  {
+   "day": 1,
+   "subject": "sc",
+   "paper_items": 2,
+   "courseware_items": 5,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 2,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 3,
+   "subject": "ma",
+   "paper_items": 2,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 5,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 5,
+   "subject": "sc",
+   "paper_items": 3,
+   "courseware_items": 5,
+   "overlap": 1,
+   "same_order": false
+  },
+  {
+   "day": 6,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 8,
+   "subject": "sc",
+   "paper_items": 2,
+   "courseware_items": 5,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 9,
+   "subject": "ma",
+   "paper_items": 2,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 10,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 12,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 12,
+   "subject": "sc",
+   "paper_items": 3,
+   "courseware_items": 5,
+   "overlap": 1,
+   "same_order": false
+  },
+  {
+   "day": 13,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 15,
+   "subject": "sc",
+   "paper_items": 2,
+   "courseware_items": 5,
+   "overlap": 1,
+   "same_order": false
+  },
+  {
+   "day": 16,
+   "subject": "ma",
+   "paper_items": 2,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 17,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 19,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 19,
+   "subject": "sc",
+   "paper_items": 2,
+   "courseware_items": 5,
+   "overlap": 1,
+   "same_order": false
+  },
+  {
+   "day": 20,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 22,
+   "subject": "sc",
+   "paper_items": 2,
+   "courseware_items": 5,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 23,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 24,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 26,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 26,
+   "subject": "sc",
+   "paper_items": 2,
+   "courseware_items": 5,
+   "overlap": 1,
+   "same_order": false
+  },
+  {
+   "day": 27,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 29,
+   "subject": "sc",
+   "paper_items": 2,
+   "courseware_items": 5,
+   "overlap": 0,
+   "same_order": false
+  },
+  {
+   "day": 30,
+   "subject": "ma",
+   "paper_items": 1,
+   "courseware_items": 18,
+   "overlap": 0,
+   "same_order": false
+  }
+ ]
+}
