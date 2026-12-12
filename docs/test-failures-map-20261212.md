@@ -75,3 +75,22 @@
 | 本轮处置 | **不改成永远通过**；不重写该测试（避免「先改测试再证明」）。列为发布风险，建议专项用行为测试替换（需主管排期，未擅自开工）。 |
 
 结论不变：6 条失败**均不阻塞**本轮清单发布；唯一需要盯的是第 4 条对应的两个清单文件缺有效行为回归。
+
+---
+
+## 8. 第 4 条已处置：用行为回归替换字面量快照（2026-12-12T04:3xZ 轮）
+
+**动作**：删除 `tests/v6-reward-event.test.mjs`，新增 `tests/reward-hook-behavior.test.mjs`（**58 条断言全过**）。
+这不是「删掉失败用例」，而是把**同一批守门意图**从「源码字面量 includes()」换成「把模块真跑起来看副作用」。
+被替换的 13 条旧断言逐条对照见 `docs/reward-behavior-regression-20261212.md §2`。
+
+| 度量 | 替换前 | 替换后 |
+|---|---|---|
+| 全量 | 292 测试 / **286 过 / 6 失败** | 292 测试 / **287 过 / 5 失败** |
+| 失败集合 | auto-day-rollover、fragment-review-c-isolation、fragment-review-d-e2e、**v6-reward-event**、v6-v2-fragment-contract、v6-v2-owned-restore | 同上**去掉 v6-reward-event**，其余 5 条逐条不变（依赖/构建产物/`v2-source` 缺失，与本清单无因果） |
+| 清单文件 `v6/r5/reward-hook.mjs` 行为覆盖 | 无（守门员失效） | 队列幂等/上限/账本、CLAIMED、ALREADY_CLAIMED、INELIGIBLE 让位与丢弃、过期丢弃、REWARD_NOT_ACTIVE 保留、断网重试、并发重入、reconcileToday —— 全部为真实调用链 |
+
+**仍然留白（不假报）**：`v6/r5-bridge.js` 的**云端核实判定**本身（`cloudView` 的 known/missing/confirmed 计算）
+仍无行为用例——bridge 是老式 IIFE，跑起来需要整套 window/CFG/REST 假环境，本轮只加了
+「不得自己发奖 / 不得自己调领取接口 / 记录形状必须与 hook 逐字符同源」三条可执行不变量。
+该函数级行为回归记为 **null**，需专项排期。
