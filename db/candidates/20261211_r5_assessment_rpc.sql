@@ -230,18 +230,29 @@ AS $function$
     SELECT 1
       FROM public.growth_learning_records r
      WHERE r.family_id = p_family
-       AND r.record_type IN ('course-attempt', 'answer')
        AND r.subject = p_subject
        AND (
-         CASE
-           WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
-             THEN left(r.record_data ->> 'date', 7) = p_month
-              AND (regexp_replace(r.record_data ->> 'date', '^[0-9]{4}-[0-9]{2}[-:]', ''))::int = p_day
-           WHEN r.learning_day BETWEEN 1 AND 31
-             THEN to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM') = p_month
-              AND r.learning_day = p_day
-           ELSE false
-         END
+         -- (1) 真实课程记录（原口径，未改）
+         (r.record_type IN ('course-attempt', 'answer') AND (
+           CASE
+             WHEN r.record_data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}[-:][0-9]{1,2}$'
+               THEN left(r.record_data ->> 'date', 7) = p_month
+                AND (regexp_replace(r.record_data ->> 'date', '^[0-9]{4}-[0-9]{2}[-:]', ''))::int = p_day
+             WHEN r.learning_day BETWEEN 1 AND 31
+               THEN to_char((r.created_at AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM') = p_month
+                AND r.learning_day = p_day
+             ELSE false
+           END))
+         -- (2) MAKEUP-DAYPAPER-20261212: a PASSED makeup exam means that missed course day is made up.
+         --     Why it must count: makeup eligibility is defined as "that day has no course record";
+         --     if completing it still did not count as covered, the child would deadlock:
+         --     missing day -> monthly refused -> makeup done -> monthly still refused.
+         --     Only passed=true counts: a failed attempt does not cover, so the child can retake
+         --     (the "first upload, then only higher score overwrites" rule is unchanged).
+         OR (r.record_type = 'makeup-exam'
+             AND coalesce((r.record_data ->> 'passed')::boolean, false)
+             AND (r.record_data ->> 'month') = p_month
+             AND public.r5_safe_int(r.record_data ->> 'source_day') = p_day)
        )
   );
 $function$;
@@ -250,7 +261,8 @@ REVOKE ALL ON FUNCTION public.r5_course_day_covered(text, text, text, int) FROM 
 REVOKE ALL ON FUNCTION public.r5_course_day_covered(text, text, text, int) FROM anon, authenticated;
 
 COMMENT ON FUNCTION public.r5_course_day_covered(text, text, text, int) IS
-  '某家庭某月某科某日是否已有真实课程记录（course-attempt/answer）。只读、仅内部调用。';
+  '某家庭某月某科某日是否已完成：真实课程记录（course-attempt/answer），或该日该科补测已达标（makeup-exam passed）。'
+  '只读、仅内部调用；未达标的补测不算覆盖（因此可重考）。';
 
 -- ---------------------------------------------------------------------------
 -- 1c. 补测资格派生（SUPERVISOR-2320）：不新增家长操作，按真实历史缺课判定

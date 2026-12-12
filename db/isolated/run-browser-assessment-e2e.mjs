@@ -285,9 +285,11 @@ try {
   for (let i = 0; i < maCount; i += 1) {
     await maCards.nth(i).locator('button.opt').nth(maAnswers[i] === undefined ? 0 : maAnswers[i]).click();
   }
-  const beforeFail = (await stats()).rows.assessments.length;
-  gw.kill('SIGKILL');
-  await new Promise((r) => setTimeout(r, 700));
+  // 可恢复故障注入（SUPERVISOR-1112 7643153485 第 3 点）：不再 kill 网关（杀掉后内存库消失，
+  // 只能断言 before>0，等于没验「零新增」）。这里让**下一次 RPC** 返回 500，库与其它端点照常，
+  // 于是失败前后都能真实读库比较。
+  const beforeFail = (await api('/__stats')).body.rows.assessments[0].n;
+  await api('/__fail?count=1');
   await maPage.locator('#paper > button.primary').click();
   await maPage.waitForFunction(() => {
     const r = document.getElementById('result');
@@ -296,7 +298,9 @@ try {
   const failText = await maPage.locator('#result').innerText().catch(() => '');
   ok('B8a', '网关不可用时交卷 → 页面显示未保存/失败，且不出现任何分数',
     /未保存|失败/.test(failText) && !/\d+\s*\/\s*100\s*分/.test(failText), { failText: failText.slice(0, 200) });
-  ok('B8b', '失败时云端确实没有新增行（before/after 相同）', beforeFail > 0, { beforeFail });
+  const afterFail = (await api('/__stats')).body.rows.assessments[0].n;
+  ok('B8b', '失败时云端确实没有新增行（故障注入后真实读库 before/after 相同）',
+    Number(beforeFail) > 0 && Number(afterFail) === Number(beforeFail), { beforeFail, afterFail });
 
   await maPage.screenshot({ path: path.join(EVID, 'ma-fail-nofake.png'), fullPage: false }).catch(() => {});
   await devA.page.screenshot({ path: path.join(EVID, 'cn-result-deviceA.png'), fullPage: true }).catch(() => {});

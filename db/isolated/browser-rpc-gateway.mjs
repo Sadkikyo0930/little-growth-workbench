@@ -226,12 +226,20 @@ function serveStatic(res, filePath) {
 }
 
 let serverPort = 0;
+// 可恢复故障注入（测试用）：/__fail?count=N 让接下来 N 次 RPC 返回 500，库不动 ->
+// 「失败不假成功」才能**读完库再比较**；杀进程会把内存库一起带走，只能断言 before>0。
+let failNext = 0;
 const server = http.createServer(async (req, res) => {
   const host = String(req.headers.host || '');
   if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) { json(res, 403, { error: 'LOOPBACK_ONLY' }); return; }
   const u = new URL(req.url, `http://${host}`);
   const p = decodeURIComponent(u.pathname);
 
+  if (p.startsWith('/__fail')) {
+    const n = Number(u.searchParams.get('count') || '1');
+    failNext = Number.isFinite(n) && n >= 0 ? n : 1;
+    json(res, 200, { ok: true, failNext }); return;
+  }
   if (p === '/__stats') {
     const rows = {};
     for (const [k, sql] of Object.entries({
@@ -276,6 +284,11 @@ const server = http.createServer(async (req, res) => {
     let payload = {};
     try { payload = body ? JSON.parse(body) : {}; } catch { payload = null; }
     if (payload === null) { requests.push({ ...rec, status: 400 }); json(res, 400, { code: 'BAD_JSON' }); return; }
+    if (failNext > 0) {
+      failNext -= 1;
+      requests.push({ ...rec, status: 500, injected: true });
+      json(res, 500, { code: 'INJECTED_FAILURE', message: 'isolated fault injection' }); return;
+    }
     try {
       await db.exec('RESET ROLE;');
       await setClaims(uid);

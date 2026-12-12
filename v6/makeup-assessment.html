@@ -185,7 +185,10 @@ import { pickMakeupTransport } from './r5/makeup-records-client.mjs';
 window.V6MonthlyFlow = V6Flow;
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
 const fam = await ensureFamilyIdForPage();
-const fid = fam.ok ? fam.familyId : null;
+// 隔离验收环境没有云端会话：ensureFamilyIdForPage() 会返回 {ok:false}；此时回退到页面已认定的家庭号
+// （页面顶部已拒绝「无家庭身份」的读写，这里不会把匿名当身份）。否则补测达标后的本机完成回写
+// 会以 FAMILY_ID_REQUIRED 失败，导致「补完 → 解锁月测」在客户端这一步断链。
+const fid = fam.ok ? fam.familyId : (localStorage.getItem('v6-family-id') || null);
 const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
 const resolvedMonth = resolveCourseMonth({ schedule: S, data: D });

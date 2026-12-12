@@ -484,13 +484,26 @@ try {
     `SELECT public.r5_makeup_qualified($1,$2,$3,$4) AS r`, [FAMILY, month, sub, day]))[0].r;
   const mqFuture = await mq('2026-12', 'ma', 28);
   const mqNoPlan = await mq('2026-12', 'en', 5);
-  const mqMissed = await mq(PMONTH, 'ma', 20);
+  // 「真缺课」必须挑一个**既没有课程记录、也没有达标补测**的日子：
+  // U31 已经补完 11-20 并达标，按新口径那天算「已完成」→ 不能再补（下面的 U34b 专门验这个）。
+  await role(null);
+  await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id = 'v6a-ev-2026-11-ma-23'`);
+  // mq() 直调属主函数：这里保持 RESET ROLE，不要切回 authenticated（否则 permission denied）
+  const mqMissed = await mq(PMONTH, 'ma', 23);
   const mqCovered = await mq(PMONTH, 'ma', 30);
   ok('U34', '派生判定四态：未来日 FUTURE_DAY / 无排课 NO_SCHEDULED_COURSE / 真缺课 DERIVED_MISSED_COURSE / 已上课 COURSE_NOT_MISSED',
     mqFuture.reason === 'FUTURE_DAY' && mqNoPlan.reason === 'NO_SCHEDULED_COURSE'
       && mqMissed.qualified === true && mqMissed.reason === 'DERIVED_MISSED_COURSE'
       && mqCovered.reason === 'COURSE_NOT_MISSED',
     { mqFuture, mqNoPlan, mqMissed, mqCovered });
+
+  // U34b：补测**达标后**该日算已完成 —— 不能再补（否则同一节课可无限重考）；
+  //       而 U33b 里 1/2 未达标那次没有覆盖，所以当天还能再考（可重考的边界在这里）。
+  await role(null);
+  const mqAfterPass = await mq(PMONTH, 'ma', 20);
+  await role('authenticated');
+  ok('U34b', '补测达标后该日 COURSE_NOT_MISSED（不能无限重考）；未达标不覆盖所以仍可重考（U33b 已验证）',
+    mqAfterPass.qualified === false && mqAfterPass.reason === 'COURSE_NOT_MISSED', mqAfterPass);
 
   // U35：authenticated 不能直接调派生判定（不暴露「哪天算缺课」的探测口）
   await role('authenticated');

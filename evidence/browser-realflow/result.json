@@ -1,0 +1,291 @@
+{
+  "pass": 13,
+  "fail": 6,
+  "fails": [
+    "F4b 两节都补完后月测页解锁（标题回到 20 题） :: {\"title\":\"数学月末测评 · 已锁定\"}",
+    "F5a 月测交卷 → RECORDED 100 分（month-2026-11，source_day 必须为 null） :: {\"l5\":{\"t\":\"2026-12-12T03:25:44.529Z\",\"rpc\":\"r5_child_record_assessment\",\"token\":\"present\",\"status\":200,\"out_status\":\"RECORDED\",\"family\":\"e2e-family-a01\",\"device\":\"e2e-device-a0001\",\"paper\":\"day-2026-11-15\",\"source_day\":15,\"kind\":\"makeup\"},\"text\":\"\"}",
+    "F5b 再交 5/20（25 分）→ 页面照实显示 25 分 :: {\"text\":\"\"}",
+    "F5c 低分不覆盖：云端最佳仍是 100，尝试次数增加 :: {\"before\":{\"paper\":\"month-2026-11\",\"score\":10,\"total\":20,\"passed\":false,\"correct\":2,\"record_id\":\"v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20\",\"record_type\":\"monthly-exam\",\"recorded_at\":\"2026-12-12T11:25:43\"},\"after\":{\"paper\":\"month-2026-11\",\"score\":10,\"total\":20,\"passed\":false,\"correct\":2,\"record_id\":\"v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20\",\"record_type\":\"monthly-exam\",\"recorded_at\":\"2026-12-12T11:25:43\"},\"attempts\":[1,1]}",
+    "F5d 同分重放 → ALREADY_RECORDED 且行数不变（幂等） :: {\"l5d\":{\"t\":\"2026-12-12T03:25:44.529Z\",\"rpc\":\"r5_child_record_assessment\",\"token\":\"present\",\"status\":200,\"out_status\":\"RECORDED\",\"family\":\"e2e-family-a01\",\"device\":\"e2e-device-a0001\",\"paper\":\"day-2026-11-15\",\"source_day\":15,\"kind\":\"makeup\"},\"rowsBefore\":3,\"rowsAfter\":3}",
+    "F7 四科联合闸门：英语 65 未达 80 → 下月被拒；英语重考 90 → 解锁 :: {\"blockedWhenOneFails\":\"2026-11\",\"blockedWhenAllPass\":\"2026-11\",\"hasFn\":true}"
+  ],
+  "f1": {
+    "page": {
+      "title": "数学月末测评 · 已锁定",
+      "locked": true
+    },
+    "rpc": {
+      "reason": "COURSE_INCOMPLETE",
+      "status": "MONTH_NOT_QUALIFIED",
+      "subject": "ma",
+      "next_step": "CONTINUE_COURSE",
+      "zero_write": true,
+      "paper_month": "2026-11",
+      "covered_days": 16,
+      "missing_days": [
+        20
+      ],
+      "server_month": "2026-12",
+      "weekday_today": 6,
+      "scheduled_days": 17
+    }
+  },
+  "f2": {
+    "log": {
+      "t": "2026-12-12T03:25:43.919Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "day-2026-11-20",
+      "source_day": 20,
+      "kind": "makeup"
+    },
+    "text": "100 / 100 分 · 答对 1 / 1（服务端算分）\n\n真实测评达 80%，已回写指定日完成：2026-11-20-ma。\n\n成绩已由云端 RPC 保存（原课程日卷 day-2026-11-20，服务端算分）；本机记录仅作离线缓存。"
+  },
+  "f3": {
+    "rpc": {
+      "gate": 0.8,
+      "kind": "monthly",
+      "month": "2026-11",
+      "paper": "month-2026-11",
+      "ratio": 0.1,
+      "score": 10,
+      "total": 20,
+      "passed": false,
+      "status": "RECORDED",
+      "correct": 2,
+      "subject": "ma",
+      "grant_id": null,
+      "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20",
+      "best_score": 10,
+      "paper_kind": "month",
+      "source_day": null,
+      "zero_write": false
+    },
+    "page": {
+      "title": "数学月末测评 · 已锁定",
+      "locked": true
+    }
+  },
+  "f4": {
+    "log": {
+      "t": "2026-12-12T03:25:44.529Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "day-2026-11-15",
+      "source_day": 15,
+      "kind": "makeup"
+    },
+    "page": {
+      "title": "数学月末测评 · 已锁定",
+      "locked": true
+    }
+  },
+  "f5": {
+    "before": {
+      "ok": true,
+      "status": "OK",
+      "best": {
+        "paper": "month-2026-11",
+        "score": 10,
+        "total": 20,
+        "passed": false,
+        "correct": 2,
+        "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20",
+        "record_type": "monthly-exam",
+        "recorded_at": "2026-12-12T11:25:43"
+      },
+      "attempts": 1,
+      "gate": 0.8
+    },
+    "after": {
+      "ok": true,
+      "status": "OK",
+      "best": {
+        "paper": "month-2026-11",
+        "score": 10,
+        "total": 20,
+        "passed": false,
+        "correct": 2,
+        "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-2of20",
+        "record_type": "monthly-exam",
+        "recorded_at": "2026-12-12T11:25:43"
+      },
+      "attempts": 1,
+      "gate": 0.8
+    },
+    "rows": [
+      3,
+      3
+    ]
+  },
+  "f6": {
+    "sc": {
+      "gate": 0.8,
+      "kind": "monthly",
+      "month": "2026-11",
+      "paper": "month-2026-11",
+      "ratio": 0.85,
+      "score": 85,
+      "total": 20,
+      "passed": true,
+      "status": "RECORDED",
+      "correct": 17,
+      "subject": "sc",
+      "grant_id": null,
+      "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-sc-17of20",
+      "best_score": 85,
+      "paper_kind": "month",
+      "source_day": null,
+      "zero_write": false
+    },
+    "dec": {
+      "kind": "monthly",
+      "paper": "month-2026-12",
+      "status": "UNKNOWN_PAPER",
+      "subject": "ma",
+      "zero_write": true
+    },
+    "sched": {
+      "hasDec": false,
+      "hasNov": true
+    }
+  },
+  "f7": {
+    "blockedWhenOneFails": "2026-11",
+    "blockedWhenAllPass": "2026-11",
+    "hasFn": true
+  },
+  "requests": [
+    {
+      "t": "2026-12-12T03:25:43.776Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "MONTH_NOT_QUALIFIED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "month-2026-11",
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T03:25:43.919Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "day-2026-11-20",
+      "source_day": 20,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:25:43.928Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:25:43.945Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "month-2026-11",
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T03:25:44.529Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "day-2026-11-15",
+      "source_day": 15,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:25:44.534Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "makeup"
+    },
+    {
+      "t": "2026-12-12T03:25:44.996Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T03:25:45.003Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T03:25:45.015Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "RECORDED",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "month-2026-11",
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T03:25:45.023Z",
+      "rpc": "r5_child_record_assessment",
+      "token": "present",
+      "status": 200,
+      "out_status": "UNKNOWN_PAPER",
+      "family": "e2e-family-a01",
+      "device": "e2e-device-a0001",
+      "paper": "month-2026-12",
+      "source_day": null,
+      "kind": "monthly"
+    }
+  ],
+  "errors": [
+    "console:Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}
