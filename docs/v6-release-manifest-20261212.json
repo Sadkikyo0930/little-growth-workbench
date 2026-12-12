@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build-release-manifest.mjs",
   "base_ref": "main",
-  "head": "0bd5a52ee03ba1d2b0be4df0b171debfe61bab14",
+  "head": "9fccdbabbdd8f2028b626786d28402241f46ff41",
   "scope_note": "增量清单 = 运行时 import 闭包 ∩ 相对 main 的改动；db/isolated、tests、docs、tools、evidence 不入发布",
   "incremental_files": [
     {
@@ -31,8 +31,8 @@
     },
     {
       "path": "v6/index.html",
-      "bytes": 1152416,
-      "sha256": "05cc583de7fbd7bc1a07642aa535b06602e99ab9f6ed000acac6b63022355e0f"
+      "bytes": 1152924,
+      "sha256": "2493c65f6cb1dda559a7d01724580e461c0d0868e219fe34a1ad657fc648a424"
     },
     {
       "path": "v6/makeup-assessment.html",
@@ -147,7 +147,7 @@
     {
       "path": "v6/sw.js",
       "bytes": 8617,
-      "sha256": "880b1b314d09349642c38a533fb7a73285774a4bdd1e36a7184fb780099d0fa1"
+      "sha256": "d194ad1336eee21ca544359c93d067600aace639b568a39a03925eff894beb76"
     },
     {
       "path": "v6/v6-family-boot.js",
@@ -166,8 +166,8 @@
     },
     {
       "path": "v6/v6-monthly-hub-entry.mjs",
-      "bytes": 11972,
-      "sha256": "c695d670cb47ef6235859a08ef3bb4ba80818ef624717751791947601e0ecf0f"
+      "bytes": 14915,
+      "sha256": "0535afd7706275e2cd854a8fc8038efde5cf71aaa1cee53035e4fdf268d8a379"
     },
     {
       "path": "v6/weekly-exam.js",
@@ -175,7 +175,7 @@
       "sha256": "e2fc73f24accbecabeef3775adc2013723663370327bdef8908ec75a0202cd4f"
     }
   ],
-  "incremental_bytes": 1654204,
+  "incremental_bytes": 1657655,
   "runtime_closure_count": 69,
   "runtime_closure": [
     {
@@ -275,8 +275,8 @@
     },
     {
       "path": "v6/index.html",
-      "bytes": 1152416,
-      "sha256": "05cc583de7fbd7bc1a07642aa535b06602e99ab9f6ed000acac6b63022355e0f"
+      "bytes": 1152924,
+      "sha256": "2493c65f6cb1dda559a7d01724580e461c0d0868e219fe34a1ad657fc648a424"
     },
     {
       "path": "v6/makeup-assessment.html",
@@ -481,7 +481,7 @@
     {
       "path": "v6/sw.js",
       "bytes": 8617,
-      "sha256": "880b1b314d09349642c38a533fb7a73285774a4bdd1e36a7184fb780099d0fa1"
+      "sha256": "d194ad1336eee21ca544359c93d067600aace639b568a39a03925eff894beb76"
     },
     {
       "path": "v6/v6-assessment-clean.jpg",
@@ -510,8 +510,8 @@
     },
     {
       "path": "v6/v6-monthly-hub-entry.mjs",
-      "bytes": 11972,
-      "sha256": "c695d670cb47ef6235859a08ef3bb4ba80818ef624717751791947601e0ecf0f"
+      "bytes": 14915,
+      "sha256": "0535afd7706275e2cd854a8fc8038efde5cf71aaa1cee53035e4fdf268d8a379"
     },
     {
       "path": "v6/v6-voice.js",

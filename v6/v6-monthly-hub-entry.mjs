@@ -47,6 +47,49 @@ export function monthlyGateStatus() {
     thresholdSource: MONTHLY_80_RULE.decision };
 }
 
+/**
+ * SUPERVISOR-1620 `7648108167`（真实入口）：首页现在也加载 `v6-family-boot.js`，而它是**异步**解析
+ * （在线校验完成后才写 `v6-family-id`）。本模块原先在 DOMContentLoaded 立刻算闸门，会在身份尚未写入时
+ * 得到 `FAMILY_ID_REQUIRED` —— 那是「时序假失败」，不是真实拒绝。这里等身份 Promise（有上限），
+ * 仍然 fail-closed：超时/失败就按未识别身份放行不了任何下月内容。
+ * 不新增身份来源，不改任何判定规则。
+ */
+async function waitIdentity(ms = 8000) {
+  const ready = (typeof window !== 'undefined') ? window.__V6_FAMILY_READY__ : null;
+  if (!ready || typeof ready.then !== 'function') {
+    return { present: false, reason: 'NO_BOOT' };
+  }
+  const raced = await Promise.race([
+    ready.then((v) => ({ resolved: true, value: v === undefined ? null : v })).catch((e) => ({ resolved: false, error: String(e && e.message || e) })),
+    new Promise((r) => setTimeout(() => r({ resolved: false, timeout: true }), ms)),
+  ]);
+  return { present: true, ...raced };
+}
+
+/**
+ * SUPERVISOR-1419 `7646214181`「首页恢复时读云端 best」在 **index 真实入口** 上一直没接线：
+ * 上一版只有 hub（monthly-assessment-hub.html）会镜像云端最高分，首页只读本机键。
+ * 后果（本轮 E11 实测）：另一台设备孩子刚考完 20/20，直接打开首页仍显示「英语未达 80%」，
+ * 必须先进一次月测中心才会刷新。
+ *
+ * 这里复用 **hub 完全相同的模块与开关**（`__V6_ASSESSMENT_RPC__`，默认关闭 → 生产零请求），
+ * 不新写一套同步逻辑；失败不伪成功：读取失败就保持本机既有成绩，判定照旧 fail-closed。
+ */
+async function restoreBestBeforeGate(familyId) {
+  if (!familyId || typeof globalThis === 'undefined' || globalThis.__V6_ASSESSMENT_RPC__ !== true) {
+    return { attempted: false, reason: 'FLAG_OFF' };
+  }
+  const month = (D() && D().month) || '2026-11';
+  try {
+    const rpcMod = await import('./r5/assessment-page-rpc.mjs');
+    const r = await rpcMod.restoreMonthlyBest({ familyId, month });
+    return { attempted: true, month, ok: !!(r && r.ok), status: r && r.status ? r.status : null,
+      restored: r && r.restored !== undefined ? r.restored : null };
+  } catch (e) {
+    return { attempted: true, month, ok: false, status: 'RESTORE_THREW', error: String((e && e.message) || e) };
+  }
+}
+
 /* ---------------- 1) 入口：底部导航 tab + 成长中心文档流卡片（均非浮动） ---------------- */
 function mountNavTab() {
   const nav = document.querySelector('nav.tabs');
@@ -175,8 +218,10 @@ function renderNextMonthLanding(target) {
   return window.__V6_M80_ENTRY__;
 }
 
-function boot() {
+async function boot() {
   if (typeof document === 'undefined') return;
+  const identity = await waitIdentity();
+  const bestRestore = await restoreBestBeforeGate(fid());
   const params = new URLSearchParams(location.search);
   const target = params.get('nextMonth');
   const mounted = mountNavTab();
@@ -184,6 +229,10 @@ function boot() {
   const st = monthlyGateStatus();
   paintTabState(st);
   window.__V6_M80_ENTRY__ = { api: 'monthly-80-entry-v2', target: target || null, status: st,
+    bestRestore,
+    identity: { bootPresent: identity.present, resolved: !!identity.resolved,
+      familyPresent: !!fid(), timeout: !!identity.timeout, error: identity.error || null,
+      code: (st && st.reason) || null },
     mounted: !!mounted, cardMounted: !!card,
     entryMode: 'bottom-nav-tab+growth-inline-card', fixedNodes: document.querySelectorAll('#v6MonthlyHubEntry').length,
     blocked: target ? undefined : null };
@@ -205,8 +254,9 @@ function boot() {
 }
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
-  else boot();
+  const start = () => { Promise.resolve(boot()).catch(() => { /* 失败即关闭，不抛到页面 */ }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 }
 
 export const ENTRY_API = 'v6-monthly-hub-entry-v1';

@@ -1,0 +1,731 @@
+{
+  "pass": 28,
+  "fail": 0,
+  "fails": [],
+  "staticCheck": {
+    "headHasBoot": false,
+    "newHasBoot": true
+  },
+  "serverRows": 60,
+  "deviceA": {
+    "initial": {
+      "entry": {
+        "api": "monthly-80-entry-v2",
+        "identity": {
+          "bootPresent": true,
+          "resolved": true,
+          "familyPresent": true,
+          "timeout": false,
+          "error": null,
+          "code": "PREV_MONTH_COURSE_REMAINING"
+        },
+        "mounted": true,
+        "cardMounted": true,
+        "bestRestore": {
+          "attempted": true,
+          "month": "2026-11",
+          "ok": true,
+          "status": "OK",
+          "restored": 0
+        },
+        "blocked": null
+      },
+      "status": {
+        "ok": true,
+        "reason": "PREV_MONTH_COURSE_REMAINING",
+        "family": "e2e-family-a01",
+        "courseComplete": false,
+        "allowed": false,
+        "decisionReason": "PREV_MONTH_COURSE_REMAINING",
+        "below": [],
+        "missing": [
+          "cn",
+          "ma",
+          "en",
+          "sc"
+        ],
+        "nextMonth": "2026-12"
+      },
+      "familyIdKey": "e2e-family-a01",
+      "courseDays": 0,
+      "remoteRestored": 0,
+      "landing": null,
+      "errs": []
+    },
+    "afterRestore": {
+      "entry": {
+        "api": "monthly-80-entry-v2",
+        "identity": {
+          "bootPresent": true,
+          "resolved": true,
+          "familyPresent": true,
+          "timeout": false,
+          "error": null,
+          "code": "MONTHLY_PAPER_MISSING"
+        },
+        "mounted": true,
+        "cardMounted": true,
+        "bestRestore": {
+          "attempted": true,
+          "month": "2026-11",
+          "ok": true,
+          "status": "OK",
+          "restored": 0
+        },
+        "blocked": null
+      },
+      "status": {
+        "ok": true,
+        "reason": "MONTHLY_PAPER_MISSING",
+        "family": "e2e-family-a01",
+        "courseComplete": true,
+        "allowed": false,
+        "decisionReason": "MONTHLY_PAPER_MISSING",
+        "below": [],
+        "missing": [
+          "cn",
+          "ma",
+          "en",
+          "sc"
+        ],
+        "nextMonth": "2026-12"
+      },
+      "familyIdKey": "e2e-family-a01",
+      "courseDays": 30,
+      "remoteRestored": 30,
+      "landing": null,
+      "errs": [
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')"
+      ]
+    },
+    "restore": {
+      "httpStatus": 200,
+      "rows": 60,
+      "rowsSample": [
+        {
+          "record_id": "v6-a1b2c3d4e5f60718-course-1-en",
+          "family_id": "e2e-family-a01",
+          "record_type": "course-complete",
+          "subject": "英语",
+          "learning_day": 1,
+          "record_data": {
+            "day": 1,
+            "month": "2026-11",
+            "source": "v6",
+            "version": 1,
+            "completed_at": "2026-11-01T09:00:00+08:00"
+          },
+          "created_by": "e2e-parent-a01"
+        },
+        {
+          "record_id": "v6-a1b2c3d4e5f60718-course-1-sc",
+          "family_id": "e2e-family-a01",
+          "record_type": "course-complete",
+          "subject": "科学",
+          "learning_day": 1,
+          "record_data": {
+            "day": 1,
+            "month": "2026-11",
+            "source": "v6",
+            "version": 1,
+            "completed_at": "2026-11-01T09:00:00+08:00"
+          },
+          "created_by": "e2e-parent-a01"
+        }
+      ],
+      "additions": 60,
+      "skipped": 0,
+      "added": 60,
+      "error": null
+    },
+    "four": [
+      [
+        "cn",
+        {
+          "gate": 0.8,
+          "kind": "monthly",
+          "month": "2026-11",
+          "paper": "month-2026-11",
+          "ratio": 1,
+          "score": 100,
+          "total": 20,
+          "passed": true,
+          "status": "RECORDED",
+          "correct": 20,
+          "subject": "cn",
+          "grant_id": null,
+          "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-cn-20of20",
+          "best_score": 100,
+          "paper_kind": "month",
+          "source_day": null,
+          "zero_write": false
+        }
+      ],
+      [
+        "ma",
+        {
+          "gate": 0.8,
+          "kind": "monthly",
+          "month": "2026-11",
+          "paper": "month-2026-11",
+          "ratio": 1,
+          "score": 100,
+          "total": 20,
+          "passed": true,
+          "status": "RECORDED",
+          "correct": 20,
+          "subject": "ma",
+          "grant_id": null,
+          "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
+          "best_score": 100,
+          "paper_kind": "month",
+          "source_day": null,
+          "zero_write": false
+        }
+      ],
+      [
+        "en",
+        {
+          "gate": 0.8,
+          "kind": "monthly",
+          "month": "2026-11",
+          "paper": "month-2026-11",
+          "ratio": 0.65,
+          "score": 65,
+          "total": 20,
+          "passed": false,
+          "status": "RECORDED",
+          "correct": 13,
+          "subject": "en",
+          "grant_id": null,
+          "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-en-13of20",
+          "best_score": 65,
+          "paper_kind": "month",
+          "source_day": null,
+          "zero_write": false
+        }
+      ],
+      [
+        "sc",
+        {
+          "gate": 0.8,
+          "kind": "monthly",
+          "month": "2026-11",
+          "paper": "month-2026-11",
+          "ratio": 1,
+          "score": 100,
+          "total": 20,
+          "passed": true,
+          "status": "RECORDED",
+          "correct": 20,
+          "subject": "sc",
+          "grant_id": null,
+          "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-sc-20of20",
+          "best_score": 100,
+          "paper_kind": "month",
+          "source_day": null,
+          "zero_write": false
+        }
+      ]
+    ]
+  },
+  "deviceB": {
+    "initial": {
+      "entry": {
+        "api": "monthly-80-entry-v2",
+        "identity": {
+          "bootPresent": true,
+          "resolved": true,
+          "familyPresent": true,
+          "timeout": false,
+          "error": null,
+          "code": "PREV_MONTH_COURSE_REMAINING"
+        },
+        "mounted": true,
+        "cardMounted": true,
+        "bestRestore": {
+          "attempted": true,
+          "month": "2026-11",
+          "ok": true,
+          "status": "OK",
+          "restored": 4
+        },
+        "blocked": null
+      },
+      "status": {
+        "ok": true,
+        "reason": "PREV_MONTH_COURSE_REMAINING",
+        "family": "e2e-family-a01",
+        "courseComplete": false,
+        "allowed": false,
+        "decisionReason": "PREV_MONTH_COURSE_REMAINING",
+        "below": [
+          "en"
+        ],
+        "missing": [],
+        "nextMonth": "2026-12"
+      },
+      "familyIdKey": "e2e-family-a01",
+      "courseDays": 0,
+      "remoteRestored": 0,
+      "landing": null,
+      "errs": []
+    },
+    "afterRestore": {
+      "entry": {
+        "api": "monthly-80-entry-v2",
+        "identity": {
+          "bootPresent": true,
+          "resolved": true,
+          "familyPresent": true,
+          "timeout": false,
+          "error": null,
+          "code": "MONTHLY_SUBJECT_BELOW_80"
+        },
+        "mounted": true,
+        "cardMounted": true,
+        "bestRestore": {
+          "attempted": true,
+          "month": "2026-11",
+          "ok": true,
+          "status": "OK",
+          "restored": 0
+        },
+        "blocked": null
+      },
+      "status": {
+        "ok": true,
+        "reason": "MONTHLY_SUBJECT_BELOW_80",
+        "family": "e2e-family-a01",
+        "courseComplete": true,
+        "allowed": false,
+        "decisionReason": "MONTHLY_SUBJECT_BELOW_80",
+        "below": [
+          "en"
+        ],
+        "missing": [],
+        "nextMonth": "2026-12"
+      },
+      "familyIdKey": "e2e-family-a01",
+      "courseDays": 30,
+      "remoteRestored": 30,
+      "landing": null,
+      "errs": [
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')"
+      ]
+    },
+    "allowed": {
+      "entry": {
+        "api": "monthly-80-entry-v2",
+        "identity": {
+          "bootPresent": true,
+          "resolved": true,
+          "familyPresent": true,
+          "timeout": false,
+          "error": null,
+          "code": "ALLOWED"
+        },
+        "mounted": true,
+        "cardMounted": true,
+        "bestRestore": {
+          "attempted": true,
+          "month": "2026-11",
+          "ok": true,
+          "status": "OK",
+          "restored": 1
+        },
+        "blocked": null
+      },
+      "status": {
+        "ok": true,
+        "reason": "ALLOWED",
+        "family": "e2e-family-a01",
+        "courseComplete": true,
+        "allowed": true,
+        "decisionReason": "ALLOWED",
+        "below": [],
+        "missing": [],
+        "nextMonth": "2026-12"
+      },
+      "familyIdKey": "e2e-family-a01",
+      "courseDays": 30,
+      "remoteRestored": 30,
+      "landing": null,
+      "errs": [
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')"
+      ]
+    },
+    "afterLow": {
+      "entry": {
+        "api": "monthly-80-entry-v2",
+        "identity": {
+          "bootPresent": true,
+          "resolved": true,
+          "familyPresent": true,
+          "timeout": false,
+          "error": null,
+          "code": "ALLOWED"
+        },
+        "mounted": true,
+        "cardMounted": true,
+        "bestRestore": {
+          "attempted": true,
+          "month": "2026-11",
+          "ok": true,
+          "status": "OK",
+          "restored": 0
+        },
+        "blocked": null
+      },
+      "status": {
+        "ok": true,
+        "reason": "ALLOWED",
+        "family": "e2e-family-a01",
+        "courseComplete": true,
+        "allowed": true,
+        "decisionReason": "ALLOWED",
+        "below": [],
+        "missing": [],
+        "nextMonth": "2026-12"
+      },
+      "familyIdKey": "e2e-family-a01",
+      "courseDays": 30,
+      "remoteRestored": 30,
+      "landing": null,
+      "errs": [
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')"
+      ]
+    },
+    "afterNegative": {
+      "entry": {
+        "api": "monthly-80-entry-v2",
+        "identity": {
+          "bootPresent": true,
+          "resolved": true,
+          "familyPresent": true,
+          "timeout": false,
+          "error": null,
+          "code": "ALLOWED"
+        },
+        "mounted": true,
+        "cardMounted": true,
+        "bestRestore": {
+          "attempted": true,
+          "month": "2026-11",
+          "ok": true,
+          "status": "OK",
+          "restored": 0
+        },
+        "blocked": null
+      },
+      "status": {
+        "ok": true,
+        "reason": "ALLOWED",
+        "family": "e2e-family-a01",
+        "courseComplete": true,
+        "allowed": true,
+        "decisionReason": "ALLOWED",
+        "below": [],
+        "missing": [],
+        "nextMonth": "2026-12"
+      },
+      "familyIdKey": "e2e-family-a01",
+      "courseDays": 30,
+      "remoteRestored": 30,
+      "landing": null,
+      "errs": [
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')",
+        "Cannot read properties of undefined (reading 'cn')"
+      ]
+    },
+    "hubInitial": {
+      "dom": "语文：20/20 · 100% · 达标（≥80%）\n\n数学：20/20 · 100% · 达标（≥80%）\n\n英语：13/20 · 65% · 未达标（<80%）\n\n科学：20/20 · 100% · 达标（≥80%）\n\n暂不可进入下月：上月课程还有未完成课次\n\n上月课程未完成：先补课，完成后再补测（不提供绕过入口）。\n\n下月入口未生成：需上月课程全部完成且四科月测各 ≥80%（当前不满足）。",
+      "linkCount": 0
+    },
+    "hubRestored": {
+      "dom": "语文：20/20 · 100% · 达标（≥80%）\n\n数学：20/20 · 100% · 达标（≥80%）\n\n英语：13/20 · 65% · 未达标（<80%）\n\n科学：20/20 · 100% · 达标（≥80%）\n\n暂不可进入下月：有科目未达 80%（en）\n\n跨月补测入口（成绩仍记在 2026-11）：\n\n英语 · 重考（当前 65%）\n进入重考\n\n下月入口未生成：需上月课程全部完成且四科月测各 ≥80%（当前不满足）。",
+      "linkCount": 0
+    },
+    "hubAllowed": {
+      "dom": "语文：20/20 · 100% · 达标（≥80%）\n\n数学：20/20 · 100% · 达标（≥80%）\n\n英语：20/20 · 100% · 达标（≥80%）\n\n科学：20/20 · 100% · 达标（≥80%）\n\n可以进入下月（2026-12）：课程已完成 + 四科均 ≥80%\n\n进入 2026-12 下月课程",
+      "linkCount": 1
+    },
+    "directUrl": "已通过四科 80% 闸门 · 2026-12\n\n四科月测均 ≥80%（cn、ma、en、sc），课程已全部完成，准入判定为 ALLOWED。说明：V6 当前只配置了 2026-11 课表，下月课表尚未提供，因此本页不渲染任何下月课程内容——需主管裁定下月课表后才有内容可学。本页不做跳转、不写记录。\n\n返回月测中心",
+    "restore": {
+      "httpStatus": 200,
+      "rows": 60,
+      "rowsSample": [
+        {
+          "record_id": "v6-a1b2c3d4e5f60718-course-1-en",
+          "family_id": "e2e-family-a01",
+          "record_type": "course-complete",
+          "subject": "英语",
+          "learning_day": 1,
+          "record_data": {
+            "day": 1,
+            "month": "2026-11",
+            "source": "v6",
+            "version": 1,
+            "completed_at": "2026-11-01T09:00:00+08:00"
+          },
+          "created_by": "e2e-parent-a01"
+        },
+        {
+          "record_id": "v6-a1b2c3d4e5f60718-course-1-sc",
+          "family_id": "e2e-family-a01",
+          "record_type": "course-complete",
+          "subject": "科学",
+          "learning_day": 1,
+          "record_data": {
+            "day": 1,
+            "month": "2026-11",
+            "source": "v6",
+            "version": 1,
+            "completed_at": "2026-11-01T09:00:00+08:00"
+          },
+          "created_by": "e2e-parent-a01"
+        }
+      ],
+      "additions": 60,
+      "skipped": 0,
+      "added": 60,
+      "error": null
+    },
+    "crossFamily": {
+      "httpStatus": 403,
+      "rows": null,
+      "rowsSample": {
+        "code": "RLS_DENIED",
+        "message": "token family mismatch"
+      },
+      "additions": null,
+      "skipped": null,
+      "added": null,
+      "error": "本机数据或云端列表格式异常，停止合并"
+    },
+    "attemptOnly": {
+      "httpStatus": 200,
+      "rows": 60,
+      "rowsSample": [
+        {
+          "record_id": "v6a-ev-e2e-family-a01-cn-11",
+          "family_id": "e2e-family-a01",
+          "record_type": "course-attempt",
+          "subject": "cn",
+          "learning_day": null,
+          "record_data": {
+            "date": "2026-11-11",
+            "total": 10,
+            "correct": 6,
+            "subject": "cn",
+            "attempt_id": "fixture-cn-11"
+          },
+          "created_by": "e2e-parent-a01"
+        },
+        {
+          "record_id": "v6a-ev-e2e-family-a01-cn-13",
+          "family_id": "e2e-family-a01",
+          "record_type": "course-attempt",
+          "subject": "cn",
+          "learning_day": null,
+          "record_data": {
+            "date": "2026-11-13",
+            "total": 10,
+            "correct": 6,
+            "subject": "cn",
+            "attempt_id": "fixture-cn-13"
+          },
+          "created_by": "e2e-parent-a01"
+        }
+      ],
+      "additions": 0,
+      "skipped": 0,
+      "added": 0,
+      "error": null
+    }
+  },
+  "boundary": {
+    "p16": true,
+    "p15": false,
+    "p56": "83.33%",
+    "p45": true
+  },
+  "assertMemberCalls": [
+    "p_family, false"
+  ],
+  "requests": [
+    {
+      "t": "2026-12-12T09:08:34.752Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:34.843Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:35.714Z",
+      "rpc": "select:growth_learning_records",
+      "token": "present",
+      "status": 403,
+      "family": "e2e-family-a01"
+    },
+    {
+      "t": "2026-12-12T09:08:35.721Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:35.725Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:35.730Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:35.966Z",
+      "rpc": "select:growth_learning_records",
+      "token": "present",
+      "status": 200,
+      "family": "e2e-family-a01",
+      "rows": 60
+    },
+    {
+      "t": "2026-12-12T09:08:35.969Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:35.975Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:35.981Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:36.225Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:36.231Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:36.237Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    },
+    {
+      "t": "2026-12-12T09:08:36.336Z",
+      "rpc": "r5_child_assessment_best",
+      "token": "present",
+      "status": 200,
+      "out_status": "OK",
+      "family": "e2e-family-a01",
+      "device": null,
+      "paper": null,
+      "source_day": null,
+      "kind": "monthly"
+    }
+  ]
+}
