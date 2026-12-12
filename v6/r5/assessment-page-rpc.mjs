@@ -126,9 +126,9 @@ export function renderResult({ doc, resultEl, r, paper, picks }) {
       : '成绩已由云端保存（服务端算分，本机不改写）。');
   resultEl.append(p);
   const gateLine = el(doc, 'p', 'muted',
-    '云端 80% 达标线：' + (rec.passed ? '达到' : '未达到') +
+    '本科 80% 达标：' + (rec.passed ? '已达到' : '未达到') +
     '（' + rec.correct + '/' + rec.total + ' = ' + (Math.round((rec.correct / rec.total) * 10000) / 100) + '%）；' +
-    '月测通关阈值仍未由老板裁决，这里只记录事实。');
+    '四科各自 80% 为老板已明确裁定（7571170481 / 7614017595），四科全部达到才算月测通过。');
   resultEl.append(gateLine);
   if (r.restored) {
     const b = r.restored;
