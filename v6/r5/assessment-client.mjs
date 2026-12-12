@@ -35,7 +35,7 @@ const MONTH_RE = /^\d{4}-\d{2}$/;
 const PAPER_RE = /^month-\d{4}-\d{2}$/;
 const DEVICE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/;
 const FAMILY_RE = /^[A-Za-z0-9_-]{4,60}$/;
-const OPTION_COUNT = 3; // 三选一：选项下标 0..2
+const MAX_OPTION_COUNT = 6; // 逐题 opt 由服务端答案键决定（真实卷：英语 4 / 语数科 3）
 
 /** 服务端返回 status → 用户可读中文。未列出的状态一律按「未知失败」处理，不显示成功。 */
 const STATUS_TEXT = {
@@ -87,12 +87,21 @@ export function validateSubmission({ familyId, deviceId, paper, subject, kind, s
   const keys = Object.keys(answers);
   if (!keys.length) return { ok: false, reason: 'ANSWERS_EMPTY' };
   for (const k of keys) {
-    // 题号必须是 1..N 的十进制整数；选项必须是 0..2 的整数（与生产答案键同口径）
+    // 题号必须是 1..N 的规范十进制整数
     if (!/^[1-9]\d*$/.test(String(k))) return { ok: false, reason: 'ANSWER_KEY_INVALID', qid: k };
     const v = answers[k];
-    if (!Number.isInteger(v) || v < 0 || v >= OPTION_COUNT) {
-      return { ok: false, reason: 'ANSWER_VALUE_INVALID', qid: k };
+    // 两种合法形态（服务端同样接受，见 RPC §6 洗牌映射）：
+    //   a) 整数 = **原卷下标**（真实卷英语 4 选项 / 语数科 3 选项，逐题不同，故只校验 0..5 的宽范围，
+    //      精确的 0..opt-1 由服务端按该题 opt 复核——客户端拿不到也**不应该**拿答案键）；
+    //   b) 载荷本身（字符串 / scene 题的 [emoji, 中文] 数组）= 孩子实际点的那个选项，洗牌后仍可判对。
+    // 旧实现把 OPTION_COUNT 写死为 3，会让英语第 4 个选项永远交不上（英语月测 100% 交卷失败）。
+    if (Number.isInteger(v)) {
+      if (v < 0 || v >= MAX_OPTION_COUNT) return { ok: false, reason: 'ANSWER_VALUE_INVALID', qid: k };
+      continue;
     }
+    const isString = typeof v === 'string' && v.length > 0 && v.length <= 200;
+    const isPair = Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'string' && x.length <= 120);
+    if (!isString && !isPair) return { ok: false, reason: 'ANSWER_VALUE_INVALID', qid: k };
   }
   return { ok: true };
 }

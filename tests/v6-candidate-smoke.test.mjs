@@ -20,7 +20,20 @@ const checks=[
  ['garage does not write local fragment balance',!/localStorage\.setItem\s*\(/.test(garage)],
  ['garage excludes birthday car from fragment assembly',garage.includes('BIRTHDAY_VEHICLE_FORBIDDEN')],
  ['garage excludes coin cars from fragment assembly',garage.includes('COIN_VEHICLE_FORBIDDEN')],
- ['client has exactly three trusted gateway POST operations',(client.match(/post\('/g)||[]).length===3],
+ ['client gateway POST operations are exactly the known whitelist',
+  (() => {
+    // 原断言写死「恰好 3 个 post('」，在第 4/5 个网关操作（weekly-claim / pending-list）加入后假失败。
+    // 这里改成**白名单等值**：既保留「不得出现未登记网关写操作」的原意，又不被计数漂移卡住。
+    const ops = [...client.matchAll(/post\('(\/v1\/[^']+)'/g)].map((m) => m[1]).sort();
+    const expected = [
+      '/v1/racing/fragment/assemble',
+      '/v1/racing/fragment/claim',
+      '/v1/racing/fragment/pending-list',
+      '/v1/racing/fragment/weekly-claim',
+      '/v1/racing/save/get',
+    ].sort();
+    return JSON.stringify(ops) === JSON.stringify(expected);
+  })()],
  ['client has no local fragment balance write',!/localStorage\.setItem\s*\(/.test(client)],
  ['reward refuses unapproved issuance',reward.includes('REWARD_NOT_ACTIVE')],
  ['reward rejects unknown status',reward.includes("FUTURE_UNKNOWN_CODE")===false && reward.includes('if (!decision.accepted)')],

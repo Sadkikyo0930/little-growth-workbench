@@ -1,32 +1,35 @@
 {
   "generated_by": "tools/build-monthly-paper-registry.mjs",
-  "generated_at_note": "时间戳不写入内容，避免每次生成都漂移（提交时间见 git log）",
+  "generated_at_note": "时间戳不写入内容（提交时间见 git log），避免每次生成都漂移",
+  "supersedes": {
+    "version": "weekly-concat-18q（已被 SUPERVISOR-0121 7628710644 判定返工）",
+    "where": "commit 08c601b（未合并、未发布；本版整体替换其数据段）"
+  },
   "policy": {
     "namespace": "month-YYYY-MM（与周测日期 id 不同命名空间）",
     "kind_binding": "monthly only（周测键仍由生产 r5_weekly_answer_key_all 承载，本候选未改）",
-    "composition": "同月已验收真实卷按日期顺序、逐科顺序拼接；题号 1..N；选项顺序原样保留",
-    "new_content": "none（逐题带 src 溯源；不创作题面）"
+    "composition": "四科各 20 题，逐题来自已验收真实月测原卷；题号=原卷顺序；选项顺序=原卷顺序",
+    "new_content": "none（零创作、零改题、零改朗读）",
+    "shuffle_mapping": "每题存 choices（原卷载荷）+ answer（原卷下标）+ choice_sha256（逐选项指纹）；洗牌后按载荷判分",
+    "option_counts": "英语 4 / 语数科 3（逐题 opt，取消全局三选一硬编码）"
   },
   "source": {
-    "path": "v6/weekly-exam.js",
-    "sha256": "e2fc73f24accbecabeef3775adc2013723663370327bdef8908ec75a0202cd4f",
-    "papers": [
-      {
-        "const": "QUESTIONS",
-        "paper": "2026-11-15",
-        "note": "首周周测（老板已验收，按客户端同款种子算法抽 6 题/科）"
-      },
-      {
-        "const": "WEEK2_QUESTIONS",
-        "paper": "2026-11-22",
-        "note": "第二次周测（老板已验收，题库 6 题/科全取）"
-      },
-      {
-        "const": "WEEK3_QUESTIONS",
-        "paper": "2026-11-29",
-        "note": "第三次周测（老板已验收，题库 6 题/科全取）"
-      }
-    ]
+    "monthly_data": {
+      "path": "v6/monthly-assessment-data.js",
+      "sha256": "85462e7bc7159851d926a471ef8a3fd183e3edef484806eb65746e19de99a27c",
+      "subjects": [
+        "cn",
+        "ma",
+        "sc"
+      ],
+      "questions_per_subject": 20
+    },
+    "english_paper": {
+      "path": "v6/english-monthly-assessment.html",
+      "sha256": "4622a1304e3b4b3f7ea3a0cb4bceea91338a6b51de9d3fdc5fbcd5c0413dad63",
+      "items_literal_sha256": "e05583b47ce092b3d17123db85a36834c1ebf20c169968f6aa0764a570b549f0",
+      "questions": 20
+    }
   },
   "course_plan": {
     "path": "v6/november-subject-schedule.js",
@@ -41,127 +44,160 @@
       "ma": 17
     }
   },
-  "registry_digest": "d6125a086ee49191704dc89bf8d910234e8774f585e778c518f1bd920893663d",
+  "registry_digest": "61076e5b97f8a1ccb1fed4ef734de346eb453e131b1f16aca5e13c9bec512277",
   "papers": [
     {
       "paper_id": "month-2026-11",
       "month": "2026-11",
       "subject": "cn",
       "subject_name": "语文",
-      "item_count": 18,
+      "item_count": 20,
       "sources": [
-        "2026-11-15",
-        "2026-11-22",
-        "2026-11-29"
+        "v6/monthly-assessment-data.js"
       ],
+      "option_count_histogram": {
+        "3": 20
+      },
       "answers": [
         {
           "q": 1,
-          "src": "2026-11-15#4",
+          "src": "v6/monthly-assessment-data.js#cn/1",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "26e185bdf617541108d931c11f3dbdd237e4f5446c89fd7137c116b5c77e97ea"
         },
         {
           "q": 2,
-          "src": "2026-11-15#6",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#cn/2",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "6d902a546d0f4d28a2f3166fdb4b47486b87645525246eaf6b212bb966d2b232"
         },
         {
           "q": 3,
-          "src": "2026-11-15#8",
+          "src": "v6/monthly-assessment-data.js#cn/3",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "4b66ee964b71671426be0514d8a4461c9c818291bec44e7c159da7114a4e512a"
         },
         {
           "q": 4,
-          "src": "2026-11-15#10",
+          "src": "v6/monthly-assessment-data.js#cn/4",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "28406124a3185e6554ef2c256a931cc8725a0fc4393982a1a50e669f09fe7113"
         },
         {
           "q": 5,
-          "src": "2026-11-15#12",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#cn/5",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "50177d3202e49474124c664fb4ffe5ea37f68c621b636073ac36231fb8d6cbfd"
         },
         {
           "q": 6,
-          "src": "2026-11-15#2",
+          "src": "v6/monthly-assessment-data.js#cn/6",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "523e5ece16e071e3ac1fcd0ee27009e0affd01536aaff9a311ec31ff11c0b2a5"
         },
         {
           "q": 7,
-          "src": "2026-11-22#1",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#cn/7",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "c8fcfdae1f87af5e5054c891e42713d4aad486c541a715893e232d1d5e55a294"
         },
         {
           "q": 8,
-          "src": "2026-11-22#2",
+          "src": "v6/monthly-assessment-data.js#cn/8",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "738e815ee1209c3a2e2731b3d0148430173fba9e22139281aba8f1645e352252"
         },
         {
           "q": 9,
-          "src": "2026-11-22#3",
-          "answer": 1,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#cn/9",
+          "opt": 3,
+          "answer": 0,
+          "correct_sha256": "01b25564724732e4751073ae7cde689ee36bda5a3046aeda78f3f2e3a955a12f"
         },
         {
           "q": 10,
-          "src": "2026-11-22#4",
+          "src": "v6/monthly-assessment-data.js#cn/10",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "7a0d04476949537f028ee8dfa94038484da3155052f0e35d07fb7ecde54caad8"
         },
         {
           "q": 11,
-          "src": "2026-11-22#5",
+          "src": "v6/monthly-assessment-data.js#cn/11",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "9e9371ce4b35c7dbee8f3fd70313b3501e9cf425bed7a909f8dd8c740d12d225"
         },
         {
           "q": 12,
-          "src": "2026-11-22#6",
+          "src": "v6/monthly-assessment-data.js#cn/12",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "ed475e45f4774f9dffb77a60317dea536a393f2169df27e88cf6620b1c8b1d71"
         },
         {
           "q": 13,
-          "src": "2026-11-29#1",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#cn/13",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "1e7015d8500d640528e90dd3b86f20f913a686c8f271558b9c3d2b354d887a29"
         },
         {
           "q": 14,
-          "src": "2026-11-29#2",
+          "src": "v6/monthly-assessment-data.js#cn/14",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "b5923bae1495c440acedfbfd91b7b9481e46a91d4a8d98fe27913eab39cced21"
         },
         {
           "q": 15,
-          "src": "2026-11-29#3",
+          "src": "v6/monthly-assessment-data.js#cn/15",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "41c83afdf0fb3ef94ffa77d13a5242de84e376fa5397215f5430d7669d460239"
         },
         {
           "q": 16,
-          "src": "2026-11-29#4",
+          "src": "v6/monthly-assessment-data.js#cn/16",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "1f0b642b079746b0ee97bb452dd1b8b90545276549448301bec0d417c0c86369"
         },
         {
           "q": 17,
-          "src": "2026-11-29#5",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#cn/17",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "545539ff8bcc6bd1ea9ff32a22361403799d58ad0a2e01646bfe6da7d396a03e"
         },
         {
           "q": 18,
-          "src": "2026-11-29#6",
+          "src": "v6/monthly-assessment-data.js#cn/18",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "0afa954df5b65296cadcf2b1ecc5ae3400245b25d6fc53eb5719170892336dbd"
+        },
+        {
+          "q": 19,
+          "src": "v6/monthly-assessment-data.js#cn/19",
+          "opt": 3,
+          "answer": 0,
+          "correct_sha256": "f896905018661c00dadbab87521b09ace0d1861081e69b385636cb92a1c210a8"
+        },
+        {
+          "q": 20,
+          "src": "v6/monthly-assessment-data.js#cn/20",
+          "opt": 3,
+          "answer": 0,
+          "correct_sha256": "33311d17d3de23d62ab01285b3473944ac236c0ffc39deae0a38d362377303d2"
         }
       ]
     },
@@ -170,120 +206,153 @@
       "month": "2026-11",
       "subject": "ma",
       "subject_name": "数学",
-      "item_count": 18,
+      "item_count": 20,
       "sources": [
-        "2026-11-15",
-        "2026-11-22",
-        "2026-11-29"
+        "v6/monthly-assessment-data.js"
       ],
+      "option_count_histogram": {
+        "3": 20
+      },
       "answers": [
         {
           "q": 1,
-          "src": "2026-11-15#7",
+          "src": "v6/monthly-assessment-data.js#ma/1",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "47cea6234e51694af3ba37750e249b15a6cd79dce68ac582e3075bb28393b5ea"
         },
         {
           "q": 2,
-          "src": "2026-11-15#9",
-          "answer": 1,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#ma/2",
+          "opt": 3,
+          "answer": 0,
+          "correct_sha256": "8a0ee42449ff27caeb70dac8b888e6b8eaa030cc6c6d3fe12d0773aebe3937e2"
         },
         {
           "q": 3,
-          "src": "2026-11-15#11",
+          "src": "v6/monthly-assessment-data.js#ma/3",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "cc11310c456c3690d5a74c23aa31cc25b4e74cdae146c71e54ad9dbc1d109fde"
         },
         {
           "q": 4,
-          "src": "2026-11-15#1",
+          "src": "v6/monthly-assessment-data.js#ma/4",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "f9cacf3cb91a12e03bc4546834f95a50a4c5fe02276ac260148ea9296c442d39"
         },
         {
           "q": 5,
-          "src": "2026-11-15#3",
+          "src": "v6/monthly-assessment-data.js#ma/5",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "ade1a1c2a61af0f279a4978dfddcdb6acd33f5a8b61e62c5fd881e8a88a387bc"
         },
         {
           "q": 6,
-          "src": "2026-11-15#5",
+          "src": "v6/monthly-assessment-data.js#ma/6",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "d10a4bc9e0c1fa4e8f3d7ce2512b8756e47ca5fa451f373c39a1431bb88db49f"
         },
         {
           "q": 7,
-          "src": "2026-11-22#1",
+          "src": "v6/monthly-assessment-data.js#ma/7",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "a4aab3f1f08004e907d2357fafe74cab56359bcb32e23f52e7eb1d3a9c0a2ad3"
         },
         {
           "q": 8,
-          "src": "2026-11-22#2",
+          "src": "v6/monthly-assessment-data.js#ma/8",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "ade1a1c2a61af0f279a4978dfddcdb6acd33f5a8b61e62c5fd881e8a88a387bc"
         },
         {
           "q": 9,
-          "src": "2026-11-22#3",
+          "src": "v6/monthly-assessment-data.js#ma/9",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "ade1a1c2a61af0f279a4978dfddcdb6acd33f5a8b61e62c5fd881e8a88a387bc"
         },
         {
           "q": 10,
-          "src": "2026-11-22#4",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#ma/10",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "ade1a1c2a61af0f279a4978dfddcdb6acd33f5a8b61e62c5fd881e8a88a387bc"
         },
         {
           "q": 11,
-          "src": "2026-11-22#5",
-          "answer": 2,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#ma/11",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "d10a4bc9e0c1fa4e8f3d7ce2512b8756e47ca5fa451f373c39a1431bb88db49f"
         },
         {
           "q": 12,
-          "src": "2026-11-22#6",
-          "answer": 1,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#ma/12",
+          "opt": 3,
+          "answer": 0,
+          "correct_sha256": "c5bb458ee74999b40a7867d3faa8e66a9143256346ac054ecf304a5f5307a1cf"
         },
         {
           "q": 13,
-          "src": "2026-11-29#1",
+          "src": "v6/monthly-assessment-data.js#ma/13",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "92e9e7e5922d26e17e48f0869ab25cc99499fdab722c065de8e0965c96c68e86"
         },
         {
           "q": 14,
-          "src": "2026-11-29#2",
-          "answer": 1,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#ma/14",
+          "opt": 3,
+          "answer": 2,
+          "correct_sha256": "046419ca5ecebeb34fdfe9dde8106ccee5ce39f8e4dd115e8ef20b869f8bed82"
         },
         {
           "q": 15,
-          "src": "2026-11-29#3",
+          "src": "v6/monthly-assessment-data.js#ma/15",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "af5918308fe53e9531882909736418fc6daa874c4955306765373d5651165bf2"
         },
         {
           "q": 16,
-          "src": "2026-11-29#4",
+          "src": "v6/monthly-assessment-data.js#ma/16",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "821d1d1c37307d02f498a71af09e9eac35462a96836eaae2a566092dabf55aca"
         },
         {
           "q": 17,
-          "src": "2026-11-29#5",
+          "src": "v6/monthly-assessment-data.js#ma/17",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "a4aab3f1f08004e907d2357fafe74cab56359bcb32e23f52e7eb1d3a9c0a2ad3"
         },
         {
           "q": 18,
-          "src": "2026-11-29#6",
+          "src": "v6/monthly-assessment-data.js#ma/18",
+          "opt": 3,
+          "answer": 2,
+          "correct_sha256": "db67d9c8ed3305753559d52a0a24a0108fb2e2994759cb7afa44e1175b1103d5"
+        },
+        {
+          "q": 19,
+          "src": "v6/monthly-assessment-data.js#ma/19",
+          "opt": 3,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "2bf175f9655e7bb7357b9f0a7c6051465a5ae701104ffe741b98e852c0e4d460"
+        },
+        {
+          "q": 20,
+          "src": "v6/monthly-assessment-data.js#ma/20",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "d10a4bc9e0c1fa4e8f3d7ce2512b8756e47ca5fa451f373c39a1431bb88db49f"
         }
       ]
     },
@@ -292,120 +361,153 @@
       "month": "2026-11",
       "subject": "en",
       "subject_name": "英语",
-      "item_count": 18,
+      "item_count": 20,
       "sources": [
-        "2026-11-15",
-        "2026-11-22",
-        "2026-11-29"
+        "v6/english-monthly-assessment.html"
       ],
+      "option_count_histogram": {
+        "4": 20
+      },
       "answers": [
         {
           "q": 1,
-          "src": "2026-11-15#10",
-          "answer": 1,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#1（vocab）",
+          "opt": 4,
+          "answer": 0,
+          "correct_sha256": "a720408699e5d13e9bf7a0c7198c1ce21f17c8db8157810546cc9ebbc5245e17"
         },
         {
           "q": 2,
-          "src": "2026-11-15#12",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#2（vocab）",
+          "opt": 4,
+          "answer": 1,
+          "correct_sha256": "5cc93dac6fcf6e4f9b7c26cf2f33d4e2f364a9bc94d51adf1a83857a0da6810f"
         },
         {
           "q": 3,
-          "src": "2026-11-15#2",
-          "answer": 1,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#3（vocab）",
+          "opt": 4,
+          "answer": 2,
+          "correct_sha256": "169164f4068cd660b8e58315d5d3ad80083f6193e8d5adf16952c1874b4b1ea9"
         },
         {
           "q": 4,
-          "src": "2026-11-15#4",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#4（vocab）",
+          "opt": 4,
+          "answer": 3,
+          "correct_sha256": "19a88ef25e4ce75d82a6a6c1db6246120f27fa0cc406310ce18bb8a92b21e237"
         },
         {
           "q": 5,
-          "src": "2026-11-15#6",
-          "answer": 1,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#5（vocab）",
+          "opt": 4,
+          "answer": 0,
+          "correct_sha256": "d782b786cc5dade30d1361d047b84a5fd095b7923ff230b2c9fde1800c2d7c92"
         },
         {
           "q": 6,
-          "src": "2026-11-15#8",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#6（vocab）",
+          "opt": 4,
+          "answer": 1,
+          "correct_sha256": "a0e691be28bb20e48462429f10f378ed29a996766a5a524708d5b643563e4455"
         },
         {
           "q": 7,
-          "src": "2026-11-22#1",
+          "src": "v6/english-monthly-assessment.html#7（phonics）",
+          "opt": 4,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "fa1e0f6ff058c78be49bb193692a676850bd0d47d95f9b077e6d597ea453ab1f"
         },
         {
           "q": 8,
-          "src": "2026-11-22#2",
+          "src": "v6/english-monthly-assessment.html#8（phonics）",
+          "opt": 4,
           "answer": 1,
-          "opt": 3
+          "correct_sha256": "23084b274236b478fd83abb47b2837b62df51cfa4636e2705174270eced87127"
         },
         {
           "q": 9,
-          "src": "2026-11-22#3",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#9（phonics）",
+          "opt": 4,
+          "answer": 2,
+          "correct_sha256": "9e743f5cdf8dc5520f7a4d0415517c2730cc9c3a38feb25f27b217d6c8bbe20d"
         },
         {
           "q": 10,
-          "src": "2026-11-22#4",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#10（phonics）",
+          "opt": 4,
+          "answer": 3,
+          "correct_sha256": "3b58824b9b727b92afaca444f83da6b8933ddf6717ccfe0c1e92617123f5d470"
         },
         {
           "q": 11,
-          "src": "2026-11-22#5",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#11（sentence）",
+          "opt": 4,
+          "answer": 1,
+          "correct_sha256": "c455518edc94dc09f74f1514a0d313b959ed61a577351ba6e3b7bf3bbac3a00e"
         },
         {
           "q": 12,
-          "src": "2026-11-22#6",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#12（sentence）",
+          "opt": 4,
+          "answer": 2,
+          "correct_sha256": "0aa707a58cbf10881ebd889595732b5360a74bc4f97b450b45665cee13749ff8"
         },
         {
           "q": 13,
-          "src": "2026-11-29#1",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#13（sentence）",
+          "opt": 4,
+          "answer": 3,
+          "correct_sha256": "5f0b006a9ed145e10ca9a055f271330d2c97e3c7b51da08fca8ae748d8b868b0"
         },
         {
           "q": 14,
-          "src": "2026-11-29#2",
+          "src": "v6/english-monthly-assessment.html#14（sentence）",
+          "opt": 4,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "6f281dbfd14a0e53d1bf9dc293ab6dcd2b6e6c945e0d531f128d4af36d35b825"
         },
         {
           "q": 15,
-          "src": "2026-11-29#3",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#15（scene）",
+          "opt": 4,
+          "answer": 1,
+          "correct_sha256": "0206f3179af12b66afc50e2a832754e6058a9ce728ee4078e70caa75b790e0b2"
         },
         {
           "q": 16,
-          "src": "2026-11-29#4",
+          "src": "v6/english-monthly-assessment.html#16（scene）",
+          "opt": 4,
           "answer": 2,
-          "opt": 3
+          "correct_sha256": "dab2d7263115a688fca9359127a32f52383a826716fc39343e3c9a6930b377f3"
         },
         {
           "q": 17,
-          "src": "2026-11-29#5",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/english-monthly-assessment.html#17（scene）",
+          "opt": 4,
+          "answer": 3,
+          "correct_sha256": "56c5a2561e5b7a39413f2d914e0d10cbf6249e37c6f769e5d6df008227e1b4af"
         },
         {
           "q": 18,
-          "src": "2026-11-29#6",
+          "src": "v6/english-monthly-assessment.html#18（scene）",
+          "opt": 4,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "fe232931634f73c7087cd9da59a13387e23761f7c398f14bff43b8ff834dcf53"
+        },
+        {
+          "q": 19,
+          "src": "v6/english-monthly-assessment.html#19（story）",
+          "opt": 4,
+          "answer": 1,
+          "correct_sha256": "67b5590ed02ed9db673cc75ab4e89a26062ad5700a71fe79d5b48270822ed2ec"
+        },
+        {
+          "q": 20,
+          "src": "v6/english-monthly-assessment.html#20（story）",
+          "opt": 4,
+          "answer": 2,
+          "correct_sha256": "f1a5388c0c1090c84cd33228be479b28c7216644fb203a24321be264783182f2"
         }
       ]
     },
@@ -414,120 +516,153 @@
       "month": "2026-11",
       "subject": "sc",
       "subject_name": "科学",
-      "item_count": 18,
+      "item_count": 20,
       "sources": [
-        "2026-11-15",
-        "2026-11-22",
-        "2026-11-29"
+        "v6/monthly-assessment-data.js"
       ],
+      "option_count_histogram": {
+        "3": 20
+      },
       "answers": [
         {
           "q": 1,
-          "src": "2026-11-15#1",
+          "src": "v6/monthly-assessment-data.js#sc/1",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "9e2b52e368254e18a462efa589028f119b44f65f14489d13d2ddc5525d2d9d2c"
         },
         {
           "q": 2,
-          "src": "2026-11-15#3",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#sc/2",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "d4b5e4a700033d60874f1a7f0e777e17544f6d5eb7a48ebdc7f08918788d8caf"
         },
         {
           "q": 3,
-          "src": "2026-11-15#5",
+          "src": "v6/monthly-assessment-data.js#sc/3",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "e5eb6bf94446555821280083576ee0526c9b04ce5859a4c8c6b7065974854ff7"
         },
         {
           "q": 4,
-          "src": "2026-11-15#7",
+          "src": "v6/monthly-assessment-data.js#sc/4",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "bde55674ea636624e8979d8de576a1a196bafc841c8726a3d9b7be9ce97169c1"
         },
         {
           "q": 5,
-          "src": "2026-11-15#9",
+          "src": "v6/monthly-assessment-data.js#sc/5",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "84e241b15316f97935f5a4dec3fd3bc90b40c22c2f03261c3cfe2187dfcea6e2"
         },
         {
           "q": 6,
-          "src": "2026-11-15#11",
+          "src": "v6/monthly-assessment-data.js#sc/6",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "abc209f0b014a473bac2a5a4313ebb340e6baf0175f635a06de0a310e05d9aa2"
         },
         {
           "q": 7,
-          "src": "2026-11-22#1",
+          "src": "v6/monthly-assessment-data.js#sc/7",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "6ca74aa2bb4bbe5609fe51dc70e70e69731ac8e8db041723aec163ea9ad6320a"
         },
         {
           "q": 8,
-          "src": "2026-11-22#2",
+          "src": "v6/monthly-assessment-data.js#sc/8",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "f042de25618c6a458a12fa31ffdab47915f7f889f948b418f62b83f9c1a98883"
         },
         {
           "q": 9,
-          "src": "2026-11-22#3",
+          "src": "v6/monthly-assessment-data.js#sc/9",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "31f88764856cf368a29ca5ce065cab8e6f5094659e9e41abda9ade1c2fc4a8ed"
         },
         {
           "q": 10,
-          "src": "2026-11-22#4",
+          "src": "v6/monthly-assessment-data.js#sc/10",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "f49b46a7dd4582d727fe82cf89a89a7a5d58c5467868cd0ef4f355bc954ba1f7"
         },
         {
           "q": 11,
-          "src": "2026-11-22#5",
+          "src": "v6/monthly-assessment-data.js#sc/11",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "e5eed374a8f2d8dec4428494a0fe052b165a6374c24d9d2859ae4c2f8f3a3720"
         },
         {
           "q": 12,
-          "src": "2026-11-22#6",
+          "src": "v6/monthly-assessment-data.js#sc/12",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "b998b039e50b008831ba6b43542b51ac6d1c7d7d782dcca71e2bd1be4a8b1757"
         },
         {
           "q": 13,
-          "src": "2026-11-29#1",
+          "src": "v6/monthly-assessment-data.js#sc/13",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "141d301fc00d326f1d5df6a6867b7999884111e21588207a1944120d68d74bba"
         },
         {
           "q": 14,
-          "src": "2026-11-29#2",
+          "src": "v6/monthly-assessment-data.js#sc/14",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "eba3da0f3e89d401750cd48896c8ae31e669e75a87e88c9cc8a1b3dc5a3d583a"
         },
         {
           "q": 15,
-          "src": "2026-11-29#3",
+          "src": "v6/monthly-assessment-data.js#sc/15",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "76453895bbd27bac1a787ae72d88d06bf2160aceab291edc0f2089bcc80fdaab"
         },
         {
           "q": 16,
-          "src": "2026-11-29#4",
+          "src": "v6/monthly-assessment-data.js#sc/16",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "7b795baa0a1b7331c880b29ddcd84debe8eadfd7c7d6b5d73eb218a18092dd93"
         },
         {
           "q": 17,
-          "src": "2026-11-29#5",
-          "answer": 0,
-          "opt": 3
+          "src": "v6/monthly-assessment-data.js#sc/17",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "9896a7d39d1773a2a487ffedab4c68156330e9680e3cde94c813c6fc132c83a2"
         },
         {
           "q": 18,
-          "src": "2026-11-29#6",
+          "src": "v6/monthly-assessment-data.js#sc/18",
+          "opt": 3,
+          "answer": 1,
+          "correct_sha256": "0948129f1fb29479f4fb03ad4b521ca04d93daf0966b0c76a23f42f492e828fd"
+        },
+        {
+          "q": 19,
+          "src": "v6/monthly-assessment-data.js#sc/19",
+          "opt": 3,
           "answer": 0,
-          "opt": 3
+          "correct_sha256": "54519720d8774a628065200cead350126fb2611c5dd005d437ac504940bca168"
+        },
+        {
+          "q": 20,
+          "src": "v6/monthly-assessment-data.js#sc/20",
+          "opt": 3,
+          "answer": 0,
+          "correct_sha256": "aa8c9c6fb907e85b1fdb3c3ba653118a0e21ff78247c9732ec355152a415d89e"
         }
       ]
     }

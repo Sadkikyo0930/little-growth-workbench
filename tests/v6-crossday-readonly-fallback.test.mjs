@@ -13,7 +13,9 @@ const checks=[
 ['read-only fallback still blocks uploads',bridge.includes("cloud_verified_reason: 'AUTO_DAY_RPC_FAILED'")&&bridge.includes('pending: null, pending_known: false')],
 ['read-only fallback does not automatically advance or publish',!bridge.slice(bridge.indexOf('catch (rolloverError)'),bridge.indexOf('var st = await cloudStatus(who);',bridge.indexOf('catch (rolloverError)'))).includes('await publishPlan(')],
 ['parent page renders local/cloud status Chinese',page.includes('云端今日计划只读核实')&&page.includes('本机学习日')],
-['parent page busts bridge script cache',page.includes('auto-next-day-c01-7')],
+ // 原断言写死旧版本串 'auto-next-day-c01-7'；桥接脚本已升到 v=20261121-device-day-d2 后假失败。
+ // 真正的不变式是「家长页引用 r5-bridge.js 时必须带版本查询串，防止旧脚本被缓存」。
+ ['parent page busts bridge script cache',/r5-bridge\.js\?v=[A-Za-z0-9._-]+/.test(page)],
 ['no local data clearing',!bridge.includes('localStorage.clear(')],
 ['cloud score records unchanged by this patch path',bridge.includes('学习记录未改动')],
 ];

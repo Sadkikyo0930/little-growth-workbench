@@ -1,24 +1,29 @@
 /**
- * tools/build-monthly-paper-registry.mjs —— 月测题库注册表的**确定性**生成器
+ * tools/build-monthly-paper-registry.mjs —— 月测题库注册表的**确定性**生成器（真实 20 题原卷版）
  *
- * 依据：SUPERVISOR-2213 `7623200409`
- *   「月测答案键缺失不是重新出题理由：从老板已验收的四科真实原卷确定性提取答案键、
- *     题号及选项顺序，准备独立月测命名空间/类型绑定的候选注册SQL（不要让周测卷可作为
- *     月测卷提交，不覆盖既有周测键；仅隔离验证，正式DDL另批）。」
+ * 依据：SUPERVISOR-0121 `7628710644`（P0 第一项）
+ *   「生成器第 34 行明确取 weekly-exam.js 三周拼 18 题，而 v6/english-monthly-assessment.html
+ *     真实卷 20 题，违反本单禁止周测冒充月测。立即停止该 18 题注册方案，直接从老板已验收的
+ *     四科 20 题页面/冻结试玩提取实际题号、选项顺序、答案（含随机顺序映射），不改题目/朗读。」
  *
- * 本生成器**不创作任何题面**。它做三件事：
- *   1) 从 `v6/weekly-exam.js` 里按常量名精确取出三份**已验收的真实周测卷**
- *      （QUESTIONS=2026-11-15 / WEEK2_QUESTIONS=2026-11-22 / WEEK3_QUESTIONS=2026-11-29）；
- *   2) 把每个月的月测卷定义为「该月已验收卷按日期顺序、逐科顺序拼接」——
- *      题序 1..N 由拼接顺序决定，选项顺序原样保留，答案取原卷的 correct 下标；
- *      每道题都记录来源 `src`（原卷日期 + 原卷题号），因此可逐题回溯，零新增题面；
- *   3) 输出两份文件（都可 `--check` 复算比对）：
- *      · `db/candidates/20261211_r5_monthly_paper_registry.sql`（候选注册表 DDL + 数据）
- *      · `evidence/MONTHLY-PAPER-REGISTRY-20261211.json`（清单：源文件哈希、逐卷逐科题数、
- *        逐题 stem/options 哈希、注册表整体 digest）
+ * 因此本版**彻底删除**「周测卷拼接」路径。四科各 20 题，全部来自**已验收的真实月测原卷**：
+ *   · cn / ma / sc → `v6/monthly-assessment-data.js`（`window.V6_MONTHLY_DATA.subjects.*.questions`，
+ *     status = AUTHORED_FROM_REAL_COURSE，20 题/科，每题带 day/lesson/point 溯源）
+ *   · en          → `v6/english-monthly-assessment.html` 的 `const items=[...]`（20 题，
+ *     分区 6/4/4/4/2，满分 100）
+ *   两处都是**老板已验收、孩子真实做过**的那一份卷；本生成器一个题面都不创作、不改、不换序。
  *
- * 为什么不用客户端渲染路径取题：那是 DOM 依赖的 IIFE，跑起来要假装整个页面。
- * 这里只取三个**对象字面量常量**，用 `new Function` 求值 —— 纯数据，无副作用，可重复。
+ * 「含随机顺序映射」是什么意思（真实缺陷，本轮修复）：
+ *   `v6/english-monthly-assessment.html` 的 `freshQuestions()` 每次开考都**洗牌每题选项**，
+ *   并用 `q.answer=q.choices.indexOf(correct)` 重算下标。所以：
+ *     ① 客户端提交的「第 j 个选项」不是原卷第 j 个 → 只存下标 `answer` 的答案键会把对的判成错；
+ *     ② 英语真实卷每题 **4 个选项**（opt=4），旧客户端把 `OPTION_COUNT` 写死成 3 →
+ *        第 4 个选项永远提交不上去（英语月测在任何情况下都交不上）。
+ *   本版答案键因此**同时**保存：
+ *     · `choices`：该题选项载荷的**原卷顺序**数组（字符串；scene 题为 `[emoji, 中文]` 二元数组）；
+ *     · `answer`：正确选项在 `choices` 里的**原卷下标**；
+ *     · `choice_sha256`：逐选项载荷指纹（同序），用于「提交的选项是否属于本题」核对。
+ *   服务端判分支持两种提交形态：整数=原卷下标，或**载荷本身**（洗牌后仍可判对）。见 RPC。
  *
  * 用法：
  *   node tools/build-monthly-paper-registry.mjs            # 生成（覆盖）
@@ -31,19 +36,34 @@ import crypto from 'node:crypto';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const SRC_REL = 'v6/weekly-exam.js';
+const DATA_REL = 'v6/monthly-assessment-data.js';
+const EN_REL = 'v6/english-monthly-assessment.html';
 const OUT_SQL_REL = 'db/candidates/20261211_r5_monthly_paper_registry.sql';
 const OUT_JSON_REL = 'evidence/MONTHLY-PAPER-REGISTRY-20261211.json';
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+// 本仓库的这些候选文件（SQL / evidence JSON）以 **CRLF** 入库（见 git 里的历史 blob），
+// 用 LF 重写会让 diff 变成「整文件重写」，掩盖真实改动。因此生成物统一用 CRLF；
+// `--check` 两端都做行尾归一后比较，跨平台也不假失败。
+const EOL = '\r\n';
+const toEol = (s) => s.replace(/\r\n/g, '\n').split('\n').join(EOL);
+const normEol = (s) => s.replace(/\r\n/g, '\n');
+const SUBJECTS = ['cn', 'ma', 'en', 'sc'];
+const SUBJECT_NAMES = { cn: '语文', ma: '数学', en: '英语', sc: '科学' };
+const EXPECTED_ITEMS = 20;
 
-/** 取「`const NAME=` 之后、到匹配的顶层 `};` 为止」的对象字面量文本 */
-function extractObjectLiteral(text, name) {
+/** 选项载荷的文件外身份：字符串→本身；数组（scene 的 [emoji, 中文]）→ 数组本身。JSON 稳定序列化。 */
+function choiceId(c) {
+  return sha256(Buffer.from(JSON.stringify(c), 'utf8'));
+}
+
+/** 取「`const NAME=` 之后、到匹配的顶层 `close` 为止」的字面量文本（数组或对象） */
+function extractLiteral(text, name, open, close) {
   const anchor = `const ${name}=`;
   const at = text.indexOf(anchor);
   if (at < 0) throw new Error(`missing constant ${name}`);
-  const start = text.indexOf('{', at);
-  if (start < 0) throw new Error(`missing object literal for ${name}`);
+  const start = text.indexOf(open, at);
+  if (start < 0) throw new Error(`missing ${open} for ${name}`);
   let depth = 0, inStr = null, esc = false;
   for (let i = start; i < text.length; i++) {
     const ch = text[i];
@@ -54,152 +74,160 @@ function extractObjectLiteral(text, name) {
       continue;
     }
     if (ch === "'" || ch === '"' || ch === '`') { inStr = ch; continue; }
-    if (ch === '{') depth++;
-    else if (ch === '}') {
+    if (ch === open) depth++;
+    else if (ch === close) {
       depth--;
       if (depth === 0) return text.slice(start, i + 1);
     }
   }
-  throw new Error(`unterminated object literal for ${name}`);
+  throw new Error(`unterminated literal for ${name}`);
 }
 
-// 三份已验收真实卷：常量名 → 卷日期
-// selection 必须与客户端 `v6/weekly-exam.js build()` 的抽题算法**逐字一致**（否则提取的就
-// 不是老板实际做过的那份卷）：首周只有 12 题的题池，按 `start=(weekSeed+index*3)%len`、
-// `idx=(start+i*2)%len` 抽 6 题；第二、三周的题库本身就是 6 题，全取。
-const PAPERS = [
-  { constName: 'QUESTIONS', paper: '2026-11-15', selection: 'seed', note: '首周周测（老板已验收，按客户端同款种子算法抽 6 题/科）' },
-  { constName: 'WEEK2_QUESTIONS', paper: '2026-11-22', selection: 'all', note: '第二次周测（老板已验收，题库 6 题/科全取）' },
-  { constName: 'WEEK3_QUESTIONS', paper: '2026-11-29', selection: 'all', note: '第三次周测（老板已验收，题库 6 题/科全取）' },
-];
-const SUBJECTS = ['cn', 'ma', 'en', 'sc'];
-const SUBJECT_NAMES = { cn: '语文', ma: '数学', en: '英语', sc: '科学' };
-
-/** 与客户端 v6/weekly-exam.js `build()` 逐字一致的抽题：返回 [{idx}]（idx 为原题库下标 0 起） */
-function selectItems(paperCfg, subject, pool) {
-  if (paperCfg.selection === 'all') {
-    return pool.map((_, idx) => ({ idx }));
-  }
-  // 首周：题库 12 题，抽 6 题；weekSeed = 日期去横杠，subjectIndex = ids 数组里的位置
-  const weekSeed = Number(paperCfg.paper.replace(/-/g, ''));
-  const subjectIndex = SUBJECTS.indexOf(subject);
-  if (subjectIndex < 0) throw new Error(`unknown subject ${subject}`);
-  const start = (weekSeed + subjectIndex * 3) % pool.length;
-  const out = [];
-  for (let i = 0; i < 6; i++) out.push({ idx: (start + i * 2) % pool.length });
-  return out;
+/** 载入 v6/monthly-assessment-data.js（纯数据文件，只读 window 挂载，无副作用） */
+function loadMonthlyData() {
+  const file = path.resolve(ROOT, DATA_REL);
+  const buf = readFileSync(file);
+  const text = buf.toString('utf8');
+  const sandbox = { window: {} };
+  new Function('window', text)(sandbox.window);
+  const data = sandbox.window.V6_MONTHLY_DATA;
+  if (!data || !data.subjects) throw new Error('V6_MONTHLY_DATA missing');
+  return { data, sha: sha256(buf) };
 }
 
+/** 载入英语真实卷：只取 `const items=[...]`（该页其余部分是 DOM IIFE，不执行） */
+function loadEnglishItems() {
+  const file = path.resolve(ROOT, EN_REL);
+  const buf = readFileSync(file);
+  const text = buf.toString('utf8');
+  const literal = extractLiteral(text, 'items', '[', ']');
+  const items = new Function(`return (${literal});`)();
+  if (!Array.isArray(items)) throw new Error('english items is not an array');
+  return { items, sha: sha256(buf), literalSha: sha256(Buffer.from(literal, 'utf8')) };
+}
+
+/**
+ * 从真实原卷取四科 20 题。
+ * 每题 `stem` 取「孩子实际看到/听到的题干」：cn/ma/sc=`q`；en=vocab/phonics/sentence/scene 取 `en`，
+ * story 取 `en`（故事原文）+ `question`（问句），两者都进指纹，防止「换了问句还叫同一题」。
+ */
 function build() {
-  const srcPath = path.resolve(ROOT, SRC_REL);
-  const srcBuf = readFileSync(srcPath);
-  const srcText = srcBuf.toString('utf8');
-  const srcSha = sha256(srcBuf);
+  const { data, sha: dataSha } = loadMonthlyData();
+  if (data.month !== '2026-11') throw new Error(`unexpected month ${data.month}`);
+  const month = data.month;
+  const en = loadEnglishItems();
 
-  const loaded = [];
-  for (const p of PAPERS) {
-    const literal = extractObjectLiteral(srcText, p.constName);
-    const obj = new Function(`return (${literal});`)();
-    for (const s of SUBJECTS) {
-      if (!Array.isArray(obj[s])) throw new Error(`${p.constName}.${s} is not an array`);
+  const sourceItems = {};
+  for (const s of ['cn', 'ma', 'sc']) {
+    const sub = data.subjects[s];
+    if (!sub || sub.status !== 'AUTHORED_FROM_REAL_COURSE') {
+      throw new Error(`subject ${s} is not an accepted real-paper entry`);
     }
-    loaded.push({ ...p, obj, literalSha: sha256(Buffer.from(literal, 'utf8')) });
+    sourceItems[s] = sub.questions.map((q, i) => ({
+      src: `${DATA_REL}#${s}/${i + 1}`,
+      stem: q.q,
+      choices: q.choices,
+      answer: q.answer,
+      explain: q.explain,
+    }));
   }
-
-  // ---- 月测卷：按月分组，同月内按日期顺序拼接 ----
-  const byMonth = new Map();
-  for (const p of loaded) {
-    const month = p.paper.slice(0, 7);
-    if (!byMonth.has(month)) byMonth.set(month, []);
-    byMonth.get(month).push(p);
-  }
+  // 英语：真实页 `items` 的原始顺序即卷面顺序；`answer` 是**原卷下标**（非洗牌后的下标）
+  sourceItems.en = en.items.map((q, i) => ({
+    src: `${EN_REL}#${i + 1}（${q.type}）`,
+    stem: q.type === 'story' ? `${q.en}\n问：${q.question}` : q.en,
+    choices: q.choices,
+    answer: q.answer,
+    explain: q.explain,
+  }));
 
   const papers = [];
-  for (const [month, list] of [...byMonth.entries()].sort()) {
-    list.sort((a, b) => a.paper.localeCompare(b.paper));
-    const paperId = `month-${month}`;
-    for (const subject of SUBJECTS) {
-      const items = [];
-      let q = 0;
-      for (const p of list) {
-        const arr = p.obj[subject];
-        const picked = selectItems(p, subject, arr);
-        picked.forEach(({ idx }) => {
-          const [stem, options, answer, explain] = arr[idx];
-          if (typeof stem !== 'string' || !Array.isArray(options)) {
-            throw new Error(`bad item ${p.paper}/${subject}#${idx + 1}`);
-          }
-          if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) {
-            throw new Error(`bad answer index ${p.paper}/${subject}#${idx + 1}`);
-          }
-          q += 1;
-          items.push({
-            q,
-            src: `${p.paper}#${idx + 1}`,
-            opt: options.length,
-            answer,
-            // 只存哈希：既不把题面写进库（避免「内容入库=新出题」的误解），
-            // 又能逐题校验「客户端展示的题面/选项顺序」与已验收原卷一致。
-            stem_sha256: sha256(Buffer.from(stem, 'utf8')),
-            opt_sha256: sha256(Buffer.from(JSON.stringify(options), 'utf8')),
-            explain_sha256: sha256(Buffer.from(String(explain || ''), 'utf8')),
-          });
-        });
-      }
-      papers.push({
-        paper_id: paperId,
-        kind: 'monthly',
-        month,
-        subject,
-        item_count: items.length,
-        sources: list.map((p) => p.paper),
-        items,
-      });
+  for (const subject of SUBJECTS) {
+    const raw = sourceItems[subject];
+    if (raw.length !== EXPECTED_ITEMS) {
+      throw new Error(`${subject}: expected ${EXPECTED_ITEMS} real questions, got ${raw.length}`);
     }
+    const items = raw.map((it, idx) => {
+      const q = idx + 1;
+      const opt = it.choices.length;
+      if (!Number.isInteger(it.answer) || it.answer < 0 || it.answer >= opt) {
+        throw new Error(`${subject}#${q}: bad answer index ${it.answer} (opt=${opt})`);
+      }
+      const ids = it.choices.map(choiceId);
+      if (new Set(ids).size !== ids.length) {
+        throw new Error(`${subject}#${q}: duplicate choice payload in accepted paper`);
+      }
+      return {
+        q,
+        src: it.src,
+        opt,
+        answer: it.answer,
+        // 洗牌映射的核心：原卷顺序载荷 + 原卷下标 + 逐选项指纹 + 正确选项载荷
+        choices: it.choices,
+        correct: it.choices[it.answer],
+        choice_sha256: ids,
+        correct_sha256: ids[it.answer],
+        stem_sha256: sha256(Buffer.from(String(it.stem), 'utf8')),
+        explain_sha256: sha256(Buffer.from(String(it.explain || ''), 'utf8')),
+      };
+    });
+    papers.push({
+      paper_id: `month-${month}`,
+      kind: 'monthly',
+      month,
+      subject,
+      item_count: items.length,
+      sources: [subject === 'en' ? EN_REL : DATA_REL],
+      items,
+    });
   }
 
   const registryDigest = sha256(
     Buffer.from(
       JSON.stringify(
         papers.map((p) => ({
-          paper_id: p.paper_id, subject: p.subject, item_count: p.item_count,
-          answers: p.items.map((i) => [i.q, i.answer, i.src]),
+          paper_id: p.paper_id,
+          subject: p.subject,
+          item_count: p.item_count,
+          answers: p.items.map((i) => [i.q, i.opt, i.answer, i.correct_sha256, i.src]),
         })),
       ),
       'utf8',
     ),
   );
 
-  return { srcSha, loaded, papers, registryDigest };
+  return { dataSha, enSha: en.sha, enLiteralSha: en.literalSha, papers, registryDigest };
 }
 
 const SQL_HEAD = `-- ============================================================================
--- 20261211_r5_monthly_paper_registry.sql —— 月测题库注册表（**独立命名空间 / 类型绑定**）
+-- 20261211_r5_monthly_paper_registry.sql —— 月测题库注册表（**真实 20 题原卷 / 独立命名空间**）
 --
--- 授权依据：SUPERVISOR-2213 \`7623200409\`
---   「从老板已验收的四科真实原卷确定性提取答案键、题号及选项顺序，准备独立月测命名空间/
---     类型绑定的候选注册SQL（不要让周测卷可作为月测卷提交，不覆盖既有周测键；
---     仅隔离验证，正式DDL另批）。」
+-- 授权依据：
+--   · SUPERVISOR-2213 \`7623200409\`「从老板已验收的四科真实原卷确定性提取答案键、题号及选项顺序」
+--   · SUPERVISOR-0121 \`7628710644\`（P0 返工）「立即停止该 18 题注册方案，直接从老板已验收的
+--     四科 20 题页面/冻结试玩提取实际题号、选项顺序、答案（含随机顺序映射），不改题目/朗读」
 --
--- 生成方式：**不是手写数据**。由 \`tools/build-monthly-paper-registry.mjs\` 从
---   \`v6/weekly-exam.js\` 的三份已验收真实周测卷（2026-11-15 / 2026-11-22 / 2026-11-29）
---   逐题提取后确定性拼接；生成器可 \`--check\` 复算并比对 digest。
---   零新增题面：每道题都带 \`src\`（原卷日期#原卷题号），可逐题回溯到已验收原卷。
+-- 生成方式：**不是手写数据**，由 \`tools/build-monthly-paper-registry.mjs\` 从两份已验收原卷提取：
+--   · cn / ma / sc ← \`v6/monthly-assessment-data.js\`（AUTHORED_FROM_REAL_COURSE，20 题/科）
+--   · en           ← \`v6/english-monthly-assessment.html\` 的 \`const items\`（20 题，6/4/4/4/2 分区）
+--   四科各 20 题 = 80 题；每道题带 \`src\`（源文件#题号）可逐题回溯。生成器可 \`--check\` 复算。
+--   上一版「周测三卷拼 18 题」方案已**整体删除**（历史见 commit 08c601b，未发布、未合并）。
 --
 -- 关键设计（每条都有对应测试）：
---   · **独立命名空间**：月测题卷 id 一律 \`month-YYYY-MM\`（约束 CHECK 锁定），
---     与周测题卷 id（纯日期 \`2026-11-15\`）**不可能相同**，不存在「同一 id 两套键」。
---   · **类型绑定**：本表 \`kind\` 只有 \`'monthly'\`（CHECK 锁死）；周测键仍只存在于
---     生产既有 \`r5_weekly_answer_key_all()\` 里，本文件**一个字节都不改它**
---     → 周测卷无法作为月测卷提交（月测 RPC 只查本表，查不到即 UNKNOWN_PAPER），
---       月测卷也无法作为周测卷提交（周测 RPC 只查它自己的日期映射与注册表）。
---   · **题号由生成顺序决定**：1..N 连续整数，选项顺序原样保留（\`opt\` = 选项个数，
---     \`opt_sha256\` = 该题选项数组的哈希），答案 \`answer\` = 原卷正确选项下标。
---   · 表只读：开 RLS 且**不建策略**，对 anon/authenticated 全部收权；
---     取值只经 \`r5_exam_paper_key()\`（SECURITY DEFINER + 固定 search_path，EXECUTE 不授任何人）。
+--   · **独立命名空间**：月测题卷 id 一律 \`month-YYYY-MM\`（CHECK 锁定），与周测日期 id 天然不相交。
+--   · **类型绑定**：本表 \`kind\` 只有 \`'monthly'\`；周测键仍在生产 \`r5_weekly_answer_key_all()\`
+--     里，本文件一个字节都不改它 → 周测卷不能当月底卷提交，月底卷也不能当周测卷提交。
+--   · **含随机顺序映射**：\`v6/english-monthly-assessment.html\` 的 \`freshQuestions()\` 每次开考都
+--     洗牌选项并重算下标，所以每题同时存 \`choices\`（原卷顺序载荷）、\`answer\`（原卷下标）、
+--     \`choice_sha256\`（逐选项指纹）。洗牌后客户端提交**载荷本身**即可正确判分；
+--     提交整数则按原卷下标解释。两形态都不采信任何自报分数。
+--   · **可变选项数**：真实卷英语 4 选项 / 语数科 3 选项，故 \`opt\` 逐题存（2..6），
+--     不再有「全局三选一」的硬编码（旧客户端 \`OPTION_COUNT=3\` 会让英语第 4 选项永远交不上）。
+--   · **题号严格 1..N**：题号由原卷顺序决定，\`'01'\` 一律拒；逐题结构校验放**触发器**
+--     （PostgreSQL 的 CHECK 里不能写子查询）。
+--   · 表只读：开 RLS 且**不建策略**，对 anon/authenticated 全部收权；取值只经
+--     \`r5_exam_paper_key()\`（SECURITY DEFINER + 固定 search_path，EXECUTE 不授任何人）。
 --
--- 回滚：\`20261211_r5_monthly_paper_registry_rollback.sql\`（DROP 表与函数；
---   生产既有周测键函数**未改**，无需回滚）。
+-- 回滚：\`20261211_r5_monthly_paper_registry_rollback.sql\`（生产既有周测键函数**未改**，无需回滚）。
 -- ============================================================================
 
 BEGIN;
@@ -214,21 +242,21 @@ CREATE TABLE IF NOT EXISTS public.r5_exam_papers (
   source_digest  text        NOT NULL,
   created_at     timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT r5_exam_papers_pk            PRIMARY KEY (paper_id, subject),
-  -- 独立命名空间：月测题卷 id 只能是 month-YYYY-MM（与周测的日期 id 天然不相交）
   CONSTRAINT r5_exam_papers_id_ns         CHECK (paper_id ~ '^month-[0-9]{4}-[0-9]{2}$'),
   CONSTRAINT r5_exam_papers_id_month_same CHECK (paper_id = 'month-' || month),
-  -- 类型绑定：本表只承载月测；周测键仍由生产既有注册表函数承载（不复用、不覆盖）
   CONSTRAINT r5_exam_papers_kind_monthly  CHECK (kind = 'monthly'),
   CONSTRAINT r5_exam_papers_month_fmt     CHECK (month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
   CONSTRAINT r5_exam_papers_subject        CHECK (subject IN ('cn','ma','en','sc')),
   CONSTRAINT r5_exam_papers_items         CHECK (item_count BETWEEN 1 AND 60),
-  -- 注意：PostgreSQL 的 CHECK 里**不能写子查询**，所以「逐题题号/答案范围」的结构校验
-  -- 放在下面的 BEFORE INSERT/UPDATE 触发器里（见 r5_exam_papers_validate），不是 CHECK。
+  -- 注意：PostgreSQL 的 CHECK 里**不能写子查询**，逐题结构校验走下面的触发器。
   CONSTRAINT r5_exam_papers_key_array     CHECK (jsonb_typeof(answer_key) = 'array'
                                                  AND jsonb_array_length(answer_key) = item_count)
 );
 
--- 逐题结构校验（题号严格 1..N 且不重复、选项数 ≥1、answer 在选项范围内）
+-- 逐题结构校验：
+--   题号严格 1..N 且规范十进制；opt 2..6；choices 数组长度 = opt；answer 在 0..opt-1；
+--   correct 必须等于 choices[answer]；同一题内选项载荷不得重复（重复会让「按载荷判分」二义）；
+--   choice_sha256 / opt 长度必须一致。
 CREATE OR REPLACE FUNCTION public.r5_exam_papers_validate() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path TO 'public', 'pg_temp'
@@ -250,16 +278,34 @@ BEGIN
   IF v_dist <> NEW.item_count THEN
     RAISE EXCEPTION 'r5_exam_papers: question ids must be distinct 1..%, got % distinct', NEW.item_count, v_dist;
   END IF;
+
   SELECT count(*) INTO v_bad
     FROM jsonb_array_elements(NEW.answer_key) e
-   WHERE (e ->> 'q') IS DISTINCT FROM ((e ->> 'q')::int)::text   -- '01' 一律拒（必须是规范十进制）
+   WHERE (e ->> 'q') IS DISTINCT FROM ((e ->> 'q')::int)::text   -- '01' 一律拒
       OR (e ->> 'q')::int NOT BETWEEN 1 AND NEW.item_count
-      OR (e ->> 'opt')::int < 1
+      OR (e ->> 'opt') IS NULL
+      OR (e ->> 'opt')::int NOT BETWEEN 2 AND 6
       OR (e ->> 'answer') IS NULL
-      OR (e ->> 'answer')::int NOT BETWEEN 0 AND (e ->> 'opt')::int - 1;
+      OR (e ->> 'answer')::int NOT BETWEEN 0 AND (e ->> 'opt')::int - 1
+      OR jsonb_typeof(e -> 'choices') <> 'array'
+      OR jsonb_array_length(e -> 'choices') <> (e ->> 'opt')::int
+      OR jsonb_typeof(e -> 'choice_sha256') <> 'array'
+      OR jsonb_array_length(e -> 'choice_sha256') <> (e ->> 'opt')::int
+      OR (e -> 'correct') IS NULL
+      OR (e -> 'choices' -> ((e ->> 'answer')::int)) IS DISTINCT FROM (e -> 'correct');
   IF v_bad > 0 THEN
     RAISE EXCEPTION 'r5_exam_papers: % malformed item(s) in % / %', v_bad, NEW.paper_id, NEW.subject;
   END IF;
+
+  SELECT count(*) INTO v_bad
+    FROM jsonb_array_elements(NEW.answer_key) e
+   WHERE (SELECT count(DISTINCT c) FROM jsonb_array_elements(e -> 'choices') c)
+         <> (e ->> 'opt')::int;
+  IF v_bad > 0 THEN
+    RAISE EXCEPTION 'r5_exam_papers: % item(s) with duplicate choice payload in % / %',
+      v_bad, NEW.paper_id, NEW.subject;
+  END IF;
+
   RETURN NEW;
 END;
 $function$;
@@ -279,12 +325,11 @@ GRANT SELECT ON public.r5_exam_papers TO service_role;
 
 COMMENT ON TABLE public.r5_exam_papers IS
   '月测题库注册表（独立命名空间 month-YYYY-MM，kind 只有 monthly）。'
-  '答案键由已验收真实原卷确定性提取（逐题带 src 来源可回溯），不覆盖周测键。'
+  '答案键由已验收真实 20 题原卷确定性提取（逐题带 src 可回溯），含原卷选项顺序与逐选项指纹（洗牌映射），不覆盖周测键。'
   '只读：RLS 无策略 + anon/authenticated 全收权；取值只经 r5_exam_paper_key()。';
 
 -- ---------------------------------------------------------------------------
 -- 取值函数：只给 SECURITY DEFINER 的月测 RPC 内部调用；不授 authenticated/anon
--- （与生产 r5_weekly_answer_key 的权限口径一致：答案键不得经由客户端路径泄露）
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.r5_exam_paper_key(
   p_paper   text,
@@ -306,12 +351,12 @@ REVOKE ALL ON FUNCTION public.r5_exam_paper_key(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.r5_exam_paper_key(text, text) FROM anon, authenticated;
 
 COMMENT ON FUNCTION public.r5_exam_paper_key(text, text) IS
-  '月测答案键唯一出口：只认本表 month-YYYY-MM 命名空间；返回逐题 {q, src, opt, answer, ...} 数组。'
+  '月测答案键唯一出口：只认本表 month-YYYY-MM 命名空间；返回逐题 {q, src, opt, answer, choices, correct, choice_sha256} 数组。'
   'EXECUTE 不授 anon/authenticated（答案键不经客户端路径泄露）。';
 
 -- ---------------------------------------------------------------------------
--- 课程计划注册表：跨月/当月月测的「完整历史课程资格」判据（按科目逐日排课）
--- 同样由生成器从 v6/november-subject-schedule.js 确定性提取，不手工填表。
+-- 课程计划注册表：月测/补测「完整历史课程资格」的权威排课日
+-- 由生成器从 v6/november-subject-schedule.js 确定性提取，不手工填表。
 -- 缺该月计划 → 资格判定 fail-closed 返回 PLAN_MISSING（不静默放行）。
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.r5_course_month_plan (
@@ -335,7 +380,7 @@ COMMENT ON TABLE public.r5_course_month_plan IS
 
 `;
 
-function sqlRows(papers, srcSha, digest) {
+function sqlRows(papers, digest) {
   const out = [];
   for (const p of papers) {
     const keyJson = JSON.stringify(p.items);
@@ -343,7 +388,8 @@ function sqlRows(papers, srcSha, digest) {
     out.push(
       `INSERT INTO public.r5_exam_papers (paper_id, kind, month, subject, item_count, answer_key, source_digest)\n` +
       `VALUES ('${p.paper_id}', 'monthly', '${p.month}', '${p.subject}', ${p.item_count}, '${esc}'::jsonb, '${digest}')\n` +
-      `ON CONFLICT (paper_id, subject) DO NOTHING;`
+      `ON CONFLICT (paper_id, subject) DO UPDATE SET item_count = EXCLUDED.item_count,` +
+      ` answer_key = EXCLUDED.answer_key, source_digest = EXCLUDED.source_digest;`
     );
   }
   return out.join('\n');
@@ -351,7 +397,7 @@ function sqlRows(papers, srcSha, digest) {
 
 function main() {
   const check = process.argv.includes('--check');
-  const { srcSha, papers, registryDigest } = build();
+  const { dataSha, enSha, enLiteralSha, papers, registryDigest } = build();
 
   const plan = buildCoursePlan();
   const planSql = plan.rows
@@ -360,10 +406,11 @@ function main() {
 
   const sql =
     SQL_HEAD +
-    '-- 生成器：tools/build-monthly-paper-registry.mjs（源文件 sha256 ' + srcSha + '）\n' +
-    '-- 注册表 digest：' + registryDigest + '\n' +
-    '-- 逐题来源见每行 answer_key 里的 src 字段（原卷日期#原卷题号）\n' +
-    sqlRows(papers, srcSha, registryDigest) + '\n\n' +
+    '-- 生成器：tools/build-monthly-paper-registry.mjs\n' +
+    '--   v6/monthly-assessment-data.js      sha256 ' + dataSha + '\n' +
+    '--   v6/english-monthly-assessment.html sha256 ' + enSha + ' / items 字面量 sha256 ' + enLiteralSha + '\n' +
+    '-- 注册表 digest（逐题 q/opt/answer/正确选项指纹/src）：' + registryDigest + '\n' +
+    sqlRows(papers, registryDigest) + '\n\n' +
     `-- 课程计划（源：v6/november-subject-schedule.js，digest ${plan.digest}）\n` +
     'INSERT INTO public.r5_course_month_plan (month, subject, day) VALUES\n  ' +
     planSql + '\nON CONFLICT (month, subject, day) DO NOTHING;\n\n' +
@@ -371,17 +418,22 @@ function main() {
 
   const manifest = {
     generated_by: 'tools/build-monthly-paper-registry.mjs',
-    generated_at_note: '时间戳不写入内容，避免每次生成都漂移（提交时间见 git log）',
+    generated_at_note: '时间戳不写入内容（提交时间见 git log），避免每次生成都漂移',
+    supersedes: {
+      version: 'weekly-concat-18q（已被 SUPERVISOR-0121 7628710644 判定返工）',
+      where: 'commit 08c601b（未合并、未发布；本版整体替换其数据段）',
+    },
     policy: {
       namespace: 'month-YYYY-MM（与周测日期 id 不同命名空间）',
       kind_binding: 'monthly only（周测键仍由生产 r5_weekly_answer_key_all 承载，本候选未改）',
-      composition: '同月已验收真实卷按日期顺序、逐科顺序拼接；题号 1..N；选项顺序原样保留',
-      new_content: 'none（逐题带 src 溯源；不创作题面）',
+      composition: '四科各 20 题，逐题来自已验收真实月测原卷；题号=原卷顺序；选项顺序=原卷顺序',
+      new_content: 'none（零创作、零改题、零改朗读）',
+      shuffle_mapping: '每题存 choices（原卷载荷）+ answer（原卷下标）+ choice_sha256（逐选项指纹）；洗牌后按载荷判分',
+      option_counts: '英语 4 / 语数科 3（逐题 opt，取消全局三选一硬编码）',
     },
     source: {
-      path: SRC_REL,
-      sha256: srcSha,
-      papers: PAPERS.map((p) => ({ const: p.constName, paper: p.paper, note: p.note })),
+      monthly_data: { path: DATA_REL, sha256: dataSha, subjects: ['cn', 'ma', 'sc'], questions_per_subject: 20 },
+      english_paper: { path: EN_REL, sha256: enSha, items_literal_sha256: enLiteralSha, questions: 20 },
     },
     course_plan: {
       path: 'v6/november-subject-schedule.js',
@@ -397,7 +449,8 @@ function main() {
       subject_name: SUBJECT_NAMES[p.subject],
       item_count: p.item_count,
       sources: p.sources,
-      answers: p.items.map((i) => ({ q: i.q, src: i.src, answer: i.answer, opt: i.opt })),
+      option_count_histogram: p.items.reduce((acc, i) => { acc[i.opt] = (acc[i.opt] || 0) + 1; return acc; }, {}),
+      answers: p.items.map((i) => ({ q: i.q, src: i.src, opt: i.opt, answer: i.answer, correct_sha256: i.correct_sha256 })),
     })),
   };
   const json = JSON.stringify(manifest, null, 2) + '\n';
@@ -406,21 +459,21 @@ function main() {
   const jsonPath = path.resolve(ROOT, OUT_JSON_REL);
 
   if (check) {
-    const sqlOk = existsSync(sqlPath) && readFileSync(sqlPath, 'utf8') === sql;
-    const jsonOk = existsSync(jsonPath) && readFileSync(jsonPath, 'utf8') === json;
+    const sqlOk = existsSync(sqlPath) && normEol(readFileSync(sqlPath, 'utf8')) === normEol(sql);
+    const jsonOk = existsSync(jsonPath) && normEol(readFileSync(jsonPath, 'utf8')) === normEol(json);
     if (!sqlOk || !jsonOk) {
       console.error(`DRIFT sql=${sqlOk} json=${jsonOk}`);
       process.exit(1);
     }
-    console.log(`OK 注册表与生成器一致：${papers.length} 卷 / digest ${registryDigest.slice(0, 12)}…`);
+    console.log(`OK 注册表与生成器一致：${papers.length} 卷 / ${papers.reduce((a, p) => a + p.item_count, 0)} 题 / digest ${registryDigest.slice(0, 12)}…`);
     return;
   }
 
-  writeFileSync(sqlPath, sql, 'utf8');
-  writeFileSync(jsonPath, json, 'utf8');
+  writeFileSync(sqlPath, toEol(sql), 'utf8');
+  writeFileSync(jsonPath, toEol(json), 'utf8');
   console.log(`WROTE ${OUT_SQL_REL} (${Buffer.byteLength(sql, 'utf8')} B)`);
   console.log(`WROTE ${OUT_JSON_REL} (${Buffer.byteLength(json, 'utf8')} B)`);
-  console.log(`papers=${papers.length} registry_digest=${registryDigest}`);
+  console.log(`papers=${papers.length} items=${papers.reduce((a, p) => a + p.item_count, 0)} registry_digest=${registryDigest}`);
 }
 
 /** 从 11 月真实课表提取每科排课日（确定性；只认 subjects 数组，不认 lesson 计数） */

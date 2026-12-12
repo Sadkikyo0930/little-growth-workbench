@@ -84,8 +84,14 @@ test('RPC-S4 题卷/题量/答案集三重校验，答案键只经独立月测�
   assert.match(SQL, /'ANSWER_SET_MISMATCH'/);
   // 题量由服务端按答案键数组长度推导，不取客户端声称的 total
   assert.match(SQL, /SELECT count\(\*\) INTO v_total FROM jsonb_array_elements\(v_key\)/);
-  // 答对数由服务端比对答案键得出（题号 1..N ↔ 数组下标 0..N-1）
-  assert.match(SQL, /SELECT count\(\*\) INTO v_correct[\s\S]*?v_key -> \(public\.r5_safe_int\(k\) - 1\) ->> 'answer'/);
+  // 答对数由服务端比对答案键得出（题号 1..N ↔ 数组下标 0..N-1）：
+  // 两种提交形态都要被支持——整数按**原卷下标**，载荷按**原卷选项载荷**（洗牌后仍判对）。
+  // SUPERVISOR-0121 7628710644：「答案（含随机顺序映射）」。
+  assert.match(SQL, /SELECT count\(\*\) INTO v_correct[\s\S]*?v_key -> \(public\.r5_safe_int\(k\) - 1\) AS item/);
+  assert.match(SQL, /CASE[\s\S]*?jsonb_typeof\(p_answers -> k\) = 'number'[\s\S]*?it\.item ->> 'answer'[\s\S]*?p_answers -> k\) = \(it\.item -> 'correct'\)/);
+  // 伪造选项（不在该题选项集合内）必须显式拒收，不能静默按答错计
+  assert.match(SQL, /choice_not_in_paper/);
+  assert.match(SQL, /jsonb_array_elements\(it\.item -> 'choices'\) c/);
 });
 
 test('RPC-S5 80% 阈值写死在函数内，且用整数比较（correct*100 >= total*80）', () => {
@@ -475,14 +481,20 @@ test('CL-9 状态文案不得把未知状态说成成功', () => {
   assert.ok(!/成功|已保存/.test(describeStatus('RPC_BAD_PAYLOAD')));
 });
 
-test('CL-10 validateSubmission 拒绝空作答/数组/非整数选项/非法题号', () => {
+test('CL-10 validateSubmission 拒绝空作答/数组/超范围下标/非法题号，接受载荷形态', () => {
   const base = { familyId: 'synthetic-family-main-001', subject: 'ma', paper: 'month-2026-12', deviceId: DEV, kind: 'monthly' };
   assert.equal(validateSubmission({ ...base, answers: {} }).ok, false);
   assert.equal(validateSubmission({ ...base, answers: ['A'] }).ok, false);
   assert.equal(validateSubmission({ ...base, answers: { q1: 1 } }).ok, false);      // 题号必须是 1..N
-  assert.equal(validateSubmission({ ...base, answers: { 1: 3 } }).ok, false);        // 三选一，下标 0..2
-  assert.equal(validateSubmission({ ...base, answers: { 1: 'A' } }).ok, false);      // 不传字母，传下标
+  assert.equal(validateSubmission({ ...base, answers: { 1: 6 } }).ok, false);        // 下标上限 0..5（逐题 opt 由服务端复核）
   assert.equal(validateSubmission({ ...base, answers: { 1: 0 } }).ok, true);
+  assert.equal(validateSubmission({ ...base, answers: { 1: 3 } }).ok, true);         // 英语真实卷 4 选项 → 下标 3 合法
+  // 载荷形态（孩子在洗牌后实际点的那个选项）：字符串 / scene 题的 [emoji, 中文]
+  assert.equal(validateSubmission({ ...base, answers: { 1: '请帮助我。' } }).ok, true);
+  assert.equal(validateSubmission({ ...base, answers: { 1: ['👦🟡', '戴黄帽子的男孩'] } }).ok, true);
+  assert.equal(validateSubmission({ ...base, answers: { 1: '' } }).ok, false);       // 空载荷不是选项
+  assert.equal(validateSubmission({ ...base, answers: { 1: ['a'] } }).ok, false);    // 不是二元组
+  assert.equal(validateSubmission({ ...base, answers: { 1: { h: 'x' } } }).ok, false); // 不认任意对象
   assert.equal(validateSubmission({ ...base, paper: 'month-2026' , answers: { 1: 0 } }).ok, false);
   // 周测日期 id 不是合法月测卷（独立命名空间，本地就拦）
   assert.equal(validateSubmission({ ...base, paper: '2026-11-15', answers: { 1: 0 } }).ok, false);

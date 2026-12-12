@@ -74,8 +74,8 @@ const rowsRes = await db.query(
      FROM public.r5_exam_papers ORDER BY subject`);
 const rows = rowsRes.rows;
 ok('R2 生成物 4 行（month-2026-11 × 四科）', rows.length === 4, JSON.stringify(rows));
-ok('R2b 每科 18 题且键长==item_count',
-  rows.every((r) => r.item_count === 18 && r.n === 18), JSON.stringify(rows));
+ok('R2b 每科 20 题（真实 20 题原卷）且键长==item_count',
+  rows.every((r) => r.item_count === 20 && r.n === 20), JSON.stringify(rows));
 ok('R2c paper_id 全部是 month- 命名空间',
   rows.every((r) => r.paper_id === 'month-2026-11'), JSON.stringify(rows.map((r) => r.paper_id)));
 
@@ -86,21 +86,48 @@ const qRes = await db.query(
      FROM public.r5_exam_papers ORDER BY subject`);
 const contiguous = qRes.rows.every((r) => {
   const qs = r.qs;
-  return Array.isArray(qs) && qs.length === 18 && qs.every((v, i) => v === i + 1);
+  return Array.isArray(qs) && qs.length === 20 && qs.every((v, i) => v === i + 1);
 });
-ok('R3 每科题号严格 1..18 连续', contiguous, JSON.stringify(qRes.rows.map((r) => r.qs)));
+ok('R3 每科题号严格 1..20 连续', contiguous, JSON.stringify(qRes.rows.map((r) => r.qs)));
 
-// ---- R4: 逐题溯源（src 指回已验收原卷）----
+// ---- R4: 逐题溯源（src 指回已验收的真实月测原卷）----
+// 语数科 → v6/monthly-assessment-data.js#<科>/<题号>；英语 → v6/english-monthly-assessment.html#<题号>（<分区>）
 const srcRes = await db.query(
   `SELECT count(*)::int AS n,
-          count(*) FILTER (WHERE e->>'src' ~ '^2026-11-(15|22|29)#([1-9]|1[0-2])$')::int AS good
+          count(*) FILTER (WHERE e->>'src' ~ '^v6/monthly-assessment-data\\.js#(cn|ma|sc)/[0-9]{1,2}$')::int AS from_data,
+          count(*) FILTER (WHERE e->>'src' ~ '^v6/english-monthly-assessment\\.html#[0-9]{1,2}（[a-z]+）$')::int AS from_en
      FROM public.r5_exam_papers p, jsonb_array_elements(p.answer_key) e`);
-ok('R4 每题 src 都指回 2026-11-15/22/29 原卷题号（首周池 12 题，故允许 1..12）',
-  srcRes.rows[0].n === 72 && srcRes.rows[0].good === 72, JSON.stringify(srcRes.rows[0]));
+ok('R4 每题 src 都指回已验收真实月测原卷（语数科 60 / 英语 20，合计 80）',
+  srcRes.rows[0].n === 80 && srcRes.rows[0].from_data === 60 && srcRes.rows[0].from_en === 20,
+  JSON.stringify(srcRes.rows[0]));
+
+// ---- R8: 选项数逐题不同（英语 4 / 语数科 3）——旧版全局「三选一」是硬编码缺陷 ----
+const optRes = await db.query(
+  `SELECT subject, (e->>'opt')::int AS opt, count(*)::int AS n
+     FROM public.r5_exam_papers p, jsonb_array_elements(p.answer_key) e
+    GROUP BY subject, (e->>'opt')::int ORDER BY subject, opt`);
+const optMap = Object.fromEntries(optRes.rows.map((r) => [`${r.subject}:${r.opt}`, r.n]));
+ok('R8a 英语每题 4 选项（20/20）', optMap['en:4'] === 20 && !optMap['en:3'], JSON.stringify(optMap));
+ok('R8b 语数科每题 3 选项（各 20/20）',
+  optMap['cn:3'] === 20 && optMap['ma:3'] === 20 && optMap['sc:3'] === 20, JSON.stringify(optMap));
+
+// ---- R9: 洗牌映射的数据前提——correct 必须就是 choices[answer]，且逐选项指纹长度=opt ----
+const mapRes = await db.query(
+  `SELECT count(*)::int AS n,
+          count(*) FILTER (WHERE (e->'choices'->((e->>'answer')::int)) = (e->'correct'))::int AS consistent,
+          count(*) FILTER (WHERE jsonb_array_length(e->'choice_sha256') = (e->>'opt')::int)::int AS fp_ok
+     FROM public.r5_exam_papers p, jsonb_array_elements(p.answer_key) e`);
+ok('R9 全部 80 题 correct == choices[answer] 且逐选项指纹齐全',
+  mapRes.rows[0].n === 80 && mapRes.rows[0].consistent === 80 && mapRes.rows[0].fp_ok === 80,
+  JSON.stringify(mapRes.rows[0]));
 
 // ---- R5: 非法行必须被拒（触发器 + CHECK）----
+// 夹具按**新 item 形状**（含 choices / correct / choice_sha256）：只补哈希的旧夹具在
+// 「correct 必须等于 choices[answer]」这条校验下会被拒，这是预期（R5h 对照组的失败正是旧夹具）。
 const items = (n) => Array.from({ length: n }, (_, i) => ({
-  q: i + 1, src: '2026-11-15#1', opt: 3, answer: 0, stem_sha256: 'x', opt_sha256: 'y',
+  q: i + 1, src: 'v6/monthly-assessment-data.js#cn/1', opt: 3, answer: 0,
+  choices: ['A', 'B', 'C'], correct: 'A', choice_sha256: ['a', 'b', 'c'],
+  stem_sha256: 'x', explain_sha256: 'y',
 }));
 const insert = async (over) => {
   const base = {
@@ -134,6 +161,16 @@ ok('R5g 未来月 plan 无约束但 id/月必须一致（month 与 id 不一致�
 // 合法插入应成功（证明上面的拒绝不是「一律拒绝」）
 const good = await insert({ paper_id: 'month-2026-12', month: '2026-12' });
 ok('R5h 合法月测行可插入（对照组）', good === null, String(good));
+
+// 洗牌映射相关的新拒绝路径
+ok('R5i 同一题内选项载荷重复被拒（否则按载荷判分二义）',
+  !!(await insert(mk({ items: [{ choices: ['A', 'A', 'C'], correct: 'A' }, {}] }))));
+ok('R5j correct 与 choices[answer] 不一致被拒',
+  !!(await insert(mk({ items: [{ correct: 'B' }, {}] }))));
+ok('R5k choices 长度 != opt 被拒',
+  !!(await insert(mk({ items: [{ choices: ['A', 'B'], correct: 'A' }, {}] }))));
+ok('R5l opt 越界（opt=7）被拒', !!(await insert(mk({ items: [{ opt: 7 }, {}] }))));
+ok('R5m 缺 correct 字段被拒', !!(await insert(mk({ items: [{ correct: undefined }, {}] }))));
 
 // ---- R6: 权限（authenticated/anon 拿不到答案键）----
 const callAs = async (role) => {

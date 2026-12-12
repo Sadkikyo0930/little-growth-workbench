@@ -556,12 +556,40 @@ BEGIN
   END IF;
 
   -- ▼ 6. 答对数由服务端比对答案键得出——客户端自报的 correct/total 根本不存在于入参
-  --     题号 1..N 对应答案键数组下标 0..N-1（与生产 r5_weekly_assessment_upload 同口径）
+  --     题号 1..N 对应答案键数组下标 0..N-1。
+  --
+  --     **洗牌映射（SUPERVISOR-0121 7628710644 要求）**：真实英语卷 `freshQuestions()` 每次开考
+  --     都洗牌选项并重算下标，所以「第 j 个选项」不是原卷第 j 个。判分因此接受两种形态：
+  --       a) 整数 → 按**原卷下标**解释（语数科页面顺序固定，走这条）；
+  --       b) 载荷本身（字符串，或 scene 题的 [emoji, 中文] 数组）→ 与**正确选项载荷**做 jsonb 相等比较
+  --          → 洗牌后仍然判对（英语页走这条）。
+  --     两种形态都必须落在该题的选项集合内，否则该题拒收（BAD_ANSWERS），不给「伪造选项」蒙分。
+  --     ⚠️ 非法载荷若静默按「错」计分，会让「提交了不存在的选项」看起来像答错，故显式拒收。
+  IF EXISTS (
+    SELECT 1
+      FROM jsonb_object_keys(p_answers) k
+     CROSS JOIN LATERAL (SELECT v_key -> (public.r5_safe_int(k) - 1) AS item) it
+     WHERE CASE
+             WHEN jsonb_typeof(p_answers -> k) = 'number'
+               THEN public.r5_safe_int(p_answers ->> k) IS NULL
+                    OR public.r5_safe_int(p_answers ->> k) NOT BETWEEN 0 AND (it.item ->> 'opt')::int - 1
+             ELSE NOT EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(it.item -> 'choices') c
+                     WHERE c = (p_answers -> k))
+           END
+  ) THEN
+    RETURN jsonb_build_object('status', 'BAD_ANSWERS',
+      'reason', 'choice_not_in_paper', 'zero_write', true);
+  END IF;
+
   SELECT count(*) INTO v_correct
     FROM jsonb_object_keys(p_answers) k
-   WHERE public.r5_safe_int(p_answers ->> k)
-         = public.r5_safe_int(v_key -> (public.r5_safe_int(k) - 1) ->> 'answer')
-     AND public.r5_safe_int(p_answers ->> k) IS NOT NULL;
+   CROSS JOIN LATERAL (SELECT v_key -> (public.r5_safe_int(k) - 1) AS item) it
+   WHERE CASE
+           WHEN jsonb_typeof(p_answers -> k) = 'number'
+             THEN public.r5_safe_int(p_answers ->> k) = (it.item ->> 'answer')::int
+           ELSE (p_answers -> k) = (it.item -> 'correct')
+         END;
 
   -- 80% 用**整数**比较，不经浮点/numeric 舍入：correct*100 >= total*80
   -- 5/6 → 83 分档（500/6=83.33）；4/5 = 80.00 达标；3/4 = 75 不达标。
