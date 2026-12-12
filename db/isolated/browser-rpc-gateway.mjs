@@ -45,6 +45,17 @@ const PORT = Number(arg('--port', '0'));
 const OMITS = [];
 for (let i = 0; i < args.length; i += 1) if (args[i] === '--omit' && args[i + 1]) OMITS.push(args[i + 1]);
 
+/* 测试专用：--course-complete <family>（可重复）-> 为该家庭补种**服务端** course-complete 行。
+   用途（SUPERVISOR-1620 `7648108167`）：设备 B 的课程完成状态必须来自服务端记录，
+   不能用「把设备 A 的 localStorage 预填进设备 B」冒充跨设备恢复。
+   行形状与页面真实上传一致：record_id = v6-<16hex>-course-<day>-<code>，
+   record_data = { source:'v6', day, month, completed_at }（family-progress-merge.planMerge 的自证规则）。 */
+const COURSE_COMPLETE_FAMILIES = [];
+for (let i = 0; i < args.length; i += 1) {
+  if (args[i] === '--course-complete' && args[i + 1]) COURSE_COMPLETE_FAMILIES.push(args[i + 1]);
+}
+const SUBJ_CODE = { '语文': 'cn', '数学': 'ma', '英语': 'en', '科学': 'sc' };
+
 const PGLITE_CANDIDATES = [
   process.env.PGLITE_DIR || null,
   '@electric-sql/pglite',
@@ -152,6 +163,38 @@ try {
     await db.exec(`DELETE FROM public.growth_learning_records
       WHERE record_id = 'v6a-ev-'||'${f}'||'-${sub}-'||'${d}' AND family_id = '${f}'`);
   }
+  /* 服务端权威完成记录（隔离夹具）：按 r5_course_month_plan 的「真实排课日 x 科目」逐条种。
+     只种被 --course-complete 点名的家庭；时间是固定历史值，避免用「现在」造出未来时间。 */
+  const schedSrc = fs.readFileSync(path.resolve(ROOT, 'v6/november-subject-schedule.js'), 'utf8');
+  const schedCtx = { window: {} };
+  (await import('node:vm')).runInNewContext(schedSrc, schedCtx);
+  const SCHED = schedCtx.window.V6_NOV_SCHEDULE || { month: PMONTH, days: [] };
+  for (const fam of COURSE_COMPLETE_FAMILIES) {
+    const plan = [];
+    for (const d of (SCHED.days || [])) {
+      for (const cn of (d.subjects || [])) {
+        const code = SUBJ_CODE[cn];
+        if (code) plan.push({ subject: cn, day: Number(d.day) });
+      }
+    }
+    for (const row of plan) {
+      const code = SUBJ_CODE[row.subject];
+      if (!code) continue;
+      const day = Number(row.day);
+      const iso = (SCHED.month || PMONTH) + '-' + String(day).padStart(2, '0');
+      const rid = 'v6-' + 'a1b2c3d4e5f60718' + '-course-' + day + '-' + code;
+      await db.query(
+        `INSERT INTO public.growth_learning_records
+           (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+         VALUES ($1,$2,'course-complete',$3,$6,$4::jsonb,$5)
+         ON CONFLICT (record_id) DO NOTHING`, [
+          rid, fam, row.subject,
+          JSON.stringify({ source: 'v6', day, version: 1, month: (SCHED.month || PMONTH),
+            completed_at: iso + 'T09:00:00+08:00' }),
+          PARENT_A, day,
+        ]);
+    }
+  }
 } catch (e) {
   console.log('GATEWAY_BOOT_FAILED: ' + String(e && e.message || e));
   process.exit(3);
@@ -216,7 +259,8 @@ function serveStatic(res, filePath) {
   // 因为页面模块 `v6/r5/assessment-page-rpc.mjs` 已改为「零内置身份」，
   // 正式包里不含 `isolated:<family>` 这类测试令牌 —— 身份只属于本隔离网关。
   if (rel === 'v6/monthly-assessment.html' || rel === 'v6/english-monthly-assessment.html'
-      || rel === 'v6/makeup-assessment.html' || rel === 'v6/monthly-assessment-hub.html') {
+      || rel === 'v6/makeup-assessment.html' || rel === 'v6/monthly-assessment-hub.html'
+      || rel === 'v6/index.html') {
     const src = data.toString('utf8');
     const inject = `<script>globalThis.__V6_ASSESSMENT_RPC__=true;globalThis.__V6_ASSESSMENT_RPC_BASE__='http://127.0.0.1:${serverPort}/isolated-r5/v1/rdb/rest';`
       + `globalThis.__V6_R5_TOKEN__=function(fid){return fid?'isolated:'+String(fid):null;};</script>`;
@@ -307,6 +351,45 @@ const server = http.createServer(async (req, res) => {
       json(res, 400, { code: (e && e.code) || 'P0001', message: String(e && e.message || e).slice(0, 300) });
     } finally {
       try { await db.exec('RESET ROLE;'); await setClaims(null); } catch { /* ignore */ }
+    }
+    return;
+  }
+
+  /* 只读 SELECT（PostgREST 形状的最小实现）：GET /isolated-r5/v1/rdb/rest/growth_learning_records
+       ?family_id=eq.<fid>&record_type=eq.course-complete&select=...
+     为什么需要：跨设备恢复必须**从服务端读行**，不能靠测试把设备 A 的 localStorage 塞给设备 B。
+     RLS 语义对齐生产：令牌只能读自己所属家庭的 family_id，否则 403（不返回空数组冒充成功）。 */
+  const sel = p.match(/^\/isolated-r5\/v1\/rdb\/rest\/growth_learning_records$/);
+  if (sel) {
+    if (req.method !== 'GET') { json(res, 405, { code: 'METHOD_NOT_ALLOWED', message: 'use GET' }); return; }
+    const auth = String(req.headers.authorization || '');
+    const tk = /^Bearer\s+(.+)$/i.exec(auth);
+    const rec = { t: new Date().toISOString(), rpc: 'select:growth_learning_records', token: tk ? 'present' : 'absent' };
+    if (!tk) { requests.push({ ...rec, status: 401 }); json(res, 401, { code: 'NO_SESSION', message: 'missing bearer' }); return; }
+    const parts = String(tk[1]).split(':');
+    if (parts[0] !== 'isolated' || parts.length < 2) {
+      requests.push({ ...rec, status: 401 });
+      json(res, 401, { code: 'BAD_SESSION', message: 'isolated token shape' }); return;
+    }
+    const famToken = parts.slice(1).join(':');
+    const wantFam = (u.searchParams.get('family_id') || '').replace(/^eq\./, '');
+    const wantType = (u.searchParams.get('record_type') || '').replace(/^eq\./, '');
+    if (!wantFam) { requests.push({ ...rec, status: 400 }); json(res, 400, { code: 'FAMILY_REQUIRED', message: 'family_id=eq.<fid> required' }); return; }
+    if (wantFam !== famToken) {
+      requests.push({ ...rec, status: 403, family: wantFam });
+      json(res, 403, { code: 'RLS_DENIED', message: 'token family mismatch' }); return;
+    }
+    try {
+      const rows = (await db.query(
+        `SELECT record_id, family_id, record_type, subject, learning_day, record_data, created_by
+           FROM public.growth_learning_records
+          WHERE family_id = $1 AND ($2 = '' OR record_type = $2)
+          ORDER BY record_id`, [wantFam, wantType])).rows || [];
+      requests.push({ ...rec, status: 200, family: wantFam, rows: rows.length });
+      json(res, 200, rows);
+    } catch (e) {
+      requests.push({ ...rec, status: 400, error: String(e.message || e).slice(0, 160) });
+      json(res, 400, { code: 'P0001', message: String(e.message || e).slice(0, 300) });
     }
     return;
   }
