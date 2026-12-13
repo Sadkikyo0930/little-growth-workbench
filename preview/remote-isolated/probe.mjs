@@ -54,6 +54,8 @@ const IPHONE = {
   locale: 'zh-CN', timezoneId: 'Asia/Shanghai',
 };
 
+console.log('PROBE_BASE ' + BASE + (SHARECODE ? ' (sharecode present)' : '') + '  at ' + new Date().toISOString());
+
 const browser = await pw.chromium.launch({ executablePath: CHROME[0], headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 
