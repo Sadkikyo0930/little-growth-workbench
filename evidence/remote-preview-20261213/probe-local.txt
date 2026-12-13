@@ -1,3 +1,4 @@
+PROBE_BASE http://127.0.0.1:8791  at 2026-12-13T04:21:31.554Z
   PASS R-ma ma 渲染 18 题（选项 72）标题含题数
   PASS R-ma-visual 数学图形题容器实际渲染（>0）
   PASS X-ma-render 无跨域请求（CSP + 路由双拦）
