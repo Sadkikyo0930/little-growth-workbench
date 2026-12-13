@@ -22,26 +22,62 @@ export const SUBJECTS = ['语文', '数学', '英语', '科学'];
 
 const str = v => String(v == null ? '' : v);
 
-/** 从云端已读行里挑出「今天有整轮成绩」的科目 → attempt_id（同科取最新一轮）。 */
-export function todayAttempts(rows, opts = {}) {
-  const want = Number(opts.day);
-  const day = Number.isInteger(want) && want > 0 ? want : null;
-  const date = str(opts.date); // 'YYYY-MM-DD'（上海）
-  const list = Array.isArray(rows) ? rows : [];
+/**
+ * 记录时刻 → 上海日期。
+ *
+ * 为什么不能直接 `at.startsWith(date)`：`at` 是 UTC ISO（例：2026-12-12T20:30:00Z），
+ * 而 date 是上海日期（= 2026-12-13）。北京时间 00:00–08:00 之间产生的记录，
+ * 两者前缀必然不同 —— 旧写法会把「今天的轮次」判成「不是今天」，
+ * 也会把「昨天的轮次」判成「今天」，补派生就会错配日期。
+ * 优先用上传时服务端已确认的 `date` 字段（上海日期），否则按 Asia/Shanghai 换算。
+ */
+export function shDateOf(recordData, fallbackTs) {
+  const d = recordData || {};
+  const explicit = str(d.date);
+  if (/^20\d{2}-\d{2}-\d{2}$/.test(explicit)) return explicit;
+  const ts = str(fallbackTs || d.at || d.completed_at || '');
+  if (!ts) return '';
+  /* completed_at 是服务端按 Asia/Shanghai 写出的本地时间串（无时区），前缀即上海日期。 */
+  if (/^20\d{2}-\d{2}-\d{2}T/.test(ts) && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(ts)) return ts.slice(0, 10);
+  const dt = new Date(ts);
+  if (isNaN(dt.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(dt);
+  } catch {
+    return ts.slice(0, 10);
+  }
+}
+
+/** 每一轮「今天已有整轮成绩」的科目 → { attemptId, day, date }（同科取最新一轮，按时间序）。 */
+export function attemptPlan(rows, opts = {}) {
+  const wantDay = Number(opts.day);
+  const onlyDay = Number.isInteger(wantDay) && wantDay > 0 ? wantDay : null;
+  const date = str(opts.date);
   const out = new Map();
-  for (const r of list) {
+  for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || r.record_type !== 'course-attempt') continue;
     const d = r.record_data || {};
     const aid = str(d.attempt_id);
     if (!aid) continue;
-    if (day !== null && Number(r.learning_day) !== day) continue;
+    const day = Number(r.learning_day);
+    if (!Number.isInteger(day) || day <= 0) continue; /* 没有学习日就无法保证 attempt 与日一致 */
+    if (onlyDay !== null && day !== onlyDay) continue;
+    const recDate = shDateOf(d, d.at);
+    if (!recDate || !date || recDate !== date) continue; /* 只认今天这一轮，严格相等 */
+    if (!SUBJECTS.includes(str(r.subject))) continue;
     const at = str(d.at);
-    if (!date || !at.startsWith(date)) continue; // 只认今天这轮
-    const subject = str(r.subject);
-    if (!SUBJECTS.includes(subject)) continue;
-    out.set(subject, aid); // 行按 created_at 升序读入时，后来者覆盖=最新一轮
+    const prev = out.get(str(r.subject));
+    /* 同一科目多轮：取 at 最新的一轮（显式比较时间，不依赖行的读入顺序）。 */
+    if (!prev || str(prev.at) <= at) out.set(str(r.subject), { subject: str(r.subject), attemptId: aid, day, date: recDate, at });
   }
-  return out;
+  return [...out.values()];
+}
+
+/** 从云端已读行里挑出「今天有整轮成绩」的科目 → attempt_id（同科取最新一轮）。 */
+export function todayAttempts(rows, opts = {}) {
+  const map = new Map();
+  for (const it of attemptPlan(rows, opts)) map.set(it.subject, it.attemptId);
+  return map;
 }
 
 /** 今天已经有完成态的科目（避免重复派生）。 */
@@ -60,27 +96,20 @@ export function completedToday(rows, opts = {}) {
   return done;
 }
 
-/** 纯规划：今天还需要补派生哪些科目。 */
+/** 纯规划：今天还需要补派生哪些科目（每条带自己的学习日，绝不跨日错配）。 */
 export function pendingRepairs(rows, opts = {}) {
-  const attempts = todayAttempts(rows, opts);
-  let day = Number(opts.day);
-  if (!Number.isInteger(day) || day <= 0) {
-    // 没显式给学习日时，用「今天这轮」自己的学习日，绝不跨日猜。
-    day = 0;
-    for (const r of Array.isArray(rows) ? rows : []) {
-      if (!r || r.record_type !== 'course-attempt') continue;
-      const at = str((r.record_data || {}).at);
-      if (opts.date && !at.startsWith(str(opts.date))) continue;
-      day = Math.max(day, Number(r.learning_day) || 0);
-    }
-    if (!day) return [];
-    opts = Object.assign({}, opts, { day: day });
-  }
-  const done = completedToday(rows, opts);
+  const entries = attemptPlan(rows, opts);
+  if (!entries.length) return [];
+  /* 只对「整轮自带的学习日」去重判断完成态：不同学习日不能互相抵消。 */
   const out = [];
-  for (const [subject, attemptId] of attempts) {
-    if (done.has(subject)) continue;
-    out.push({ subject, attemptId, day });
+  const seen = new Set();
+  for (const it of entries) {
+    const key = it.day + '|' + it.subject;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const done = completedToday(rows, { day: it.day, date: it.date });
+    if (done.has(it.subject)) continue;
+    out.push({ subject: it.subject, attemptId: it.attemptId, day: it.day, date: it.date });
   }
   return out;
 }
@@ -117,7 +146,8 @@ export async function repairTodayCompletions(o = {}) {
       if (r && r.ok && r.completed && r.record_id) {
         res.derived++;
         derivedAny = true;
-        if (typeof o.onDerived === 'function') o.onDerived(String(r.record_id), item.subject);
+        /* 必须 await：入队（持久化）要先于领取完成，否则刷新一次这条奖励就丢。 */
+        if (typeof o.onDerived === 'function') await o.onDerived(String(r.record_id), item.subject);
       } else {
         res.skipped++;
       }

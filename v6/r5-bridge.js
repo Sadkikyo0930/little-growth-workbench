@@ -59,6 +59,86 @@
     }).catch(function () { return { status: 'MODULE_UNAVAILABLE' }; });
   }
 
+  /**
+   * 设备通道的「完成态派生 + 碎片结算」（2026-12-13 只读核对后的最小返工）。
+   *
+   * 为什么必须补这一步：
+   *   · 生产 r5_reward_config 的 eligible_record_types 只有 {course-complete}，
+   *     即碎片结算只认完成态记录；
+   *   · 服务端 r5_child_upload_rounds_v2 按设计**不再写** course-complete
+   *     （函数里写明「V5 的完成态由核验通过的整轮直接派生，不需要额外标记行」），
+   *     所以完成态必须由一次**核验通过的整轮**单独调 r5_child_complete_course 派生；
+   *   · 家长会话那条路会调它；孩子的设备没有家长会话，走的是 deviceUpload，
+   *     从前从不调 → 完成态从未成立 → r5_fragment_drops 停在 2026-11-20。
+   *
+   * 为什么不需要改服务端：网关早已放行设备身份的 POST /v1/child/complete-course
+   * （同一套 x-r5-device 令牌 + 数据库 r5_assert_member），以及设备身份的
+   * /v1/racing/fragment/pending-list 与 /v1/racing/fragment/claim。本函数只是把
+   * 「派生 → 入队 → 领取」这三步接在已核验的整轮后面，不新增接口、不扩权。
+   *
+   * 边界：只处理**今天（上海日期）**的轮次；往日补传不派生、不发奖；
+   *       完成判定、掉落概率（60%）、每日上限（2）、保底全部由服务端决定。
+   */
+  async function deriveAndSpoolCompletions(rounds, out, todaySh) {
+    var report = { planned: 0, derived: 0, already: 0, queued: 0, claim: null, failed: [] };
+    out.completion = report;
+    var verifiedOk = {};
+    (out.verified || []).forEach(function (v) {
+      if (v && v.ok === true && v.attempt_id) verifiedOk[String(v.attempt_id)] = v;
+    });
+
+    var recordIds = [];
+    for (var i = 0; i < rounds.length; i++) {
+      var rd = rounds[i];
+      if (!rd || !rd.attempt_id) continue;
+      /* 只认「日期就是今天（上海）」的轮次。往日补传轮次即使被核验通过也不派生。 */
+      var at = (rd.attempt && rd.attempt.record_data && rd.attempt.record_data.at) || '';
+      var rdDate = at ? ymdSH(at) : '';
+      if (!rdDate || rdDate !== todaySh) continue;
+      /* 必须是本次上传里被服务端逐轮核验 ok 的那一轮（不按序号猜、不拿本机分数冒充）。 */
+      if (!verifiedOk[String(rd.attempt_id)]) continue;
+
+      report.planned++;
+      try {
+        var r = await gatewayCall('/v1/child/complete-course', {
+          subject: String(rd.subject),
+          day: Number(rd.day),
+          attempt_id: String(rd.attempt_id),
+        });
+        if (r && r.ok === true && r.completed === true && r.record_id) {
+          if (r.inserted === false) report.already++;
+          else report.derived++;
+          recordIds.push(String(r.record_id));
+        } else {
+          report.failed.push({
+            subject: String(rd.subject),
+            code: String((r && (r.reason || r.error)) || 'COMPLETE_REJECTED'),
+          });
+        }
+      } catch (e) {
+        report.failed.push({ subject: String(rd.subject), code: String(e && (e.code || e.message) || 'UNKNOWN') });
+      }
+    }
+
+    /* 先持久化队列，再领取：入队写不进本机存储就绝不往下走，
+       否则这次奖励会随着刷新永久丢失（领取失败下一轮还能从队列重试）。 */
+    for (var j = 0; j < recordIds.length; j++) {
+      if (r5SpoolFragmentRecord(recordIds[j])) report.queued++;
+    }
+    if (!report.queued) return report;
+
+    var m = await r5LoadFragmentModules();
+    if (!m) { report.claim = 'MODULE_UNAVAILABLE'; return report; }
+    try {
+      var rec = m.reconcileToday ? await m.reconcileToday() : null;
+      var res = m.resumeRewardQueue ? await m.resumeRewardQueue() : null;
+      report.claim = { reconcile: rec, resume: res };
+    } catch (e2) {
+      report.claim = 'CLAIM_FAILED:' + String(e2 && (e2.code || e2.message) || 'UNKNOWN');
+    }
+    return report;
+  }
+
   var diagnostic = document.currentScript && document.currentScript.hasAttribute('data-parent-check');
   var BRIDGE_BUILD = '2026-11-27.rc8-cross-midnight-backfill-v1';
 
@@ -770,6 +850,13 @@
           out.errors.push('rounds:' + (e.code || e.message));
         }
       }
+    }
+
+    /* ---- 1.5) 完成态派生 + 碎片结算：只对「今天已核验通过」的整轮 ----
+     * 缺这一段时，孩子的设备永远不会有 course-complete，碎片就一直停在旧余额。 */
+    if (uploadRounds.length && out.verified.length) {
+      try { await deriveAndSpoolCompletions(uploadRounds, out, todaySh); }
+      catch (e) { out.errors.push('complete:' + String(e && (e.code || e.message) || 'UNKNOWN')); }
     }
 
     /* ---- 2) 往日补传：独立批次，原日期原学习日；不触发完成态/奖励 ---- */

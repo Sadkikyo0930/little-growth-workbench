@@ -156,7 +156,7 @@ async function run(){
   if(!Array.isArray(members)||members.length!==1||members[0].family_id!==FAMILY||!["owner","parent","grandparent"].includes(members[0].member_role)||String(members[0].user_id)!==String(session.user.id)){
    saveStatus("当前会话不是该家庭的授权成员，已暂停；本机成绩安全保留",{state:"auth_required",pending:rows.length});return
   }
-  var existing=await db.from("growth_learning_records").select("record_id,family_id,record_type,subject,learning_day,record_data");
+  var existing=await db.from("growth_learning_records").select("record_id,family_id,record_type,subject,learning_day,record_data,created_at");
   if(existing&&existing.error)throw existing.error;
   if(!existing||!Array.isArray(existing.data))throw Error("云端读取结果异常");
   if(existing.data.some(x=>x.family_id!==FAMILY))throw Error("检测到其他家庭数据，已停止同步");
@@ -188,7 +188,7 @@ async function run(){
   lastFingerprint=fp;
   /* 家长会话链路：插入成功后再只读回读一次，用与网关同一套整轮核验逻辑确认。
      只有核验通过的 attempt_id 才允许回写「云端已确认」；读不到就继续显示等待。 */
-  var verifiedCount=0;
+  var verifiedCount=0;var freshRows=existing.data;
   if(count>0){
    try{
     var localAids=new Set(rows.filter(function(r){
@@ -197,8 +197,9 @@ async function run(){
       return Number(d.total)>=5&&Number.isInteger(Number(d.correct))&&Number(d.correct)>=0&&Number(d.correct)<=Number(d.total);
     }).map(function(r){return String(r.record_data.attempt_id)}));
     if(localAids.size){
-      var reread=await db.from("growth_learning_records").select("record_id,family_id,record_type,subject,learning_day,record_data").eq("family_id",FAMILY);
+      var reread=await db.from("growth_learning_records").select("record_id,family_id,record_type,subject,learning_day,record_data,created_at").eq("family_id",FAMILY);
       if(!reread||reread.error)throw reread.error;
+      if(Array.isArray(reread.data))freshRows=reread.data;
       var scanned=policy.scanCloudRounds(reread.data||[]);
       scanned.verified.forEach(function(v){if(!localAids.has(String(v.attempt_id)))return;
         var subject=String(v.subject||"");
@@ -221,8 +222,16 @@ async function run(){
    var tkRes=await auth.getAccessToken();
    var atk=(tkRes&&(tkRes.accessToken||tkRes.access_token))||"";
    if(atk&&idMod&&idMod.RDB_BASE){
+    /* 必须用**写入之后**重读的快照：用插入前的 existing.data 看不到刚上传的整轮，
+       补派生会永远 plan=0（上一版就是这样静默空转）。顺序按 created_at 显式升序。 */
+    var rhMod=await import("./r5/reward-hook.mjs");
+    var repairRows=(Array.isArray(freshRows)?freshRows:[]).slice().sort(function(a,b){
+     var x=String((a&&a.created_at)||""),y=String((b&&b.created_at)||"");
+     if(x===y)return String(a&&a.record_id||"").localeCompare(String(b&&b.record_id||""));
+     return x<y?-1:1;
+    });
     var repairOut=await crMod.repairTodayCompletions({
-     rows:existing.data,day:null,date:shDate(new Date().toISOString()),familyId:FAMILY,
+     rows:repairRows,day:null,date:shDate(new Date().toISOString()),familyId:FAMILY,
      rpc:async function(n,p){
       var rr=await fetch(idMod.RDB_BASE+"/rpc/"+encodeURIComponent(n),{method:"POST",
        headers:{"content-type":"application/json",authorization:"Bearer "+atk,prefer:"return=representation"},
@@ -231,8 +240,8 @@ async function run(){
       if(!rr.ok){var ee=Error("RPC_"+rr.status);ee.code="RPC_"+rr.status;throw ee}
       return tt?JSON.parse(tt):null;
      },
-     onDerived:function(id){import("./r5/reward-hook.mjs").then(function(m){if(m.enqueuePending)m.enqueuePending(String(id))}).catch(function(){})},
-     onKick:function(){import("./r5/reward-hook.mjs").then(function(m){return m.resumeRewardQueue()}).catch(function(){})}
+     onDerived:function(id){if(rhMod&&rhMod.enqueuePending)rhMod.enqueuePending(String(id))},
+     onKick:function(){return (rhMod&&rhMod.resumeRewardQueue)?rhMod.resumeRewardQueue().catch(function(){}):null}
     });
     diag.repair=repairOut;
    }
