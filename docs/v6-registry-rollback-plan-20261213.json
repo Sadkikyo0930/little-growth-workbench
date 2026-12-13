@@ -1,0 +1,157 @@
+{
+ "generated_by": "tools/build-registry-rollback-guarded.mjs",
+ "executed": false,
+ "note": "只生成方案，不执行任何 SQL；生产只读确认需用 20261213_r5_preflight_ro.sql（本轮无生产只读凭据 → 结果 null）",
+ "forward_order": [
+  "db/candidates/20261211_r5_monthly_paper_registry.sql",
+  "db/candidates/20261212_r5_day_paper_registry.sql",
+  "db/candidates/20261211_weekly_paper_fallback.sql",
+  "db/candidates/20261211_r5_assessment_rpc.sql",
+  "db/candidates/20261211_fragment_derived_claim.sql"
+ ],
+ "forward_sha256": {
+  "db/candidates/20261211_r5_monthly_paper_registry.sql": "977ee3c192616efd20bcdf78aeec1f23fa1380db814a7ebb2a02af808dec438a",
+  "db/candidates/20261212_r5_day_paper_registry.sql": "fadc274d0840ac986c365b61152ffebb3a948584c4996a1f45dbc392171df4d7",
+  "db/candidates/20261211_weekly_paper_fallback.sql": "5f889d38f3141da857d9d30108475ccf39320b913efa77689b20b4c521e3f7eb",
+  "db/candidates/20261211_r5_assessment_rpc.sql": "67b03cf089affd41df6285fb3eb0ac32fc4079b19fd32b940b6c5334802c050a",
+  "db/candidates/20261211_fragment_derived_claim.sql": "e32eca078b31473da519365cc8d7f475cb4a13c821f43e52be9f93b987eefbe2"
+ },
+ "objects": [
+  {
+   "kind": "table",
+   "name": "r5_exam_papers"
+  },
+  {
+   "kind": "table",
+   "name": "r5_course_month_plan"
+  },
+  {
+   "kind": "function",
+   "name": "r5_exam_papers_validate",
+   "args": ""
+  },
+  {
+   "kind": "function",
+   "name": "r5_exam_paper_key",
+   "args": "text,text"
+  },
+  {
+   "kind": "trigger",
+   "name": "r5_exam_papers_validate_tg",
+   "table": "r5_exam_papers"
+  },
+  {
+   "kind": "table",
+   "name": "r5_day_papers"
+  },
+  {
+   "kind": "function",
+   "name": "r5_day_papers_validate",
+   "args": ""
+  },
+  {
+   "kind": "function",
+   "name": "r5_day_paper_key",
+   "args": "text,text"
+  },
+  {
+   "kind": "function",
+   "name": "r5_day_paper_items",
+   "args": "text,text"
+  },
+  {
+   "kind": "function",
+   "name": "r5_day_paper_public",
+   "args": "text,text"
+  },
+  {
+   "kind": "trigger",
+   "name": "r5_day_papers_validate_trg",
+   "table": "r5_day_papers"
+  },
+  {
+   "kind": "function",
+   "name": "r5_weekly_paper_for_exam",
+   "args": "date"
+  },
+  {
+   "kind": "table",
+   "name": "r5_makeup_grants"
+  },
+  {
+   "kind": "function",
+   "name": "r5_month_course_qualification",
+   "args": "text,text,text"
+  },
+  {
+   "kind": "function",
+   "name": "r5_course_day_covered",
+   "args": "text,text,text,int"
+  },
+  {
+   "kind": "function",
+   "name": "r5_makeup_qualified",
+   "args": "text,text,text,int"
+  },
+  {
+   "kind": "function",
+   "name": "r5_child_record_assessment",
+   "args": "text,text,text,text,text,integer,jsonb"
+  },
+  {
+   "kind": "function",
+   "name": "r5_child_assessment_best",
+   "args": "text,text,text,text"
+  },
+  {
+   "kind": "function",
+   "name": "r5_record_reward_eligible",
+   "args": "text,text,text,public.r5_reward_config"
+  },
+  {
+   "kind": "function",
+   "name": "r5_fragment_claim",
+   "args": "text,text,text,jsonb"
+  }
+ ],
+ "key_sets": {
+  "r5_course_month_plan": {
+   "cols": [
+    "month",
+    "subject",
+    "day"
+   ],
+   "count": 60
+  },
+  "r5_exam_papers": {
+   "cols": [
+    "paper_id",
+    "subject"
+   ],
+   "count": 4
+  },
+  "r5_day_papers": {
+   "cols": [
+    "paper_id",
+    "subject"
+   ],
+   "count": 56
+  }
+ },
+ "invariants": {
+  "no_unconditional_drop_table": true,
+  "preflight_readonly": true,
+  "every_seed_table_restorable": true,
+  "problems": []
+ },
+ "outputs": {
+  "preflight_ro": "db/candidates/20261213_r5_preflight_ro.sql",
+  "presnapshot": "db/candidates/20261213_r5_presnapshot.sql",
+  "restore_guarded": "db/candidates/20261213_r5_restore_guarded.sql"
+ },
+ "limits": [
+  "未在 PostgreSQL 引擎执行（本机无 PG / PGlite）——语法结论来自解析与括号配平，不是执行结果",
+  "生产既有行/既有函数原文 = null（无只读凭据，未执行预检 SQL）",
+  "r5_makeup_grants 无文件级种子写入，只按「原本不存在才 DROP」处理"
+ ]
+}

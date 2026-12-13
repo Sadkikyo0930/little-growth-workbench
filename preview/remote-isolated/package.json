@@ -1,0 +1,10 @@
+{
+  "name": "v6-isolated-remote-preview",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "V6 三科补测 外网 HTTPS 隔离试玩（合成家庭 / 内存判分 / 不连生产）",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}
