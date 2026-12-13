@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build-release-manifest.mjs",
   "base_ref": "main",
-  "head": "9fccdbabbdd8f2028b626786d28402241f46ff41",
+  "head": "7adf792074defe35d6f1e37314b07422e85c088f",
   "scope_note": "增量清单 = 运行时 import 闭包 ∩ 相对 main 的改动；db/isolated、tests、docs、tools、evidence 不入发布",
   "incremental_files": [
     {
@@ -36,8 +36,8 @@
     },
     {
       "path": "v6/makeup-assessment.html",
-      "bytes": 24055,
-      "sha256": "5863813f8cdfaf4b7e16027f081aeea4b2361712e174a82b90a6f534883d2275"
+      "bytes": 29144,
+      "sha256": "4d0738f63ab9d2780b5bb475c0f04d157b10dcdfd959c7ecdda3486e67b607cc"
     },
     {
       "path": "v6/monthly-80-gate.mjs",
@@ -46,8 +46,8 @@
     },
     {
       "path": "v6/monthly-assessment-core.js",
-      "bytes": 37604,
-      "sha256": "bfb1d7274317d90044ca4aa1d113a1935493380fd8c1a7b1958b7d0538cf511a"
+      "bytes": 42348,
+      "sha256": "c4c6a25098a63bdff9f2b41f94dffa142fa821c0a432d97a282c567cee3af3b2"
     },
     {
       "path": "v6/monthly-assessment-data.js",
@@ -81,8 +81,8 @@
     },
     {
       "path": "v6/monthly-flow-wiring.mjs",
-      "bytes": 12054,
-      "sha256": "f29604df5f97760f602a7b9f64a6eeab1df3ff33e08ff96b5f3a47d187009f7c"
+      "bytes": 14056,
+      "sha256": "1be754e03257b535f7780255d156f2a4d25f229ce739139cdeed7ae654311aa2"
     },
     {
       "path": "v6/monthly-nav-guard.mjs",
@@ -91,13 +91,13 @@
     },
     {
       "path": "v6/r5/assessment-client.mjs",
-      "bytes": 14458,
-      "sha256": "f598838e2d0f553c5bdb8d03198e937b66fbb0a05ed2192cc80579e75ab4e8da"
+      "bytes": 15248,
+      "sha256": "e62f6d6530a2d3f79dee710dc760009c7e72f7119c42a435d88db0b08937ebb3"
     },
     {
       "path": "v6/r5/assessment-page-rpc.mjs",
-      "bytes": 15882,
-      "sha256": "c2a76700f457f38e43ab132c4849999f2d6a9bcd309eab5a595533241052a4bb"
+      "bytes": 19891,
+      "sha256": "bf5cdeeb122df89ef36759b961ee65e353cfb2abd5fe5c10c084638489692d59"
     },
     {
       "path": "v6/r5/fragment-client.mjs",
@@ -146,8 +146,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8617,
-      "sha256": "d194ad1336eee21ca544359c93d067600aace639b568a39a03925eff894beb76"
+      "bytes": 8622,
+      "sha256": "07660da317bca199ca879b14327de21c24ded5b0e6efe970bbe737c1bdf708d4"
     },
     {
       "path": "v6/v6-family-boot.js",
@@ -175,7 +175,7 @@
       "sha256": "e2fc73f24accbecabeef3775adc2013723663370327bdef8908ec75a0202cd4f"
     }
   ],
-  "incremental_bytes": 1657655,
+  "incremental_bytes": 1674294,
   "runtime_closure_count": 69,
   "runtime_closure": [
     {
@@ -280,8 +280,8 @@
     },
     {
       "path": "v6/makeup-assessment.html",
-      "bytes": 24055,
-      "sha256": "5863813f8cdfaf4b7e16027f081aeea4b2361712e174a82b90a6f534883d2275"
+      "bytes": 29144,
+      "sha256": "4d0738f63ab9d2780b5bb475c0f04d157b10dcdfd959c7ecdda3486e67b607cc"
     },
     {
       "path": "v6/manifest.webmanifest",
@@ -300,8 +300,8 @@
     },
     {
       "path": "v6/monthly-assessment-core.js",
-      "bytes": 37604,
-      "sha256": "bfb1d7274317d90044ca4aa1d113a1935493380fd8c1a7b1958b7d0538cf511a"
+      "bytes": 42348,
+      "sha256": "c4c6a25098a63bdff9f2b41f94dffa142fa821c0a432d97a282c567cee3af3b2"
     },
     {
       "path": "v6/monthly-assessment-data.js",
@@ -335,8 +335,8 @@
     },
     {
       "path": "v6/monthly-flow-wiring.mjs",
-      "bytes": 12054,
-      "sha256": "f29604df5f97760f602a7b9f64a6eeab1df3ff33e08ff96b5f3a47d187009f7c"
+      "bytes": 14056,
+      "sha256": "1be754e03257b535f7780255d156f2a4d25f229ce739139cdeed7ae654311aa2"
     },
     {
       "path": "v6/monthly-nav-guard.mjs",
@@ -360,13 +360,13 @@
     },
     {
       "path": "v6/r5/assessment-client.mjs",
-      "bytes": 14458,
-      "sha256": "f598838e2d0f553c5bdb8d03198e937b66fbb0a05ed2192cc80579e75ab4e8da"
+      "bytes": 15248,
+      "sha256": "e62f6d6530a2d3f79dee710dc760009c7e72f7119c42a435d88db0b08937ebb3"
     },
     {
       "path": "v6/r5/assessment-page-rpc.mjs",
-      "bytes": 15882,
-      "sha256": "c2a76700f457f38e43ab132c4849999f2d6a9bcd309eab5a595533241052a4bb"
+      "bytes": 19891,
+      "sha256": "bf5cdeeb122df89ef36759b961ee65e353cfb2abd5fe5c10c084638489692d59"
     },
     {
       "path": "v6/r5/attempt-recovery.mjs",
@@ -480,8 +480,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8617,
-      "sha256": "d194ad1336eee21ca544359c93d067600aace639b568a39a03925eff894beb76"
+      "bytes": 8622,
+      "sha256": "07660da317bca199ca879b14327de21c24ded5b0e6efe970bbe737c1bdf708d4"
     },
     {
       "path": "v6/v6-assessment-clean.jpg",
