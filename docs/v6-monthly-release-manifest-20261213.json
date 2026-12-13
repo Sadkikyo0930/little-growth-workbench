@@ -3,7 +3,7 @@
   "scope": "MONTHLY-ONLY（原四科月底测评 80 题最小发布差异；不含独立日课补测页/题库/迁移）",
   "scope_authority": "SUPERVISOR-SCOPE-CORRECTION-20261213 issue#30 comment 7667662145",
   "base_ref": "main",
-  "head": "f7ec3f612564dcb29549144a18dd751efcdf6d11",
+  "head": "dfc4c945d0ba9ce1add925468ee2410639ca9e79",
   "scope_note": "增量清单 = 原月测入口的运行时 import 闭包 ∩ 相对 main 的改动；补测页/日卷题库/日卷与周测兜底/碎片 DDL 全部不在本次发布范围",
   "retired_from_release": [
     "v6/makeup-assessment.html",
@@ -263,7 +263,7 @@
   },
   "sql": {
     "forward_order": [
-      "db/candidates/20261211_r5_monthly_paper_registry.sql",
+      "db/candidates/20261213_r5_monthly_first_install.sql",
       "db/candidates/20261212_r5_course_day_covered_legacy.sql",
       "db/candidates/20261213_r5_monthly_assessment_rpc.sql"
     ],
@@ -283,6 +283,22 @@
     ],
     "missing_files": [],
     "unconditional_drop_in_rollback": [],
-    "note": "顺序=月测试卷注册表(表+密钥函数) → 课程日覆盖 basis → 纯 monthly 成绩 RPC；回滚不再是无条件 DROP，而是「预检 → 快照 → 按 run_id 还原 + 条件 DROP」。生产执行需老板正式发布授权；本轮不执行任何 DDL。"
+    "first_install": {
+      "path": "db/candidates/20261213_r5_monthly_first_install.sql",
+      "bytes": 67028,
+      "sha256": "a0b576fa0b6c21d2d340529e66ec576b43bdf5536f788af8a3dd9c55d1cd9e15",
+      "generator": "tools/make-monthly-first-install.mjs",
+      "archived_original": {
+        "path": "db/candidates/20261211_r5_monthly_paper_registry.sql",
+        "bytes": 65383,
+        "sha256": "977ee3c192616efd20bcdf78aeec1f23fa1380db814a7ebb2a02af808dec438a",
+        "destructive_statements": 1,
+        "note": "原档案保留未改；唯一 DROP TRIGGER IF EXISTS 在首次安装变体中被换成「不存在才建」的 DO 块"
+      },
+      "destructive_statements": [],
+      "authority": "SUPERVISOR-MONTHLY-FIRST-INSTALL-20261213 issue#30 comment 7673981415"
+    },
+    "destructive_in_forward": [],
+    "note": "顺序=月测试卷注册表(表+密钥函数，首次安装用零破坏性变体) → 课程日覆盖 basis → 纯 monthly 成绩 RPC；回滚不再是无条件 DROP，而是「预检 → 快照 → 按 run_id 还原 + 条件 DROP」。生产执行需老板正式发布授权；本轮不执行任何 DDL。"
   }
 }

@@ -98,8 +98,13 @@ const runtimeAll = [...closure(entrySet(), tracked)]
 const changedVsBase = new Set(git('diff', '--name-only', `${BASE_REF}...HEAD`).split('\n').filter(Boolean));
 const incremental = runtimeAll.filter((p) => changedVsBase.has(p));
 
+const FIRST_INSTALL = 'db/candidates/20261213_r5_monthly_first_install.sql';
+const ARCHIVED_REGISTRY = 'db/candidates/20261211_r5_monthly_paper_registry.sql';
 const SQL_ORDER = [
-  'db/candidates/20261211_r5_monthly_paper_registry.sql',
+  // SUPERVISOR-MONTHLY-FIRST-INSTALL-20261213（issue#30 comment 7673981415）：
+  // 原注册表档案里有 1 条 DROP TRIGGER IF EXISTS，会让「首次安装」被工具确认闸门整体拦下。
+  // 因此发布前滚优先用**零破坏性语句**的首次安装变体；原档案保留不删、继续可审。
+  fs.existsSync(path.join(ROOT, FIRST_INSTALL)) ? FIRST_INSTALL : ARCHIVED_REGISTRY,
   'db/candidates/20261212_r5_course_day_covered_legacy.sql',
   // SUPERVISOR-1516 `7668048453`：成绩 RPC 换成**纯 monthly** 版本（不建 r5_makeup_grants、
   // 不引用 r5_day_papers / r5_day_paper_key、kind 只接受 monthly）。
@@ -108,8 +113,7 @@ const SQL_ORDER = [
 const PRE_FORWARD_READONLY = ['db/candidates/20261213_r5_monthly_preflight_ro.sql'];
 const SNAPSHOT = ['db/candidates/20261213_r5_monthly_presnapshot.sql'];
 // 月测回滚改为「按 run_id 快照 + 条件 DROP」，不再是每份迁移背后的无条件 `*_rollback.sql`
-const ROLLBACK_GUARDED = ['db/candidates/20261213_r5_monthly_restore_guarded.sql'];
-const SUPERSEDED_ROLLBACKS = [
+const ROLLBACK_GUARDED = ['db/candidates/20261213_r5_monthly_restore_guarded.sql'];const SUPERSEDED_ROLLBACKS = [
   'db/candidates/20261211_r5_assessment_rpc_rollback.sql',
   'db/candidates/20261211_r5_monthly_paper_registry_rollback.sql',
   'db/candidates/20261212_r5_course_day_covered_legacy_rollback.sql',
@@ -150,6 +154,43 @@ for (const rel of runtimeAll) {
   }
 }
 
+/** 前滚 SQL 的「零破坏性语句」门禁：首次安装批次不许出现任何删除类语句 */
+const DESTRUCTIVE_STMT = [
+  { kind: 'DROP', re: /^\s*DROP\s+(TABLE|FUNCTION|TRIGGER|VIEW|INDEX|SCHEMA|POLICY|TYPE)\b/i },
+  { kind: 'DELETE', re: /^\s*DELETE\s+FROM\b/i },
+  { kind: 'TRUNCATE', re: /^\s*TRUNCATE\b/i },
+];
+const destructiveInForward = [];
+for (const rel of forwardSql) {
+  readText(rel).split('\n').forEach((raw, i) => {
+    const text = raw.replace(/--.*$/, '');
+    if (!text.trim()) return;
+    for (const d of DESTRUCTIVE_STMT) {
+      if (d.re.test(text)) destructiveInForward.push(`${rel}:${i + 1}: ${d.kind}: ${text.trim()}`);
+    }
+    if (/(EXECUTE|format\s*\()/i.test(text) && /DROP|DELETE|TRUNCATE/i.test(text)) {
+      destructiveInForward.push(`${rel}:${i + 1}: DYNAMIC: ${text.trim()}`);
+    }
+  });
+}
+const firstInstallInfo = fs.existsSync(path.join(ROOT, FIRST_INSTALL))
+  ? {
+    path: FIRST_INSTALL,
+    bytes: fs.statSync(path.join(ROOT, FIRST_INSTALL)).size,
+    sha256: sha256(fs.readFileSync(path.join(ROOT, FIRST_INSTALL))),
+    generator: 'tools/make-monthly-first-install.mjs',
+    archived_original: {
+      path: ARCHIVED_REGISTRY,
+      bytes: fs.statSync(path.join(ROOT, ARCHIVED_REGISTRY)).size,
+      sha256: sha256(fs.readFileSync(path.join(ROOT, ARCHIVED_REGISTRY))),
+      destructive_statements: 1,
+      note: '原档案保留未改；唯一 DROP TRIGGER IF EXISTS 在首次安装变体中被换成「不存在才建」的 DO 块',
+    },
+    destructive_statements: destructiveInForward.filter((x) => x.startsWith(FIRST_INSTALL)),
+    authority: 'SUPERVISOR-MONTHLY-FIRST-INSTALL-20261213 issue#30 comment 7673981415',
+  }
+  : null;
+
 const manifest = {
   generated_by: 'tools/build-monthly-release-manifest.mjs',
   scope: 'MONTHLY-ONLY（原四科月底测评 80 题最小发布差异；不含独立日课补测页/题库/迁移）',
@@ -172,7 +213,9 @@ const manifest = {
     superseded_rollbacks: SUPERSEDED_ROLLBACKS,
     missing_files: missingSql,
     unconditional_drop_in_rollback: unconditionalDrop,
-    note: '顺序=月测试卷注册表(表+密钥函数) → 课程日覆盖 basis → 纯 monthly 成绩 RPC；'
+    first_install: firstInstallInfo,
+    destructive_in_forward: destructiveInForward,
+    note: '顺序=月测试卷注册表(表+密钥函数，首次安装用零破坏性变体) → 课程日覆盖 basis → 纯 monthly 成绩 RPC；'
       + '回滚不再是无条件 DROP，而是「预检 → 快照 → 按 run_id 还原 + 条件 DROP」。'
       + '生产执行需老板正式发布授权；本轮不执行任何 DDL。',
   },
@@ -180,7 +223,7 @@ const manifest = {
 
 const mode = process.argv[2];
 const bad = leakedInClosure.length || leakedInIncremental.length || danglingRefs.length
-  || missingSql.length || unconditionalDrop.length;
+  || missingSql.length || unconditionalDrop.length || destructiveInForward.length;
 
 if (mode === '--write') {
   fs.writeFileSync(OUT, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
@@ -200,7 +243,7 @@ if (!mode) {
 }
 if (bad) {
   console.error('SCOPE_INTEGRITY_FAIL', JSON.stringify({
-    leakedInClosure, leakedInIncremental, danglingRefs, missingSql, unconditionalDrop,
+    leakedInClosure, leakedInIncremental, danglingRefs, missingSql, unconditionalDrop, destructiveInForward,
   }, null, 1));
   if (mode !== '--write') process.exit(1);
 }

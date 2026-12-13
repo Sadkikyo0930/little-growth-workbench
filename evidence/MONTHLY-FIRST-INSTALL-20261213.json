@@ -1,0 +1,182 @@
+{
+  "scope": "MONTHLY-FIRST-INSTALL-20261213",
+  "authority": "SUPERVISOR-MONTHLY-FIRST-INSTALL-20261213 issue#30 comment 7673981415",
+  "engine": "PGlite 0.5.16 (WASM PostgreSQL) — 纯内存，零生产连接",
+  "executed_in_production": false,
+  "production_readback_this_round": null,
+  "production_readback_note": "本轮 CloudBase 连接器不在会话内（list_installed_plugins 返回空；genie-baas 报 app 无 cloud service）→ 生产「对象仍不存在」未复验，沿用同日 14:15Z 交付 7673887777 的只读结论。",
+  "production_write_guard_trigger_verified": null,
+  "files": {
+    "first_install": "db/candidates/20261213_r5_monthly_first_install.sql",
+    "original_archive_unchanged": "db/candidates/20261211_r5_monthly_paper_registry.sql"
+  },
+  "started_at": "2026-12-13T15:11:08.805Z",
+  "finished_at": "2026-12-13T15:11:14.217Z",
+  "checks": [
+    {
+      "id": "F1",
+      "name": "首次安装文件零破坏性语句；原档案恰好 1 条 DROP（可逐字回溯，非改写绕过）",
+      "pass": true,
+      "detail": {
+        "first_install": [],
+        "original": [
+          {
+            "line": 116,
+            "kind": "DROP",
+            "text": "DROP TRIGGER IF EXISTS r5_exam_papers_validate_tg ON public.r5_exam_papers;"
+          }
+        ]
+      }
+    },
+    {
+      "id": "F2",
+      "name": "空库首次安装成功：2 表 + 2 函数 + 1 触发器；4 卷 80 题 + 60 排课日",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "counts": {
+          "papers": 4,
+          "plan": 60,
+          "papers20": 4,
+          "subjects": 4
+        },
+        "triggers": 1,
+        "functions": 2
+      }
+    },
+    {
+      "id": "F3",
+      "name": "两条安装路径目录快照逐项一致（列/约束/索引/RLS/ACL/触发器/函数体/权限/行数）",
+      "pass": true,
+      "detail": {
+        "original_apply_ok": true,
+        "diff_keys": []
+      }
+    },
+    {
+      "id": "F4",
+      "name": "非法数据全部被拒 + RLS 开且无策略 + anon/authenticated 零表权限 + 密钥函数零 EXECUTE",
+      "pass": true,
+      "detail": {
+        "rejected": {
+          "wrong_namespace": true,
+          "month_mismatch": true,
+          "kind_not_monthly": true,
+          "key_len_mismatch": true,
+          "leading_zero_q": true,
+          "duplicate_choices": true
+        },
+        "privOk": true,
+        "fnPrivOk": true,
+        "rlsOk": true
+      }
+    },
+    {
+      "id": "F5",
+      "name": "重复执行不报错、不删除触发器（OID/启用态不变）、不改行数 —— 可直接用于首次安装",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "oid_before": 16578,
+        "oid_after": 16578,
+        "countAfter": {
+          "papers": 4,
+          "plan": 60
+        }
+      }
+    },
+    {
+      "id": "F6",
+      "name": "与既有月测接口兼容：闸门先拒 → 课程满后四科 20/20 记 100 → 低分不覆盖 best(100)",
+      "pass": true,
+      "detail": {
+        "legacy": true,
+        "rpc": true,
+        "blocked": "COURSE_INCOMPLETE",
+        "full": {
+          "cn": {
+            "gate": 0.8,
+            "kind": "monthly",
+            "month": "2026-11",
+            "paper": "month-2026-11",
+            "ratio": 1,
+            "score": 100,
+            "total": 20,
+            "passed": true,
+            "status": "RECORDED",
+            "correct": 20,
+            "subject": "cn",
+            "record_id": "v6-assess-monthly-synthetic-family-main-001-2026-11-cn-20of20",
+            "best_score": 100,
+            "zero_write": false,
+            "paper_digest": null
+          },
+          "ma": {
+            "gate": 0.8,
+            "kind": "monthly",
+            "month": "2026-11",
+            "paper": "month-2026-11",
+            "ratio": 1,
+            "score": 100,
+            "total": 20,
+            "passed": true,
+            "status": "RECORDED",
+            "correct": 20,
+            "subject": "ma",
+            "record_id": "v6-assess-monthly-synthetic-family-main-001-2026-11-ma-20of20",
+            "best_score": 100,
+            "zero_write": false,
+            "paper_digest": null
+          },
+          "en": {
+            "gate": 0.8,
+            "kind": "monthly",
+            "month": "2026-11",
+            "paper": "month-2026-11",
+            "ratio": 1,
+            "score": 100,
+            "total": 20,
+            "passed": true,
+            "status": "RECORDED",
+            "correct": 20,
+            "subject": "en",
+            "record_id": "v6-assess-monthly-synthetic-family-main-001-2026-11-en-20of20",
+            "best_score": 100,
+            "zero_write": false,
+            "paper_digest": null
+          },
+          "sc": {
+            "gate": 0.8,
+            "kind": "monthly",
+            "month": "2026-11",
+            "paper": "month-2026-11",
+            "ratio": 1,
+            "score": 100,
+            "total": 20,
+            "passed": true,
+            "status": "RECORDED",
+            "correct": 20,
+            "subject": "sc",
+            "record_id": "v6-assess-monthly-synthetic-family-main-001-2026-11-sc-20of20",
+            "best_score": 100,
+            "zero_write": false,
+            "paper_digest": null
+          }
+        },
+        "low": {
+          "status": "RECORDED",
+          "score": 50
+        },
+        "best": {
+          "status": "OK",
+          "score": 100,
+          "passed": true,
+          "attempts": 2
+        }
+      }
+    }
+  ],
+  "total": "6/6"
+}
