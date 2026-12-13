@@ -1,0 +1,420 @@
+{
+ "api": "monthly-release-gate-readonly-v1",
+ "at_utc": "2026-12-13T09:14:41.026Z",
+ "env_id": "normal-goose-d5g4qyzr8bb389a4a",
+ "channel": "CloudBase MCP queryPgDatabase(action=sql) — 只读，工具侧拒绝 DDL/DML",
+ "results": [
+  {
+   "name": "preflight_object_existence",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "preflight"
+     ],
+     "rows": [
+      {
+       "preflight": "{\"table:r5_exam_papers\": false, \"function:r5_exam_paper_key\": false, \"table:r5_course_month_plan\": false, \"function:r5_course_day_covered\": false, \"function:r5_exam_papers_validate\": false, \"out_of_scope:table:r5_day_papers\": false, \"function:r5_child_assessment_best\": false, \"trigger:r5_exam_papers_validate_tg\": false, \"function:r5_child_record_assessment\": false, \"out_of_scope:table:r5_makeup_grants\": false, \"function:r5_course_day_covered_basis\": false, \"function:r5_month_course_qualification\": false, \"out_of_scope:function:r5_makeup_qualified\": false}"
+      }
+     ],
+     "returnedRows": 1,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "public.pg_trigger"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "glr_columns",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "ordinal_position",
+      "column_name",
+      "data_type",
+      "is_nullable"
+     ],
+     "rows": [
+      {
+       "ordinal_position": "1",
+       "column_name": "record_id",
+       "data_type": "text",
+       "is_nullable": "NO"
+      },
+      {
+       "ordinal_position": "2",
+       "column_name": "family_id",
+       "data_type": "text",
+       "is_nullable": "NO"
+      },
+      {
+       "ordinal_position": "3",
+       "column_name": "record_type",
+       "data_type": "text",
+       "is_nullable": "NO"
+      },
+      {
+       "ordinal_position": "4",
+       "column_name": "subject",
+       "data_type": "text",
+       "is_nullable": "YES"
+      },
+      {
+       "ordinal_position": "5",
+       "column_name": "learning_day",
+       "data_type": "integer",
+       "is_nullable": "YES"
+      },
+      {
+       "ordinal_position": "6",
+       "column_name": "record_data",
+       "data_type": "jsonb",
+       "is_nullable": "NO"
+      },
+      {
+       "ordinal_position": "7",
+       "column_name": "created_by",
+       "data_type": "text",
+       "is_nullable": "YES"
+      },
+      {
+       "ordinal_position": "8",
+       "column_name": "created_at",
+       "data_type": "timestamp with time zone",
+       "is_nullable": "NO"
+      },
+      {
+       "ordinal_position": "9",
+       "column_name": "updated_at",
+       "data_type": "timestamp with time zone",
+       "is_nullable": "NO"
+      }
+     ],
+     "returnedRows": 9,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "information_schema.columns"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "glr_constraints",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "conname",
+      "contype",
+      "def"
+     ],
+     "rows": [
+      {
+       "conname": "growth_learning_records_family_id_fkey",
+       "contype": "f",
+       "def": "FOREIGN KEY (family_id) REFERENCES growth_families(family_id)"
+      },
+      {
+       "conname": "growth_learning_records_pkey",
+       "contype": "p",
+       "def": "PRIMARY KEY (record_id)"
+      }
+     ],
+     "returnedRows": 2,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "public.pg_constraint"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "glr_triggers",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "tgname",
+      "tgenabled",
+      "def"
+     ],
+     "rows": [
+      {
+       "tgname": "r5_dedupe_by_attempt",
+       "tgenabled": "O",
+       "def": "CREATE TRIGGER r5_dedupe_by_attempt BEFORE INSERT ON public.growth_learning_records FOR EACH ROW EXECUTE FUNCTION r5_dedupe_by_attempt()"
+      },
+      {
+       "tgname": "r5_record_write_guard",
+       "tgenabled": "O",
+       "def": "CREATE TRIGGER r5_record_write_guard BEFORE INSERT OR UPDATE ON public.growth_learning_records FOR EACH ROW EXECUTE FUNCTION r5_guard_record_write()"
+      }
+     ],
+     "returnedRows": 2,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "public.pg_trigger"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "guard_function_meta",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "sig",
+      "prosecdef",
+      "acl",
+      "proconfig",
+      "def_chars"
+     ],
+     "rows": [
+      {
+       "sig": "r5_guard_record_write()",
+       "prosecdef": "true",
+       "acl": "service_role=X/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=X/cloudbase_postgres_postgres_130fh140",
+       "proconfig": "{\"search_path=pg_catalog, public\"}",
+       "def_chars": "4395"
+      }
+     ],
+     "returnedRows": 1,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "public.pg_proc"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "acl_and_rls",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "relname",
+      "acl",
+      "rls",
+      "forced"
+     ],
+     "rows": [
+      {
+       "relname": "growth_family_members",
+       "acl": "service_role=arwdDxtm/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_postgres_postgres_130fh140,authenticated=r/cloudbase_postgres_postgres_130fh140",
+       "rls": "true",
+       "forced": "false"
+      },
+      {
+       "relname": "growth_learning_records",
+       "acl": "service_role=arwdDxtm/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_postgres_postgres_130fh140,authenticated=r/cloudbase_postgres_postgres_130fh140",
+       "rls": "true",
+       "forced": "false"
+      },
+      {
+       "relname": "r5_device",
+       "acl": "service_role=arwdDxtm/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_postgres_postgres_130fh140",
+       "rls": "true",
+       "forced": "false"
+      }
+     ],
+     "returnedRows": 3,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "public.pg_class"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "existing_data_aggregate",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "record_type",
+      "rows",
+      "null_day",
+      "families"
+     ],
+     "rows": [
+      {
+       "record_type": "answer",
+       "rows": "627",
+       "null_day": "0",
+       "families": "2"
+      },
+      {
+       "record_type": "course-attempt",
+       "rows": "58",
+       "null_day": "0",
+       "families": "7"
+      },
+      {
+       "record_type": "course-complete",
+       "rows": "30",
+       "null_day": "0",
+       "families": "2"
+      },
+      {
+       "record_type": "sync-test",
+       "rows": "3",
+       "null_day": "3",
+       "families": "1"
+      },
+      {
+       "record_type": "weekly-assessment",
+       "rows": "9",
+       "null_day": "9",
+       "families": "1"
+      },
+      {
+       "record_type": "weekly-assessment-answer",
+       "rows": "216",
+       "null_day": "216",
+       "families": "1"
+      },
+      {
+       "record_type": "weekly-goal",
+       "rows": "2",
+       "null_day": "0",
+       "families": "1"
+      }
+     ],
+     "returnedRows": 7,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "public.growth_learning_records"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "monthly_rows",
+   "ok": true,
+   "result": {
+    "success": true,
+    "data": {
+     "columns": [
+      "monthly_rows"
+     ],
+     "rows": [
+      {
+       "monthly_rows": "0"
+      }
+     ],
+     "returnedRows": 1,
+     "truncated": false,
+     "truncatedCount": 0,
+     "command": "SELECT",
+     "rowCount": 0
+    },
+    "message": "只读 SQL 执行成功。",
+    "nextActions": [
+     {
+      "tool": "queryPgDatabase",
+      "action": "schema",
+      "suggested_args": {
+       "action": "schema",
+       "objectName": "public.growth_learning_records"
+      },
+      "reason": "如需调整 join、过滤或变更，请查看表结构。"
+     }
+    ]
+   }
+  }
+ ]
+}
