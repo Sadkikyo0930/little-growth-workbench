@@ -11,7 +11,12 @@
  *   · **不挂隔离 RPC 网关**：`db/isolated/browser-rpc-gateway.mjs` 本身只监听回环并校验 Host，
  *     按设计不给局域网用。因此本服务上手机跑的是**生产默认路径**（本机判分），
  *     服务端判分链路仍在回环 E2E 里验（见 evidence/browser-makeup-rpc、evidence/browser-realflow）；
- *   · 不发任何外网请求，页面只有同源相对路径。
+ *   · 本服务自身不发外网请求、只发同源相对路径。**但页面会**：`v6/r5-bridge.js` 与
+ *     `v6/r5/identity.mjs` 在页面载入时按序尝试 static.cloudbase.net（latest → 3.0.1）与
+ *     imgcache.qq.com 的 CloudBase SDK，这是产品既有的生产依赖，不是本工具引入的。
+ *     手机在纯局域网下这 3 个请求会失败；`db/isolated/run-browser-mobile-acceptance.mjs`
+ *     用 route 主动阻断这三个域名后实测补测页仍完整渲染并完成服务端判分（P5b/P5c），
+ *     即「没外网也能做完」有证据。此前本条写「不发任何外网请求」是不准确的，已按实测更正。
  *
  * 用法：
  *   node tools/v6-lan-candidate.mjs                 # 默认 0.0.0.0:8088
