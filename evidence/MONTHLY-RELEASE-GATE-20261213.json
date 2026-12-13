@@ -1,0 +1,282 @@
+{
+ "round": "AGO-WB-REAL-002 / SUPERVISOR-MONTHLY-RELEASE-GATE-20261213",
+ "instruction_comment_id": 7668852345,
+ "generated_at_utc": "2026-12-13T09:13:05Z",
+ "channel": {
+  "method": "CloudBase MCP @cloudbase/cloudbase-mcp (stdio JSON-RPC, npx cache) -> queryPgDatabase(action=sql, read-only)",
+  "env_id": "normal-goose-d5g4qyzr8bb389a4a",
+  "auth": "auth(action=status)=READY, credential_scope=account, auth_mode=device, region=ap-shanghai",
+  "writes": 0,
+  "note": "只读 SQL：CREATE/ALTER/DROP/INSERT/UPDATE/DELETE 由工具侧直接拒绝；本轮未调用 managePgDatabase。"
+ },
+ "preflight_object_existence": {
+  "scope": "monthly-release-20261213",
+  "table:r5_exam_papers": false,
+  "function:r5_exam_paper_key": false,
+  "table:r5_course_month_plan": false,
+  "function:r5_course_day_covered": false,
+  "function:r5_exam_papers_validate": false,
+  "out_of_scope:table:r5_day_papers": false,
+  "function:r5_child_assessment_best": false,
+  "trigger:r5_exam_papers_validate_tg": false,
+  "function:r5_child_record_assessment": false,
+  "out_of_scope:table:r5_makeup_grants": false,
+  "function:r5_course_day_covered_basis": false,
+  "function:r5_month_course_qualification": false,
+  "out_of_scope:function:r5_makeup_qualified": false
+ },
+ "growth_learning_records": {
+  "columns": [
+   {
+    "column_name": "record_id",
+    "data_type": "text",
+    "is_nullable": "NO"
+   },
+   {
+    "column_name": "family_id",
+    "data_type": "text",
+    "is_nullable": "NO"
+   },
+   {
+    "column_name": "record_type",
+    "data_type": "text",
+    "is_nullable": "NO"
+   },
+   {
+    "column_name": "subject",
+    "data_type": "text",
+    "is_nullable": "YES"
+   },
+   {
+    "column_name": "learning_day",
+    "data_type": "integer",
+    "is_nullable": "YES"
+   },
+   {
+    "column_name": "record_data",
+    "data_type": "jsonb",
+    "is_nullable": "NO"
+   },
+   {
+    "column_name": "created_by",
+    "data_type": "text",
+    "is_nullable": "YES"
+   },
+   {
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone",
+    "is_nullable": "NO"
+   },
+   {
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone",
+    "is_nullable": "NO"
+   }
+  ],
+  "constraints": [
+   {
+    "conname": "growth_learning_records_family_id_fkey",
+    "contype": "f",
+    "def": "FOREIGN KEY (family_id) REFERENCES growth_families(family_id)"
+   },
+   {
+    "conname": "growth_learning_records_pkey",
+    "contype": "p",
+    "def": "PRIMARY KEY (record_id)"
+   }
+  ],
+  "indexes": [
+   "growth_learning_attempt_idx",
+   "growth_learning_family_idx",
+   "growth_learning_records_pkey"
+  ],
+  "triggers": [
+   {
+    "name": "r5_dedupe_by_attempt",
+    "enabled": "O",
+    "def": "CREATE TRIGGER r5_dedupe_by_attempt BEFORE INSERT ON public.growth_learning_records FOR EACH ROW EXECUTE FUNCTION r5_dedupe_by_attempt()"
+   },
+   {
+    "name": "r5_record_write_guard",
+    "enabled": "O",
+    "def": "CREATE TRIGGER r5_record_write_guard BEFORE INSERT OR UPDATE ON public.growth_learning_records FOR EACH ROW EXECUTE FUNCTION r5_guard_record_write()"
+   }
+  ]
+ },
+ "guard_function": {
+  "signature": "r5_guard_record_write()",
+  "security_definer": true,
+  "acl": "service_role=X/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=X/cloudbase_postgres_postgres_130fh140",
+  "search_path": "{\"search_path=pg_catalog, public\"}",
+  "note": "触发器名 r5_record_write_guard，实际调用函数 r5_guard_record_write（两者不同名，先前的措辞需要更正）。"
+ },
+ "anchor_function": {
+  "signature": "r5_record_anchor_date(text,jsonb)",
+  "note": "p_type='answer' 取 {answer,date}，其余类型取 record_data->>'completed_at'；非法/缺失返回 NULL。"
+ },
+ "monthly_compat": {
+  "rpc_writes": {
+   "record_type": "monthly-exam",
+   "learning_day": "NULL",
+   "detail_has_completed_at": false
+  },
+  "anchor_would_be": null,
+  "verdict": "PASS",
+  "reason": "learning_day 列可空且无 CHECK；明细无 completed_at → r5_record_anchor_date 返回 NULL → 守卫跳过全部日归属/去重分支；唯一约束只有主键，去重靠 ON CONFLICT(record_id)。",
+  "precedent": {
+   "sync-test": 3,
+   "weekly-assessment": 9,
+   "weekly-assessment-answer": 216
+  }
+ },
+ "permissions": {
+  "assert_member": {
+   "signature": "r5_assert_member(text,boolean)",
+   "security_definer": true,
+   "acl": "authenticated=X/cloudbase_postgres_postgres_130fh140,service_role=X/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=X/cloudbase_postgres_postgres_130fh140"
+  },
+  "table_acl": {
+   "growth_family_members": {
+    "acl": "service_role=arwdDxtm/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_postgres_postgres_130fh140,authenticated=r/cloudbase_postgres_postgres_130fh140",
+    "rls": true
+   },
+   "growth_learning_records": {
+    "acl": "service_role=arwdDxtm/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_postgres_postgres_130fh140,authenticated=r/cloudbase_postgres_postgres_130fh140",
+    "rls": true
+   },
+   "r5_device": {
+    "acl": "service_role=arwdDxtm/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_postgres_postgres_130fh140",
+    "rls": true
+   }
+  },
+  "rls_state": {
+   "growth_family_members": {
+    "rls": true,
+    "forced": false
+   },
+   "growth_learning_records": {
+    "rls": true,
+    "forced": false
+   },
+   "r5_daily_plan": {
+    "rls": true,
+    "forced": false
+   },
+   "r5_device": {
+    "rls": true,
+    "forced": false
+   },
+   "r5_family_progress": {
+    "rls": true,
+    "forced": false
+   }
+  },
+  "policies_on_growth_learning_records": [
+   {
+    "policyname": "growth_learning_member_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "has_using": "false",
+    "has_check": "true"
+   },
+   {
+    "policyname": "growth_learning_member_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "has_using": "true",
+    "has_check": "false"
+   }
+  ],
+  "default_acl_public_tables": [
+   {
+    "owner": "cloudbase_admin_postgres_130fh140",
+    "acl": "anon=X/cloudbase_admin_postgres_130fh140,authenticated=X/cloudbase_admin_postgres_130fh140,service_role=X/cloudbase_admin_postgres_130fh140,cloudbase_postgres_postgres_130fh140=X/cloudbase_admin_postgres_130fh140"
+   },
+   {
+    "owner": "cloudbase_admin_postgres_130fh140",
+    "acl": "anon=r/cloudbase_admin_postgres_130fh140,authenticated=arwdDxtm/cloudbase_admin_postgres_130fh140,service_role=arwdDxtm/cloudbase_admin_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_admin_postgres_130fh140"
+   },
+   {
+    "owner": "cloudbase_postgres_postgres_130fh140",
+    "acl": "anon=X/cloudbase_postgres_postgres_130fh140,authenticated=X/cloudbase_postgres_postgres_130fh140,service_role=X/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=X/cloudbase_postgres_postgres_130fh140"
+   },
+   {
+    "owner": "cloudbase_postgres_postgres_130fh140",
+    "acl": "anon=r/cloudbase_postgres_postgres_130fh140,authenticated=arwdDxtm/cloudbase_postgres_postgres_130fh140,service_role=arwdDxtm/cloudbase_postgres_postgres_130fh140,cloudbase_postgres_postgres_130fh140=arwdDxtm/cloudbase_postgres_postgres_130fh140"
+   }
+  ],
+  "verdict": "RPC 兼容（SECURITY DEFINER + authenticated EXECUTE 已授予）；直写表不兼容（authenticated 只有 SELECT，缺 INSERT 授权）。"
+ },
+ "existing_data_aggregate": {
+  "record_type_rows": [
+   {
+    "record_type": "answer",
+    "rows": "627",
+    "null_day": "0",
+    "families": "2"
+   },
+   {
+    "record_type": "course-attempt",
+    "rows": "58",
+    "null_day": "0",
+    "families": "7"
+   },
+   {
+    "record_type": "course-complete",
+    "rows": "30",
+    "null_day": "0",
+    "families": "2"
+   },
+   {
+    "record_type": "sync-test",
+    "rows": "3",
+    "null_day": "3",
+    "families": "1"
+   },
+   {
+    "record_type": "weekly-assessment",
+    "rows": "9",
+    "null_day": "9",
+    "families": "1"
+   },
+   {
+    "record_type": "weekly-assessment-answer",
+    "rows": "216",
+    "null_day": "216",
+    "families": "1"
+   },
+   {
+    "record_type": "weekly-goal",
+    "rows": "2",
+    "null_day": "0",
+    "families": "1"
+   }
+  ],
+  "families_total": 10,
+  "families_with_course_complete": 2,
+  "course_complete_buckets": [
+   {
+    "bucket": "10-29",
+    "families": "2"
+   }
+  ],
+  "monthly_exam_rows": 0
+ },
+ "dependencies_present": {
+  "table:r5_family_progress": true,
+  "table:r5_daily_plan": true,
+  "table:growth_families": true,
+  "fn:r5_safe_int": true,
+  "fn:r5_safe_ts": true,
+  "fn:r5_record_anchor_date": true,
+  "fn:r5_late_day_evidence": true,
+  "fn:r5_assert_member": true
+ },
+ "limitations": [
+  "本文件只含结构与聚合计数，不含任何凭据、家庭/孩子标识或逐行数据。",
+  "未执行任何 DDL/DML；生产写入=0。",
+  "未做函数实际调用（调用即写入或需真实会话），故兼容性结论来自定义与 ACL 静态判定 + 只读目录查询。"
+ ]
+}
