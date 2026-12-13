@@ -1,0 +1,62 @@
+{
+  "round": "AGO-WB-REAL-002 / Issue30 / 2026-12-13T12:01:50Z-",
+  "instruction": "7671702940 SUPERVISOR-MONTHLY-CONDITIONAL-RELEASE-20261213-7670332116",
+  "ack": "7671821099",
+  "production_readonly": {
+    "device_rows_total": 35,
+    "official_family": "little-growth-family-001",
+    "official_family_devices": 7,
+    "official_family_active_devices": [
+      { "label": "妈妈的手机", "last_seen": "2026-12-13 20:01:24+08" },
+      { "label": "妈妈手机", "last_seen": "2026-12-13 19:59:43+08" },
+      { "label": "外婆的手机", "last_seen": "2026-12-13 19:44:58+08" }
+    ],
+    "official_family_members": 3,
+    "glr_rows_before": 945,
+    "monthly_exam_rows_before": 0,
+    "objects_before": {
+      "r5_exam_papers": false,
+      "r5_course_month_plan": false,
+      "fn_exam_papers_validate": false,
+      "fn_r5_exam_paper_key": false,
+      "fn_basis": false,
+      "fn_covered": false,
+      "fn_month_qual": false,
+      "fn_record": false,
+      "fn_best": false,
+      "backup_table": false
+    }
+  },
+  "snapshot_executed": {
+    "file": "db/candidates/20261213_r5_monthly_presnapshot.sql",
+    "psql_var_substitution": ":'run_id' -> 'monthly-20261213-r12' (5 处，副本执行，原文件未改)",
+    "backup_table": "public.r5_migrate_backup_20261213",
+    "rows": 10,
+    "all_existed_false": true
+  },
+  "blocked_at": {
+    "statement": "DROP TRIGGER IF EXISTS r5_exam_papers_validate_tg ON public.r5_exam_papers;",
+    "file": "db/candidates/20261211_r5_monthly_paper_registry.sql:116",
+    "tool_guard": "[elicit] status=unsupported executed=false (managePgDatabase.execute 与 applyMigration 均被拦)",
+    "client_cannot_confirm": true,
+    "workaround_requires": ["CLOUDBASE_MCP_SKIP_ELICITATIONS", "或客户端权限改为会询问"],
+    "noop_proof": "preflight: r5_exam_papers=false 且该触发器不存在 -> 该 DROP 无任何对象可删",
+    "destructive_statements_in_three_migrations": 1
+  },
+  "post_state": {
+    "glr_rows": 945,
+    "monthly_exam_rows": 0,
+    "objects_created": 0,
+    "migration_history_total": 25,
+    "latest_migration_version": "20261127133500",
+    "frontend_uploaded": false,
+    "switches_enabled": false
+  },
+  "tests": {
+    "en_upload_retry_before": "5/7 (E2c/E3 FAIL)",
+    "en_upload_retry_after": "15/15",
+    "page_session_closure": "16/16"
+  },
+  "candidate_branch": "work/ago-real002-20261213-monthly-release",
+  "main_shas": { "little-growth-workbench": "080a180b48b9addd3da64e522bac47f5d06aa870", "little-racing-v2": "3b57b7ec021798e37074305031560c3b0635bb7b" }
+}

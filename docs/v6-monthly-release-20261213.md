@@ -73,3 +73,36 @@ SQL 顺序（既有授权，未改文件内容）：`20261211_r5_monthly_paper_r
 ## 4. 边界
 
 只发布原月测；不混入日课补测 DDL、赛车同步/碎片/冰川候选；不改 80 题口径、不重跑全量、不新建试玩、不伪造孩子成绩。
+
+## 5. 执行结果：**在 DDL 第 1 步被工具确认闸门阻断，未发布**（如实）
+
+| 步骤 | 结果 |
+|---|---|
+| main 核对 | V6 `080a180b`、racing `3b57b7ec`（与上轮一致；V6 仍有 2 个历史开放 PR #11/#1） |
+| 只读预检（发布前） | 9 个对象 + 备份表**全部不存在**；`growth_learning_records` 945 行、`monthly-exam` 0 行 |
+| 安全快照 | **已执行**：`r5_migrate_backup_20261213` 建表并写入 10 行，10/10 `existed=false`（`run_id=monthly-20261213-r12`） |
+| 迁移 1（注册表） | **被阻断**，未执行 |
+| 迁移 2 / 3 | 未执行（依赖迁移 1） |
+| 33 文件前端上传 | **未执行** |
+| 三开关启用 | **未启用**（数据库对象不存在时开启＝页面交卷必失败，属已知半开态） |
+
+阻断证据（两种工具路径都拦同一句）：
+
+```
+[elicit] status=unsupported executed=false
+目标：DROP TRIGGER IF EXISTS r5_exam_papers_validate_tg ON public.r5_exam_papers
+如需放行：把客户端权限改成会询问，或把它加入 CLOUDBASE_MCP_SKIP_ELICITATIONS
+（本次为 managePgDatabase.execute；applyMigration 同）
+```
+
+- 三份迁移里**只有这 1 条破坏性语句**（`m1_registry.sql:116`），且 `r5_exam_papers` 与触发器都不存在（预检实测），
+  该 `DROP ... IF EXISTS` **无对象可删**。
+- 放行该句需要改客户端安全配置（`CLOUDBASE_MCP_SKIP_ELICITATIONS` / 权限改成会询问）或去掉该句 SQL
+  —— 两者都超出本工单授权（不改安全配置、不改道），故**停止并报告**，未做任何绕过。
+- 生产状态复核：`growth_learning_records` 仍 945 行、`monthly-exam` 0 行、9 对象仍全缺、
+  迁移历史仍 25 条（最新 `20261127133500`）、未上传任何前端文件。
+
+解除阻断需要主管/老板三选一：
+1. 在 CloudBase 控制台/psql 按序执行三份 SQL（最快，控制台自带二次确认与快照）；
+2. 授权「仅跳过这一句已证明为空操作的 `DROP TRIGGER IF EXISTS`」，其余逐字执行（需明确批准，属改道）；
+3. 授权在本机 MCP 客户端配置 `CLOUDBASE_MCP_SKIP_ELICITATIONS=managePgDatabase.applyMigration`（改安全配置，需明确批准）。
