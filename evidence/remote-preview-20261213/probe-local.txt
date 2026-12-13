@@ -1,0 +1,30 @@
+  PASS R-ma ma 渲染 18 题（选项 72）标题含题数
+  PASS R-ma-visual 数学图形题容器实际渲染（>0）
+  PASS X-ma-render 无跨域请求（CSP + 路由双拦）
+  PASS E-ma-render 无页面脚本错误
+  PASS G-ma-all ma 交卷 18 题 → 服务端 18/18 · 100 分
+  PASS G-ma-all-gate ma 达标结论与服务端一致（已达到）
+  PASS L-ma 页面 DOM 不含答案键（"correct"/"answer_key"）
+  PASS X-ma-grade 无跨域请求（CSP + 路由双拦）
+  PASS E-ma-grade 无页面脚本错误
+  PASS G-ma-none ma 交卷 18 题 → 服务端 0/18 · 0 分
+  PASS G-ma-none-gate ma 达标结论与服务端一致（未达到）
+  PASS L-ma 页面 DOM 不含答案键（"correct"/"answer_key"）
+  PASS X-ma-grade 无跨域请求（CSP + 路由双拦）
+  PASS E-ma-grade 无页面脚本错误
+  PASS G-cn-all cn 交卷 10 题 → 服务端 10/10 · 100 分
+  PASS G-cn-all-gate cn 达标结论与服务端一致（已达到）
+  PASS L-cn 页面 DOM 不含答案键（"correct"/"answer_key"）
+  PASS X-cn-grade 无跨域请求（CSP + 路由双拦）
+  PASS E-cn-grade 无页面脚本错误
+  PASS G-sc-all sc 交卷 5 题 → 服务端 5/5 · 100 分
+  PASS G-sc-all-gate sc 达标结论与服务端一致（已达到）
+  PASS L-sc 页面 DOM 不含答案键（"correct"/"answer_key"）
+  PASS X-sc-grade 无跨域请求（CSP + 路由双拦）
+  PASS E-sc-grade 无页面脚本错误
+  PASS P6-landing 入口页三条可交卷链接 + 隔离声明（合成身份/内存/不写生产）
+  PASS P6-landing-truth 入口页不把判分说成「不判分审阅」
+  PASS P7-lan-param ?lan=1 在外网预览仍是判分口径（不出现「本模式不判分」的假审阅）
+  PASS P8-day-paper 审阅题卷路由 200 / 18 题 / 无 answer·correct·tip
+
+RESULT 28 PASS / 0 FAIL

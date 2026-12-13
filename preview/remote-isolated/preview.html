@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>V6 三科补测 · 外网隔离试玩</title>
+<style>
+  :root{--ink:#1f2430;--muted:#5b6472;--line:#e3e7ee;--bg:#f6f8fb;--card:#fff;--warn:#b45309;--ok:#166534}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:22px;margin:8px 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+  .card h2{font-size:16px;margin:0 0 8px}
+  .notice{background:#fffbeb;border:1px solid #fde68a;color:#7c2d12}
+  .notice b{color:#9a3412}
+  ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:14px}
+  a.btn{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;
+    background:#0f172a;color:#fff;border-radius:12px;padding:14px 16px;margin:10px 0;min-height:52px}
+  a.btn:active{transform:scale(.995)}
+  a.btn small{display:block;font-weight:400;opacity:.75;font-size:12px}
+  .rev{color:var(--muted);font-size:14px}
+  .rev a{color:inherit}
+  code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px;word-break:break-all}
+  .foot{color:var(--muted);font-size:12px;margin-top:18px;word-break:break-all}
+</style>
+</head>
+<body>
+<main>
+  <h1>V6 三科补测 · 外网隔离试玩</h1>
+  <p class="sub">手机蜂窝网络可直接打开；不用家里 Wi-Fi，也不用打开电脑。</p>
+
+  <div class="card notice">
+    <h2>先看清这条：<b>这是隔离试玩，不是正式发布</b></h2>
+    <ul>
+      <li>家庭/设备是<b>合成身份</b>（<code>preview-family-0001</code>），不是孩子的真实账号。</li>
+      <li>成绩只落在<b>内存</b>里，刷新进程即清空；<b>不写</b>生产库、正式存档、金币、碎片。</li>
+      <li>页面被 CSP 限制为<b>只能访问本服务</b>，浏览器无法连 CloudBase 等生产接口。</li>
+      <li>题面来自 2026-11 真实课程日卷；判分在服务端按答案键逐题算，<b>答案键不下发浏览器</b>。</li>
+      <li>三科按既有 80% 规则判达标（语文 8/10、数学 15/18、科学 4/5），不是新阈值。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>可交卷 · 服务端判分</h2>
+    <a class="btn" href="./makeup-assessment.html?day=20&amp;subject=ma"><span>数学 11-20 · 18 题<small>有计算/摆方块/立体图/数独等图形题</small></span><span>→</span></a>
+    <a class="btn" href="./makeup-assessment.html?day=20&amp;subject=cn"><span>语文 11-20 · 10 题<small>课件原题，可逐题朗读题干</small></span><span>→</span></a>
+    <a class="btn" href="./makeup-assessment.html?day=15&amp;subject=sc"><span>科学 11-15 · 5 题<small>课件原题，可逐题朗读题干</small></span><span>→</span></a>
+    <p class="rev">交卷后页面显示的是<b>服务端</b>返回的分数与达标结论；低分不覆盖最佳、不标达标。</p>
+  </div>
+
+  <div class="card">
+    <h2>只有「判分模式」这一个入口</h2>
+    <p class="rev">外网预览注入的就是服务端判分链路，所以<b>不存在</b>「不判分只审阅」的外网入口 ——
+      不拿审阅模式冒充可答题，也不拿可答题冒充审阅。只核对题面（不判分）的审阅模式仅在本机 LAN 候选可用
+      （<code>?lan=1</code>），本外网预览刻意不提供，避免两种口径混在一起。</p>
+  </div>
+
+  <p class="foot">候选 <code>2eb3cfb6</code>（tree <code>67f8e13d</code>）｜ 隔离预览服务 <code>/__preview</code> 可查运行口径与适配清单。<br>
+  非正式站、不合并、不部署生产；试玩结束即下线。</p>
+</main>
+</body>
+</html>
