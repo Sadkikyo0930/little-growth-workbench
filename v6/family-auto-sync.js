@@ -209,6 +209,35 @@ async function run(){
     }
    }catch(e){saveStatus("成绩已保留本机；云端回读确认稍后重试："+error(e),{state:"warning"})}
   }
+  /* 完成态补派生（2026-12-13 缺陷）：孩子的设备没有家长会话，走的是设备通道，
+     那条路只上传整轮成绩、从不调用 r5_child_complete_course，于是「学习完成」从未在云端成立
+     —— 碎片结算只认完成态，孩子就一直停在 3 片。
+     这里在**家长会话**里对「今天已有整轮成绩、但还没有完成态」的科目补一次服务端派生：
+     派生仍由服务端按整轮证据判定（幂等），客户端不自算碎片、不改 60% 掉落、不追发往日。
+     任何失败都只记录，不中断同步。 */
+  try{
+   var crMod=await import("./r5/completion-repair.mjs");
+   var idMod=await import("./r5/identity.mjs");
+   var tkRes=await auth.getAccessToken();
+   var atk=(tkRes&&(tkRes.accessToken||tkRes.access_token))||"";
+   if(atk&&idMod&&idMod.RDB_BASE){
+    var repairOut=await crMod.repairTodayCompletions({
+     rows:existing.data,day:null,date:shDate(new Date().toISOString()),familyId:FAMILY,
+     rpc:async function(n,p){
+      var rr=await fetch(idMod.RDB_BASE+"/rpc/"+encodeURIComponent(n),{method:"POST",
+       headers:{"content-type":"application/json",authorization:"Bearer "+atk,prefer:"return=representation"},
+       body:JSON.stringify(p||{})});
+      var tt=await rr.text();
+      if(!rr.ok){var ee=Error("RPC_"+rr.status);ee.code="RPC_"+rr.status;throw ee}
+      return tt?JSON.parse(tt):null;
+     },
+     onDerived:function(id){import("./r5/reward-hook.mjs").then(function(m){if(m.enqueuePending)m.enqueuePending(String(id))}).catch(function(){})},
+     onKick:function(){import("./r5/reward-hook.mjs").then(function(m){return m.resumeRewardQueue()}).catch(function(){})}
+    });
+    diag.repair=repairOut;
+   }
+  }catch(repairErr){diag.repair_error=error(repairErr)}
+
   // 云端学习记录写入成功后，再询问服务器是否已完成本周目标。
   import("./r5/weekly-goal.mjs").then(function(m){return m.resumeWeeklyGoal()}).catch(function(){});
   saveStatus(count>0

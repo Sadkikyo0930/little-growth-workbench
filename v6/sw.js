@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261127-v6four-backfill-score-v2';
+const VERSION='20261213-v6-fragment-repair';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -14,7 +14,7 @@ const CORE_FILES=[
 /* 碎片车库：新页面与模块。缺文件由 Promise.allSettled 容忍，不会阻断安装。 */
 './assemble-center.html','./fragment-reward.html',
 './r5/config.mjs','./r5/catalog.mjs','./r5/identity.mjs','./r5/rdb-client.mjs','./r5/fragment-client.mjs',
-'./r5/fragment-contract.mjs','./r5/fragment-reward.mjs','./r5/member-fragments.mjs','./r5/reward-hook.mjs','./r5/weekly-goal.mjs',
+'./r5/fragment-contract.mjs','./r5/fragment-reward.mjs','./r5/member-fragments.mjs','./r5/reward-hook.mjs','./r5/weekly-goal.mjs','./r5/completion-repair.mjs',
 /* 成绩上传策略与本机补救：必须和 family-auto-sync.js 一起更新，不能落后一个版本。 */
 './r5/attempt-upload-policy.mjs','./r5/attempt-recovery.mjs','./r5/sync-health.mjs',
 './assets/cars/frag_common_01-thumb.png','./assets/cars/frag_rare_01-thumb.png'
