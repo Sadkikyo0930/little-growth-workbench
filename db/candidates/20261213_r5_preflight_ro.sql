@@ -26,6 +26,7 @@ SELECT jsonb_pretty(jsonb_build_object(
   'function:r5_child_record_assessment', to_regprocedure('public.r5_child_record_assessment(text,text,text,text,text,integer,jsonb)') IS NOT NULL,
   'function:r5_child_assessment_best', to_regprocedure('public.r5_child_assessment_best(text,text,text,text)') IS NOT NULL,
   'function:r5_record_reward_eligible', to_regprocedure('public.r5_record_reward_eligible(text,text,text,public.r5_reward_config)') IS NOT NULL,
+  'function:r5_fragment_claim', to_regprocedure('public.r5_fragment_claim(text,text,text,jsonb)') IS NOT NULL
   ));
 
 -- B. 本候选会写到的既有行（只读计数；0 表示该键此前不存在，覆盖风险为 0）

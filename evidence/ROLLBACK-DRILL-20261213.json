@@ -1,0 +1,262 @@
+{
+  "tool": "ago-real002-rollback-drill",
+  "engine": "PGlite 0.5.16 (WASM PostgreSQL)",
+  "createdAt": "2026-12-13T06:30:34.566Z",
+  "startedAt": "2026-12-13T06:30:29.909Z",
+  "executed_in_production": false,
+  "production_connection": null,
+  "psqlSurfaceShim": "\\set 去元命令 + :'run_id' 字面量替换（语句逻辑未改）",
+  "roleShim": "CREATE ROLE anon/authenticated/service_role（PGlite 无 Supabase 角色）",
+  "syntheticEvidence": "S2 条件 DROP 使用 existed=false 合成快照（空库无法产出 table-row 快照）",
+  "notes": [],
+  "summary": {
+    "total": 19,
+    "pass": 16,
+    "fail": 3
+  },
+  "checks": [
+    {
+      "id": "D1",
+      "name": "既有库上 preflight 可执行且零写入（行数与内容校验和逐项不变）",
+      "pass": true,
+      "detail": {
+        "preflightOk": true,
+        "preflightErr": null,
+        "sameSums": true
+      }
+    },
+    {
+      "id": "D2",
+      "name": "既有库上 presnapshot 写入快照且不改业务行（table-row / function-def / *-absent-check 都有）",
+      "pass": true,
+      "detail": {
+        "snapOk": true,
+        "snapErr": null,
+        "rows": 120,
+        "fns": 7,
+        "absentTables": 4,
+        "absentTriggers": 2
+      }
+    },
+    {
+      "id": "D3",
+      "name": "前滚确实覆盖既有行（source_digest 不再等于旧值）——后续恢复测试因此有意义",
+      "pass": true,
+      "detail": {
+        "changed": 56,
+        "total": 56
+      }
+    },
+    {
+      "id": "D4",
+      "name": "重复前滚可重复执行且行数不增长（日卷/月卷/补测授权）",
+      "pass": true,
+      "detail": {
+        "repeatOk": true,
+        "repeatErr": null,
+        "before": {
+          "r5_exam_papers": 4,
+          "r5_course_month_plan": 60,
+          "r5_day_papers": 56,
+          "r5_makeup_grants": null
+        },
+        "after": {
+          "r5_exam_papers": 4,
+          "r5_course_month_plan": 60,
+          "r5_day_papers": 56,
+          "r5_makeup_grants": null
+        }
+      }
+    },
+    {
+      "id": "D5",
+      "name": "受控回滚把既有行按快照原样写回（日卷/月卷的旧 answer_key+digest 全量复原）",
+      "pass": true,
+      "detail": {
+        "restoreOk": true,
+        "restoreErr": null,
+        "day": {
+          "d": 56,
+          "e": 4
+        },
+        "expect": {
+          "r5_exam_papers": 4,
+          "r5_course_month_plan": 60,
+          "r5_day_papers": 56,
+          "r5_makeup_grants": null
+        },
+        "sumsEqualOld": false
+      }
+    },
+    {
+      "id": "D6",
+      "name": "条件 DROP/删行不误删「迁移后新增」的数据（2026-12-01 新行仍在）",
+      "pass": true,
+      "detail": {
+        "survived": 1
+      }
+    },
+    {
+      "id": "D7",
+      "name": "原本存在的表一律不 DROP（回滚前存在的表在回滚后仍存在）",
+      "pass": true,
+      "detail": {
+        "presentBefore": [
+          "r5_exam_papers",
+          "r5_course_month_plan",
+          "r5_day_papers"
+        ],
+        "after": {
+          "r5_exam_papers": 4,
+          "r5_course_month_plan": 60,
+          "r5_day_papers": 57,
+          "r5_makeup_grants": null
+        }
+      }
+    },
+    {
+      "id": "D8",
+      "name": "函数按快照原文还原（漂移的函数体被还原，且签名集合不变）",
+      "pass": true,
+      "detail": {
+        "restored": true,
+        "driftSeen": true,
+        "sameSigSet": true,
+        "fnCount": 11
+      }
+    },
+    {
+      "id": "D9",
+      "name": "原本存在的触发器不被 DROP（回滚后仍在，集合与快照前一致）",
+      "pass": true,
+      "detail": {
+        "before": [
+          "r5_day_papers_validate_trg",
+          "r5_exam_papers_validate_tg"
+        ],
+        "after": [
+          "r5_day_papers_validate_trg",
+          "r5_exam_papers_validate_tg"
+        ]
+      }
+    },
+    {
+      "id": "D10",
+      "name": "权限面：既有函数 ACL 逐项不变（本批次不产生 GRANT/REVOKE 漂移）",
+      "pass": true,
+      "detail": {
+        "functions": 11,
+        "explicitAcl": 8,
+        "changed": []
+      }
+    },
+    {
+      "id": "D11",
+      "name": "快照表保留作审计（回滚后不被自身删除）",
+      "pass": true,
+      "detail": {
+        "rows": 147
+      }
+    },
+    {
+      "id": "D12",
+      "name": "空库上 preflight 可执行，且确认全部对象不存在",
+      "pass": false,
+      "detail": {
+        "pfOk": false,
+        "pfErr": "relation \"public.r5_course_month_plan\" does not exist",
+        "r5Functions": 4
+      }
+    },
+    {
+      "id": "D13",
+      "name": "空库上 presnapshot 可执行（不因「表还不存在」而整段失败）",
+      "pass": false,
+      "detail": {
+        "snapOk": false,
+        "snapErr": "relation \"public.r5_course_month_plan\" does not exist"
+      }
+    },
+    {
+      "id": "D14",
+      "name": "空库快照里 function-def 行的 existed 必须为 false（否则回滚不敢 DROP）",
+      "pass": false,
+      "detail": {
+        "rows": 0,
+        "existed": null
+      }
+    },
+    {
+      "id": "D15",
+      "name": "空库前滚（重复两次）可执行，本批次三张表建出且种子只入一次",
+      "pass": true,
+      "detail": {
+        "fwdOk": true,
+        "fwdErr": null,
+        "counts": {
+          "r5_exam_papers": 4,
+          "r5_course_month_plan": 60,
+          "r5_day_papers": 56,
+          "r5_makeup_grants": null
+        }
+      }
+    },
+    {
+      "id": "D16",
+      "name": "条件 DROP 生效：原本不存在的表在回滚后不存在（合成 existed=false 证据，已标注）",
+      "pass": true,
+      "detail": {
+        "emptyRestoreOk": true,
+        "emptyRestoreErr": null,
+        "counts": {
+          "r5_exam_papers": null,
+          "r5_course_month_plan": null,
+          "r5_day_papers": null,
+          "r5_makeup_grants": null
+        },
+        "syntheticSnapshot": true
+      }
+    },
+    {
+      "id": "D17",
+      "name": "单文件前滚中途失败 → 该事务整体回滚：无对象/行残留",
+      "pass": true,
+      "detail": {
+        "aborted": true,
+        "abortErr": "division by zero",
+        "counts": {
+          "r5_exam_papers": null,
+          "r5_course_month_plan": null,
+          "r5_day_papers": null,
+          "r5_makeup_grants": null
+        }
+      }
+    },
+    {
+      "id": "D17b",
+      "name": "跨文件边界（事实记录）：文件自带 COMMIT → 外层事务包不住，必须按 run_id 快照整体回滚",
+      "pass": true,
+      "detail": {
+        "file1": true,
+        "injectedFailureAfterFile2Commit": true,
+        "counts": {
+          "r5_exam_papers": 4,
+          "r5_course_month_plan": 60,
+          "r5_day_papers": 56,
+          "r5_makeup_grants": null
+        }
+      }
+    },
+    {
+      "id": "D18",
+      "name": "回滚缺证据（无该 run_id 快照）→ RAISE 且业务行逐字节不变",
+      "pass": true,
+      "detail": {
+        "setupOk": true,
+        "setupErr": null,
+        "raised": true,
+        "msg": "no backup rows for run_id S3-missing, refuse to rollback blind"
+      }
+    }
+  ]
+}

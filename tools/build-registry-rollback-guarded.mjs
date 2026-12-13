@@ -108,7 +108,11 @@ function preflightSql() {
     if (o.kind === 'trigger') L.push(`  'trigger:${o.name}', EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = '${o.name}' AND NOT tgisinternal),`);
     if (o.kind === 'function') L.push(`  'function:${o.name}', to_regprocedure('public.${o.name}(${o.args})') IS NOT NULL,`);
   }
-  L.pop();
+  /* 缺陷（本轮 PGlite 实跑发现）：原来这里是 `L.pop()`，它删掉的是**最后一条对象的整行**，
+   * 留下「倒数第二条 + 行尾逗号」——生成的 preflight 因此既少一个对象（19 vs objects=20），
+   * 又因逗号后直接 `))` 而整段语法错误（PostgreSQL: syntax error at or near ")"）。
+   * 正解：只去掉最后一行行尾逗号，不删行。 */
+  if (L.length) L[L.length - 1] = L[L.length - 1].replace(/,$/, '');
   L.push('  ));');
   L.push('');
   L.push('-- B. 本候选会写到的既有行（只读计数；0 表示该键此前不存在，覆盖风险为 0）');

@@ -103,3 +103,49 @@ STATIC_CHECK 12 PASS / 0 FAIL  （本机无 PG/PGlite，未执行任何 SQL）
 - **生产只读确认 = null**：没有生产只读凭据，本机也无 PG/PGlite，`preflight_ro.sql` 本轮**未执行**。
   执行权在主管：先跑预检并保存输出，再决定是否前滚。
 - 生产既有行/既有函数原文：同 null，原因同上。
+
+---
+
+## 三、PGlite 实际演练（SUPERVISOR-1316 `7666569595`：不再只做静态校验）
+
+执行：`node db/isolated/run-rollback-drill.mjs`（PGlite 0.5.16 / WASM PostgreSQL，全内存库，**零生产连接**）
+证据：`evidence/ROLLBACK-DRILL-20261213.json`（19 项：**16 PASS / 3 FAIL**，FAIL 均为本轮抓到的真实缺陷）
+
+### 3.1 演练口径（先说清什么是「演练」）
+
+| 项 | 处理方式 | 是否等价生产 |
+| --- | --- | --- |
+| psql 元命令 `\set run_id`、`:'run_id'` | 渲染层机械替换为字面量（语句逻辑一字未改） | 否（psql 客户端路径未验） |
+| Supabase 角色 `anon/authenticated/service_role` | 演练前 `CREATE ROLE` | 否（仅让 GRANT/REVOKE 可执行） |
+| 既有生产对象（`growth_learning_records`、`r5_reward_config` 等） | 原文载入 `db/isolated/schema.sql` 与 `db/20261114_fragment_server_authority.sql` | 是（同形定义，非伪造） |
+| 既有辅助函数 `r5_safe_int` | 原文（取自既有隔离脚本） | 是 |
+| 前滚面 | 只含本批次真正改表的三份 DDL（月度卷/日卷/周测兜底）；`assessment_rpc`/`fragment_claim` 需更多生产前置，本轮不入前滚面 | **部分** |
+
+### 3.2 通过的项（16）
+
+既有库：预检只读零写入（D1）；快照 120 行 + 7 函数原文 + 4 表/2 触发器存在性（D2）；前滚确实覆盖 56 行（D3）；
+重复前滚幂等（D4）；受控回滚把 56 日卷 / 4 月卷按快照原样写回（D5）；**迁移后新增行（2026-12-01）在回滚后仍在**（D6）；
+原本存在的表一律不 DROP（D7）；函数漂移被原文还原且签名集合不变（D8）；触发器不被删（D9）；
+**11 个函数 ACL 逐项不变**（D10）；快照表保留审计（D11）。
+空库：前滚两次可执行且种子只入一次（D15）；条件 DROP 在 `existed=false` 时生效（D16，合成快照已标注）。
+失败路径：单文件前滚中途失败 → 该事务零残留（D17）；回滚缺 `run_id` → `RAISE` 且业务行逐字节不变（D18）。
+
+### 3.3 抓到的缺陷（3 项未修，1 项已修）
+
+- **已修（阻断级）**：`20261213_r5_preflight_ro.sql` **整段语法错误**——生成器 `tools/build-registry-rollback-guarded.mjs`
+  用 `L.pop()` 删掉了最后一个对象的整行，却留下上一行的行尾逗号（`... IS NOT NULL,\n  ));`），
+  导致 PostgreSQL 报 `syntax error at or near ")"`，且预检只剩 19 个对象（应为 20）。
+  修法：只裁掉最后一行行尾逗号、不删行；重生成后 20 个对象、可执行。**上一轮静态校验没发现这个错**。
+- **未修 D12**：`preflight_ro.sql` B/C 两段直接 `FROM public.r5_course_month_plan` 等表，
+  空库（对象尚未创建）上整段失败 `relation ... does not exist`。预检本来的用途就是「先看有没有」，空库跑不通属自相矛盾。
+- **未修 D13**：`presnapshot.sql` 同因——空库上 `INSERT ... SELECT FROM 缺表` 直接失败，快照建不出来。
+- **未修 D14**：`presnapshot.sql` 的 `function-def` 行 `existed` 恒写 `true`（即使函数不存在、`payload.def` 为 null），
+  于是空库场景下回滚的「原本不存在才 DROP FUNCTION」分支永远不触发，函数会残留。
+- **事实边界（非缺陷）D17b**：每份候选 DDL 自带 `BEGIN;…COMMIT;`，**外层事务包不住它**——
+  某个文件提交后再注入失败，前面已提交的内容仍在。跨文件原子性靠应用层事务无法实现，
+  只能靠 `run_id` 快照整体恢复；这也是「前滚必须一个批次内跑完 + 回滚只认快照」的理由。
+
+### 3.4 生产执行结论（不变）
+
+生产只读确认仍为 **null**（无生产凭据）；本轮**不批准、也未执行**任何生产 DDL。
+D12–D14 修复前，空库/半空库场景不具备可回滚性，生产前滚仍应停等主管裁决。
