@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-13T03:13:05.705Z",
+  "form": "iPhone 13 390x844 / hasTouch / mobile UA / Asia-Shanghai",
+  "pass": 32,
+  "fail": 0,
+  "fails": [],
+  "extra": {
+    "blockedCdn": [
+      "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+      "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+      "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+    ],
+    "externalKnown": [
+      "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+      "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+      "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+    ],
+    "errors": [],
+    "external": [
+      "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+      "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+      "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+    ],
+    "externalIndex": [
+      "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+      "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+      "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+    ],
+    "gateway": "http://127.0.0.1:65252"
+  }
+}
