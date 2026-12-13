@@ -106,3 +106,21 @@ SQL 顺序（既有授权，未改文件内容）：`20261211_r5_monthly_paper_r
 1. 在 CloudBase 控制台/psql 按序执行三份 SQL（最快，控制台自带二次确认与快照）；
 2. 授权「仅跳过这一句已证明为空操作的 `DROP TRIGGER IF EXISTS`」，其余逐字执行（需明确批准，属改道）；
 3. 授权在本机 MCP 客户端配置 `CLOUDBASE_MCP_SKIP_ELICITATIONS=managePgDatabase.applyMigration`（改安全配置，需明确批准）。
+
+## 6. 线上托管实测（只读探测，2026-12-13T12:19Z）
+
+静态托管 `https://normal-goose-d5g4qyzr8bb389a4a-1526110019.tcloudbaseapp.com`（网关路由 `/` → staticstore）实测：
+
+| 路径 | HTTP | 说明 |
+|---|---|---|
+| `/v6/index.html` | 200（1,139,535 B） | **旧版首页**：全文 0 处 `monthly-assessment-hub.html`、0 处 `release-flags`、0 处 `__V6_ASSESSMENT_RPC__` |
+| `/v6/chinese-classroom.js`、`/v6/app-icon.svg` | 200 | 既有文件正常 |
+| `/v6/monthly-assessment.html` | **404** | 月测三科页**从未上传** |
+| `/v6/monthly-assessment-hub.html` | **404** | 月测中心**从未上传** |
+| `/v6/monthly-assessment-data.js`、`-core.js` | **404** | 题库/核心模块**从未上传** |
+| `/v6/v6-family-boot.js` | **404** | 身份启动模块**从未上传** |
+| `/v6/r5/assessment-page-rpc.mjs` | **404** | 页面 RPC 模块**从未上传** |
+| `/v6/english-monthly-assessment.html` | 200 | 仅英语页是旧版（2026-11-08） |
+
+结论（如实）：**线上当前没有任何四科月测入口/页面**，本次发布若执行，属该功能的**首次上线**；
+因此「发布后将线上版本核实」在本轮无法进行（未上传任何文件）。
