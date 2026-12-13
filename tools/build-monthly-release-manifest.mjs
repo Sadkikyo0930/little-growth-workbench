@@ -101,12 +101,36 @@ const incremental = runtimeAll.filter((p) => changedVsBase.has(p));
 const SQL_ORDER = [
   'db/candidates/20261211_r5_monthly_paper_registry.sql',
   'db/candidates/20261212_r5_course_day_covered_legacy.sql',
-  'db/candidates/20261211_r5_assessment_rpc.sql',
+  // SUPERVISOR-1516 `7668048453`：成绩 RPC 换成**纯 monthly** 版本（不建 r5_makeup_grants、
+  // 不引用 r5_day_papers / r5_day_paper_key、kind 只接受 monthly）。
+  'db/candidates/20261213_r5_monthly_assessment_rpc.sql',
+];
+const PRE_FORWARD_READONLY = ['db/candidates/20261213_r5_monthly_preflight_ro.sql'];
+const SNAPSHOT = ['db/candidates/20261213_r5_monthly_presnapshot.sql'];
+// 月测回滚改为「按 run_id 快照 + 条件 DROP」，不再是每份迁移背后的无条件 `*_rollback.sql`
+const ROLLBACK_GUARDED = ['db/candidates/20261213_r5_monthly_restore_guarded.sql'];
+const SUPERSEDED_ROLLBACKS = [
+  'db/candidates/20261211_r5_assessment_rpc_rollback.sql',
+  'db/candidates/20261211_r5_monthly_paper_registry_rollback.sql',
+  'db/candidates/20261212_r5_course_day_covered_legacy_rollback.sql',
 ];
 const forwardSql = SQL_ORDER.filter((p) => fs.existsSync(path.join(ROOT, p)));
-const missingSql = SQL_ORDER.filter((p) => !fs.existsSync(path.join(ROOT, p)));
-const rollbackSql = [...forwardSql].reverse().map((p) => p.replace(/\.sql$/, '_rollback.sql'));
-const missingRollback = rollbackSql.filter((p) => !fs.existsSync(path.join(ROOT, p)));
+const missingSql = [...SQL_ORDER, ...PRE_FORWARD_READONLY, ...SNAPSHOT, ...ROLLBACK_GUARDED]
+  .filter((p) => !fs.existsSync(path.join(ROOT, p)));
+const rollbackSql = ROLLBACK_GUARDED.slice();
+
+// 回滚安全闸门（静态）：脱离快照的无条件 DROP TABLE / DROP FUNCTION 一律不许出现在发布回滚里。
+const unconditionalDrop = [];
+for (const rel of rollbackSql) {
+  const src = readText(rel).split('\n').map((l) => l.replace(/--.*$/, ''));
+  src.forEach((line, i) => {
+    if (/\bDROP\s+(TABLE|FUNCTION)\b/i.test(line)
+      && !/EXECUTE|format\(/i.test(line)
+      && !/^\s*--/.test(line)) {
+      unconditionalDrop.push(`${rel}:${i + 1}: ${line.trim()}`);
+    }
+  });
+}
 
 /** 违规检查：闭包/增量里混入已撤出发布范围的文件，或已交付文件仍引用它们 → 一律失败 */
 const leakedInClosure = RETIRED_FROM_RELEASE.filter((p) => runtimeAll.includes(p));
@@ -142,17 +166,21 @@ const manifest = {
   integrity: { leaked_in_closure: leakedInClosure, leaked_in_incremental: leakedInIncremental, dangling_refs: danglingRefs },
   sql: {
     forward_order: forwardSql,
+    pre_forward_readonly: PRE_FORWARD_READONLY,
+    snapshot_before_forward: SNAPSHOT,
     rollback_order: rollbackSql,
-    missing_forward: missingSql,
-    missing_rollback: missingRollback,
-    note: '顺序=月测试卷注册表(表+密钥函数) → 课程日覆盖 basis → 成绩 RPC；回滚严格逆序。'
+    superseded_rollbacks: SUPERSEDED_ROLLBACKS,
+    missing_files: missingSql,
+    unconditional_drop_in_rollback: unconditionalDrop,
+    note: '顺序=月测试卷注册表(表+密钥函数) → 课程日覆盖 basis → 纯 monthly 成绩 RPC；'
+      + '回滚不再是无条件 DROP，而是「预检 → 快照 → 按 run_id 还原 + 条件 DROP」。'
       + '生产执行需老板正式发布授权；本轮不执行任何 DDL。',
   },
 };
 
 const mode = process.argv[2];
 const bad = leakedInClosure.length || leakedInIncremental.length || danglingRefs.length
-  || missingSql.length || missingRollback.length;
+  || missingSql.length || unconditionalDrop.length;
 
 if (mode === '--write') {
   fs.writeFileSync(OUT, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
@@ -172,7 +200,7 @@ if (!mode) {
 }
 if (bad) {
   console.error('SCOPE_INTEGRITY_FAIL', JSON.stringify({
-    leakedInClosure, leakedInIncremental, danglingRefs, missingSql, missingRollback,
+    leakedInClosure, leakedInIncremental, danglingRefs, missingSql, unconditionalDrop,
   }, null, 1));
   if (mode !== '--write') process.exit(1);
 }

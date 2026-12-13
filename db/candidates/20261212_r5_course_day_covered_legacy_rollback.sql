@@ -1,3 +1,7 @@
+-- ⚠️ 已被取代（SUPERVISOR-1516 `7668048453`）：本文件含**无条件 DROP**，不得用于生产发布回滚。
+--    生产回滚请用：db/candidates/20261213_r5_monthly_presnapshot.sql（前滚前快照）
+--                 + db/candidates/20261213_r5_monthly_restore_guarded.sql（按 run_id 还原 / 条件 DROP）。
+--    本文件仅作历史档案保留（隔离演练/审计用），不再列入发布清单。
 -- 回滚：恢复 2026-12-11 候选的 r5_course_day_covered（不含 legacy-answer 兼容分支）
 CREATE OR REPLACE FUNCTION public.r5_course_day_covered(
   p_family  text,

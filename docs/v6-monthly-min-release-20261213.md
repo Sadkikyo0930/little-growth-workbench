@@ -24,11 +24,25 @@
 | PWA | `sw.js`（预缓存清单已剔除补测相关 4 项，`VERSION=20261213-v6-monthly-min`） |
 | 只读展示 | `real-course-coverage.js`（逐日覆盖只读展示，不产生题库、不写记录） |
 
-SQL（3 前滚 + 3 回滚，严格逆序）：
+SQL（3 前滚 + 1 预检 + 1 快照 + 1 受控回滚，顺序固定，**不得反序**）：
 
-1. `db/candidates/20261211_r5_monthly_paper_registry.sql`（`r5_exam_papers`、`r5_course_month_plan` + 密钥函数 + 试卷种子）
-2. `db/candidates/20261212_r5_course_day_covered_legacy.sql`（课程日覆盖 `basis`，历史已完成日不被误判缺课）
-3. `db/candidates/20261211_r5_assessment_rpc.sql`（服务端判分 RPC，逐题作答、80% 在服务端判定）
+| 顺序 | 文件 | 作用 |
+| --- | --- | --- |
+| 0（只读） | `20261213_r5_monthly_preflight_ro.sql` | 只读预检：对象是否存在、既有行计数、既有函数签名（空库安全） |
+| 0b | `20261213_r5_monthly_presnapshot.sql` | **前滚前**快照：既有行原文 / 函数原文 / 表与触发器 `existed`（空库安全，`existed` 如实为 false） |
+| 1 | `20261211_r5_monthly_paper_registry.sql` | `r5_exam_papers`、`r5_course_month_plan` + 答案键函数 + 试卷种子 |
+| 2 | `20261212_r5_course_day_covered_legacy.sql` | 课程日覆盖 `basis`（历史已完成日不被误判缺课） |
+| 3 | `20261213_r5_monthly_assessment_rpc.sql` | **纯 monthly** 服务端判分 RPC（逐题作答、80% 服务端判定、`kind` 只接受 monthly） |
+| R | `20261213_r5_monthly_restore_guarded.sql` | 受控回滚：按 `run_id` 还原既有行/函数，**仅当快照证明原本不存在才 DROP** |
+
+> **2026-12-13 SUPERVISOR-1516 `7668048453` 的两处修复**：
+> 1. 成绩 RPC 从 `20261211_r5_assessment_rpc.sql` 换为 `20261213_r5_monthly_assessment_rpc.sql` —— 不再
+>    `CREATE TABLE r5_makeup_grants`、不再引用 `r5_day_papers` / `r5_day_paper_key`，`kind='makeup'` 返回
+>    `KIND_NOT_IN_THIS_RELEASE`（零写入）；`r5_course_day_covered` 只调用不重定义（否则执行顺序一反就会把
+>    第 2 份迁移的 `basis` 版本覆盖掉）。
+> 2. 回滚不再是无条件 `DROP TABLE / DROP FUNCTION`：旧的三份 `*_rollback.sql` 已加横幅标注「已被取代、仅供档案」，
+>    发布回滚改用「预检 + 快照 + 条件 DROP」；空库缺表（D12/D13）与 `existed` 恒 true（D14）已修。
+>    闭环证据：`evidence/MONTHLY-CLOSED-LOOP-20261213.json`（PGlite 真引擎 **18/18**，含四科真实交卷）。
 
 ## 2. 明确排除（已撤出发布，不入包、不入清单，有自检拦截）
 

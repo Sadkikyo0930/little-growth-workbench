@@ -3,7 +3,7 @@
   "scope": "MONTHLY-ONLY（原四科月底测评 80 题最小发布差异；不含独立日课补测页/题库/迁移）",
   "scope_authority": "SUPERVISOR-SCOPE-CORRECTION-20261213 issue#30 comment 7667662145",
   "base_ref": "main",
-  "head": "886b822af2b788982924f907b325e6c95b54eeab",
+  "head": "9a8ae29b3f47147bcc0012883a50ba1126c9bdfe",
   "scope_note": "增量清单 = 原月测入口的运行时 import 闭包 ∩ 相对 main 的改动；补测页/日卷题库/日卷与周测兜底/碎片 DDL 全部不在本次发布范围",
   "retired_from_release": [
     "v6/makeup-assessment.html",
@@ -248,15 +248,24 @@
     "forward_order": [
       "db/candidates/20261211_r5_monthly_paper_registry.sql",
       "db/candidates/20261212_r5_course_day_covered_legacy.sql",
-      "db/candidates/20261211_r5_assessment_rpc.sql"
+      "db/candidates/20261213_r5_monthly_assessment_rpc.sql"
+    ],
+    "pre_forward_readonly": [
+      "db/candidates/20261213_r5_monthly_preflight_ro.sql"
+    ],
+    "snapshot_before_forward": [
+      "db/candidates/20261213_r5_monthly_presnapshot.sql"
     ],
     "rollback_order": [
-      "db/candidates/20261211_r5_assessment_rpc_rollback.sql",
-      "db/candidates/20261212_r5_course_day_covered_legacy_rollback.sql",
-      "db/candidates/20261211_r5_monthly_paper_registry_rollback.sql"
+      "db/candidates/20261213_r5_monthly_restore_guarded.sql"
     ],
-    "missing_forward": [],
-    "missing_rollback": [],
-    "note": "顺序=月测试卷注册表(表+密钥函数) → 课程日覆盖 basis → 成绩 RPC；回滚严格逆序。生产执行需老板正式发布授权；本轮不执行任何 DDL。"
+    "superseded_rollbacks": [
+      "db/candidates/20261211_r5_assessment_rpc_rollback.sql",
+      "db/candidates/20261211_r5_monthly_paper_registry_rollback.sql",
+      "db/candidates/20261212_r5_course_day_covered_legacy_rollback.sql"
+    ],
+    "missing_files": [],
+    "unconditional_drop_in_rollback": [],
+    "note": "顺序=月测试卷注册表(表+密钥函数) → 课程日覆盖 basis → 纯 monthly 成绩 RPC；回滚不再是无条件 DROP，而是「预检 → 快照 → 按 run_id 还原 + 条件 DROP」。生产执行需老板正式发布授权；本轮不执行任何 DDL。"
   }
 }

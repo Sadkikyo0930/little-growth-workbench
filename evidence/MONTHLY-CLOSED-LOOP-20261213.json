@@ -1,0 +1,362 @@
+{
+  "tool": "ago-real002-monthly-closed-loop",
+  "engine": "PGlite 0.5.16 (WASM PostgreSQL)",
+  "authority": "SUPERVISOR-1516 issue#30 comment 7668048453",
+  "startedAt": "2026-12-13T08:07:20.338Z",
+  "finishedAt": "2026-12-13T08:07:23.775Z",
+  "executed_in_production": false,
+  "production_connection": null,
+  "surface": {
+    "forward_sql": [
+      "db/candidates/20261211_r5_monthly_paper_registry.sql",
+      "db/candidates/20261212_r5_course_day_covered_legacy.sql",
+      "db/candidates/20261213_r5_monthly_assessment_rpc.sql"
+    ],
+    "pre_forward": [
+      "db/candidates/20261213_r5_monthly_preflight_ro.sql",
+      "db/candidates/20261213_r5_monthly_presnapshot.sql"
+    ],
+    "rollback": [
+      "db/candidates/20261213_r5_monthly_restore_guarded.sql"
+    ],
+    "stubs_not_in_release": [
+      "public.r5_safe_int(text)",
+      "public.r5_assert_member(text,boolean)"
+    ]
+  },
+  "null_unverified": [
+    "生产 r5_record_write_guard 触发器对 monthly-exam + learning_day NULL 的放行行为",
+    "生产 r5_exam_papers / r5_course_month_plan 是否已存在（无只读凭据）",
+    "真机 Safari/PWA 三设备"
+  ],
+  "notes": [],
+  "summary": {
+    "total": 18,
+    "pass": 18,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "id": "L1",
+      "name": "既有库 preflight 可执行且零写入（两张表校验和 + 记录数逐项不变）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "same": true
+      }
+    },
+    {
+      "id": "L2",
+      "name": "快照写入：64 条既有表行已捕获、函数 existed 如实分流（4 true / 3 false）、触发器带定义",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "kinds": [
+          {
+            "object_kind": "function-def",
+            "existed": false,
+            "c": 3
+          },
+          {
+            "object_kind": "function-def",
+            "existed": true,
+            "c": 4
+          },
+          {
+            "object_kind": "table-absent-check",
+            "existed": true,
+            "c": 2
+          },
+          {
+            "object_kind": "table-row",
+            "existed": true,
+            "c": 64
+          },
+          {
+            "object_kind": "trigger-def",
+            "existed": true,
+            "c": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "L3",
+      "name": "三份迁移按序执行成功（registry → legacy → monthly RPC），4 卷 60 排课日入库",
+      "pass": true,
+      "detail": {
+        "forward": [
+          {
+            "file": "db/candidates/20261211_r5_monthly_paper_registry.sql",
+            "ok": true,
+            "error": null
+          },
+          {
+            "file": "db/candidates/20261212_r5_course_day_covered_legacy.sql",
+            "ok": true,
+            "error": null
+          },
+          {
+            "file": "db/candidates/20261213_r5_monthly_assessment_rpc.sql",
+            "ok": true,
+            "error": null
+          }
+        ],
+        "counts": {
+          "papers": 4,
+          "plan": 60,
+          "subjects": 4
+        }
+      }
+    },
+    {
+      "id": "L4",
+      "name": "纯 monthly RPC：可执行语句里零补测授权表 / 零日卷对象 / 零建表语句（仅注释提到「已删除」）",
+      "pass": true,
+      "detail": {
+        "hits": [],
+        "note": "注释中的说明文字不计"
+      }
+    },
+    {
+      "id": "L5",
+      "name": "原课程未完成 → 月测被拒（跨月也不行）：MONTH_NOT_QUALIFIED / COURSE_INCOMPLETE，零写入",
+      "pass": true,
+      "detail": {
+        "blocked": {
+          "reason": "COURSE_INCOMPLETE",
+          "status": "MONTH_NOT_QUALIFIED",
+          "subject": "ma",
+          "next_step": "WEEKLY_TEST",
+          "zero_write": true,
+          "paper_month": "2026-11",
+          "covered_days": 16,
+          "missing_days": [
+            30
+          ],
+          "server_month": "2026-12",
+          "weekday_today": 0,
+          "scheduled_days": 17
+        }
+      }
+    },
+    {
+      "id": "L6",
+      "name": "跨月原课程完成后解锁：四科各 20/20 真实交卷 → RECORDED、passed=true、score=100（服务端算分）",
+      "pass": true,
+      "detail": {
+        "subs": {
+          "cn": {
+            "status": "RECORDED",
+            "score": 100,
+            "correct": 20,
+            "total": 20
+          },
+          "ma": {
+            "status": "RECORDED",
+            "score": 100,
+            "correct": 20,
+            "total": 20
+          },
+          "en": {
+            "status": "RECORDED",
+            "score": 100,
+            "correct": 20,
+            "total": 20
+          },
+          "sc": {
+            "status": "RECORDED",
+            "score": 100,
+            "correct": 20,
+            "total": 20
+          }
+        }
+      }
+    },
+    {
+      "id": "L7",
+      "name": "低分不覆盖已达标：10/20 RECORDED（attempts=2）、best 仍 100 且 passed=true",
+      "pass": true,
+      "detail": {
+        "low": {
+          "status": "RECORDED",
+          "score": 50,
+          "passed": false
+        },
+        "best": {
+          "paper": "month-2026-11",
+          "score": 100,
+          "total": 20,
+          "passed": true,
+          "correct": 20,
+          "record_id": "v6-assess-monthly-synthetic-family-main-001-2026-11-ma-20of20",
+          "record_type": "monthly-exam",
+          "recorded_at": "2026-12-13T16:07:21"
+        },
+        "attempts": 2
+      }
+    },
+    {
+      "id": "L8",
+      "name": "同分重放 → ALREADY_RECORDED 且行数不增（4 科 + 1 低分 = 5）",
+      "pass": true,
+      "detail": {
+        "replay": "ALREADY_RECORDED",
+        "rows": 5
+      }
+    },
+    {
+      "id": "L9",
+      "name": "makeup 请求显式拒绝：KIND_NOT_IN_THIS_RELEASE / 零写入；best(makeup) 同样拒绝",
+      "pass": true,
+      "detail": {
+        "submit": "KIND_NOT_IN_THIS_RELEASE",
+        "best": "KIND_NOT_IN_THIS_RELEASE"
+      }
+    },
+    {
+      "id": "L10",
+      "name": "受控回滚：既有题卷行按快照复原（OLD-digest 回归）、7 个函数原文逐个还原",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "oldRestored": 4,
+        "fnRestored": true,
+        "driftSeen": true,
+        "fnAfter": {
+          "r5_child_assessment_best(text,text,text,text)": "2df783aea20eda66f51a99ebb414ea0f",
+          "r5_child_record_assessment(text,text,text,text,text,integer,jsonb)": "609714d1fa395e5414b6a738b35d5203",
+          "r5_exam_paper_key(text,text)": "e8563228cb1b4cb139ef3fae9a05d9c6",
+          "r5_exam_papers_validate()": "1bb5d15aa9755c803577c067fb85f0fe"
+        }
+      }
+    },
+    {
+      "id": "L11",
+      "name": "条件删除不误伤：迁移后新增的 2026-12 排课日与 month-2026-12 新卷仍在；两张表未被 DROP",
+      "pass": true,
+      "detail": {
+        "postKept": {
+          "p12": 1,
+          "e12": 1
+        }
+      }
+    },
+    {
+      "id": "L12",
+      "name": "回滚不动孩子成绩行（5 条 monthly-exam 仍在；删成绩须单独审批）",
+      "pass": true,
+      "detail": {
+        "recAfter": 5
+      }
+    },
+    {
+      "id": "L13",
+      "name": "空库 preflight 可执行（缺表只报 ABSENT，不整段报错）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null
+      }
+    },
+    {
+      "id": "L14",
+      "name": "空库 presnapshot 可执行，且 function-def 行 existed=false / payload=NULL（D14 修复）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "rows": [
+          {
+            "object_kind": "function-def",
+            "existed": false,
+            "null_payload": true,
+            "c": 7
+          },
+          {
+            "object_kind": "table-absent-check",
+            "existed": false,
+            "null_payload": true,
+            "c": 2
+          },
+          {
+            "object_kind": "trigger-def",
+            "existed": false,
+            "null_payload": true,
+            "c": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "L15",
+      "name": "空库快照的 table-absent-check 全部 existed=false（2 张表）；无任何 existed=true",
+      "pass": true,
+      "detail": {
+        "counts0": {
+          "existed_true": 0,
+          "tables": 2
+        }
+      }
+    },
+    {
+      "id": "L16",
+      "name": "空库前滚后：无课程记录时 fail-closed（COURSE_INCOMPLETE）→ 补满后同一科交卷 RECORDED/100",
+      "pass": true,
+      "detail": {
+        "forward": [
+          {
+            "file": "db/candidates/20261211_r5_monthly_paper_registry.sql",
+            "ok": true,
+            "error": null
+          },
+          {
+            "file": "db/candidates/20261212_r5_course_day_covered_legacy.sql",
+            "ok": true,
+            "error": null
+          },
+          {
+            "file": "db/candidates/20261213_r5_monthly_assessment_rpc.sql",
+            "ok": true,
+            "error": null
+          }
+        ],
+        "gate": "MONTH_NOT_QUALIFIED",
+        "reason": "COURSE_INCOMPLETE",
+        "submit": {
+          "status": "RECORDED",
+          "score": 100
+        }
+      }
+    },
+    {
+      "id": "L17",
+      "name": "空库回滚：原本不存在的 2 表 + 7 函数全部 DROP（条件删除生效）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "gone": {
+          "papers": true,
+          "plan": true,
+          "rpc": true,
+          "best": true,
+          "covered": true,
+          "basis": true
+        }
+      }
+    },
+    {
+      "id": "L18",
+      "name": "缺快照回滚（run_id 无记录）→ RAISE 且业务校验和逐项不变",
+      "pass": true,
+      "detail": {
+        "raised": true,
+        "msg": "no backup rows for run_id S3-missing (backup table absent), refuse to rollback blind"
+      }
+    }
+  ]
+}
