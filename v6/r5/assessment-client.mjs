@@ -119,7 +119,7 @@ export function validateSubmission({ familyId, deviceId, paper, subject, kind, s
  *   `ok` 只有服务端明确 RECORDED / ALREADY_RECORDED 才为 true；
  *   其它情况一律 false（页面按「未保存」提示，不显示分数变化）。
  */
-export async function submitAssessment({ rdb, familyId, deviceId, paper, subject, kind, sourceDay, answers, uploadAllowed }) {
+export async function submitAssessment({ rdb, familyId, deviceId, paper, subject, kind, sourceDay, answers, paperDigest, uploadAllowed }) {
   // 上传闸门：本轮在线身份验证未成功时不允许建任何写通道（与 monthly/makeup 传输同一口径）
   if (uploadAllowed !== true) {
     return { ok: false, status: 'OFFLINE_NO_UPLOAD', message: '当前不在线或未完成身份验证，成绩只留本机', record: null };
@@ -131,6 +131,17 @@ export async function submitAssessment({ rdb, familyId, deviceId, paper, subject
   if (!shape.ok) {
     return { ok: false, status: shape.reason, message: '提交内容不完整，未发送', record: null };
   }
+  // 卷版本（SUPERVISOR-2120 7652305281「校验题卷版本绑定、防止旧卷提交新卷」）：
+  // 补测必须带 source_digest，否则服务端直接 PAPER_VERSION_REQUIRED —— 在这里先拦，省一次往返。
+  const digest = typeof paperDigest === 'string' ? paperDigest : '';
+  if (kind === 'makeup' && !/^[0-9a-f]{64}$/.test(digest)) {
+    return { ok: false, status: 'PAPER_VERSION_REQUIRED',
+      message: '没有拿到这份日卷的版本号，未提交（请刷新页面重新取卷）', record: null };
+  }
+  // 封套形态：{"paper_digest":"<sha256>","picks":{...}}；月测不变（服务端只对补测校验版本）。
+  const payloadAnswers = digest
+    ? { paper_digest: digest, picks: answers }
+    : answers;
 
   const out = await rdb.rpc(ASSESSMENT_RPC, {
     p_family: familyId,
@@ -139,7 +150,7 @@ export async function submitAssessment({ rdb, familyId, deviceId, paper, subject
     p_subject: subject,
     p_kind: kind,
     p_source_day: kind === 'makeup' ? sourceDay : null,
-    p_answers: answers,
+    p_answers: payloadAnswers,
   });
   if (!out || out.error) {
     const err = (out && out.error) || {};

@@ -13,6 +13,8 @@ BEGIN;
 
 DROP TRIGGER IF EXISTS r5_day_papers_validate_trg ON public.r5_day_papers;
 DROP FUNCTION IF EXISTS public.r5_day_papers_validate();
+DROP FUNCTION IF EXISTS public.r5_day_paper_public(text, text);
+DROP FUNCTION IF EXISTS public.r5_day_paper_items(text, text);
 DROP FUNCTION IF EXISTS public.r5_day_paper_key(text, text);
 DROP TABLE IF EXISTS public.r5_day_papers;
 

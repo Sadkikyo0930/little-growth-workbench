@@ -394,12 +394,27 @@
       return {ok: false, saved: false, reason: 'SUBJECT_MISMATCH'};
     const answers = submission.answers;
     const total = Number(submission.total);
-    if (!Array.isArray(answers) || answers.length === 0 || answers.length !== total || total <= 0)
-      return {ok: false, saved: false, reason: 'SUBMISSION_INCOMPLETE'};
-    // correct 必须由 answers 重算，禁止调用方声明达标。
-    const recomputed = answers.filter(a => a === true).length;
-    if (Number(submission.correct) !== recomputed)
-      return {ok: false, saved: false, reason: 'CORRECT_MISMATCH'};
+    let recomputed;
+    if (opts.serverGraded === true) {
+      // MA-SC-COURSEWARE（SUPERVISOR-2120 7652305281）：服务端判分模式。
+      // 题面不含答案键，本机**无法也不允许**重算逐题对错；只接受服务端响应里的 correct/total，
+      // 并仍用同一条 80% 闸门判定（不放松、不新增阈值）。卷版本必须非空（与 RPC 绑定一致）。
+      if (!Number.isInteger(total) || total <= 0 || total > 20)
+        return {ok: false, saved: false, reason: 'SUBMISSION_INCOMPLETE'};
+      const c = Number(submission.correct);
+      if (!Number.isInteger(c) || c < 0 || c > total)
+        return {ok: false, saved: false, reason: 'SUBMISSION_INCOMPLETE'};
+      if (!/^[0-9a-f]{64}$/.test(String(submission.paperDigest || '')))
+        return {ok: false, saved: false, reason: 'PAPER_DIGEST_REQUIRED'};
+      recomputed = c;
+    } else {
+      if (!Array.isArray(answers) || answers.length === 0 || answers.length !== total || total <= 0)
+        return {ok: false, saved: false, reason: 'SUBMISSION_INCOMPLETE'};
+      // correct 必须由 answers 重算，禁止调用方声明达标。
+      recomputed = answers.filter(a => a === true).length;
+      if (Number(submission.correct) !== recomputed)
+        return {ok: false, saved: false, reason: 'CORRECT_MISMATCH'};
+    }
     // 既有 80% 闸门，不新增 90 分、不设有限重试。
     if (recomputed / total < PASS_RATIO)
       return {ok: false, saved: false, reason: 'ASSESSMENT_NOT_PASSED',
@@ -607,6 +622,61 @@
     return {ok: true, saved: true, key, record, attemptId};
   }
 
+  /**
+   * MA-SC-COURSEWARE（SUPERVISOR-2120 `7652305281`）：**服务端判分**的补测缓存写入。
+   *
+   * 背景：补测页在隔离 RPC 模式下，题目来自服务端原课程日卷（r5_day_paper_public 不含答案键），
+   * 页面**拿不到** answer/correct，因此不能再走 recordMakeupAttempt 那条「用 answers 数组重算」的路
+   * —— 若为了凑格式去编造逐题对错，等于在本地缓存里写假证据。
+   *
+   * 边界（必须如实转述）：
+   *   · 本函数只写**本机缓存摘要**（answers: null + 服务端 correct/total + 卷版本），
+   *     `gradingSource: 'server-rpc'`、`authoritative: false` —— 权威成绩永远在服务端记录表；
+   *   · 不写日课完成键、不写月测键、不覆盖最佳成绩判定；本机缓存不能作为任何达标凭证；
+   *   · 仍然拒绝「调用方自报 passed / score 高于 correct/total」这类自相矛盾的输入。
+   */
+  function recordServerGradedMakeupAttempt(storage, familyId, day, subjectId, month, graded, opts = {}) {
+    const fid = familyIdOf({familyId});
+    if (!fid) return {ok: false, saved: false, reason: 'FAMILY_ID_REQUIRED'};
+    if (!graded || typeof graded !== 'object') return {ok: false, saved: false, reason: 'GRADED_MISSING'};
+    const total = Number(graded.total), correct = Number(graded.correct);
+    if (!Number.isInteger(total) || total < 1 || total > 20) return {ok: false, saved: false, reason: 'TOTAL_INVALID'};
+    if (!Number.isInteger(correct) || correct < 0 || correct > total) return {ok: false, saved: false, reason: 'CORRECT_INVALID'};
+    const digest = typeof graded.paperDigest === 'string' ? graded.paperDigest : '';
+    if (!/^[0-9a-f]{64}$/.test(digest)) return {ok: false, saved: false, reason: 'PAPER_DIGEST_INVALID'};
+    const d = Number(day);
+    if (!Number.isInteger(d) || d < 1 || d > 31) return {ok: false, saved: false, reason: 'DAY_INVALID'};
+    if (!SUBJECT_CN[subjectId]) return {ok: false, saved: false, reason: 'SUBJECT_UNKNOWN'};
+    const at = graded.submittedAt;
+    if (typeof at !== 'string' || !Number.isFinite(Date.parse(at)) || !/^\d{4}-\d{2}-\d{2}T/.test(at))
+      return {ok: false, saved: false, reason: 'SUBMIT_TIME_INVALID'};
+    // 服务端已判 passed；本机只复算 80%（同一 PASS_RATIO），两者矛盾即拒（既不放松也不冤枉）。
+    const ratio = correct / total;
+    const pass = ratio >= PASS_RATIO;
+    if (graded.passed !== undefined && graded.passed !== null && Boolean(graded.passed) !== pass)
+      return {ok: false, saved: false, reason: 'SERVER_GATE_CONFLICT', ratio, pass};
+    const m = month || D.month || '2026-11';
+    const attemptId = makeupAttemptId(fid, m, d, subjectId, at);
+    const record = {
+      kind: MAKEUP_KIND, attemptId, familyId: fid, month: m, day: d, subject: subjectId,
+      answers: null, correct, total,
+      score: Number.isFinite(Number(graded.score)) ? Number(graded.score) : Math.round(ratio * 10000) / 100,
+      pass, passGate: PASS_RATIO, gradingSource: 'server-rpc', authoritative: false,
+      paperDigest: digest, submittedAt: at,
+      note: '服务端判分的本机缓存摘要；权威成绩在服务端记录表；不改写日课完成/月测成绩/游戏存档',
+    };
+    const key = MAKEUP_KEY_PREFIX + m + ':' + fid + ':' + d + ':' + subjectId;
+    if (opts.storage !== false && storage) {
+      let rows = [];
+      try { rows = JSON.parse(storage.getItem(key) || '[]'); } catch { rows = []; }
+      if (!rows.some(r => r && r.attemptId === attemptId)) {
+        rows.push(record);
+        storage.setItem(key, JSON.stringify(rows));
+      }
+    }
+    return {ok: true, saved: true, key, record, attemptId};
+  }
+
   function readMakeupAttempts(storage, familyId, month, day, subjectId) {
     const fid = familyIdOf({familyId});
     if (!fid) return {error: 'FAMILY_ID_REQUIRED'};
@@ -653,6 +723,7 @@
     paperScore, mergePaperRecord, pendingMonth, PAPER_80,
     recordMakeupCompletion, weeklyGateView, submitAndSync, restoreAndRender,
     makeupQuestionsForDay, makeupAttemptId, recordMakeupAttempt, readMakeupAttempts,
+    recordServerGradedMakeupAttempt,
     classifySyncRecords, MAKEUP_KEY_PREFIX, MAKEUP_KIND};
   root.V6MonthlyAssessment = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

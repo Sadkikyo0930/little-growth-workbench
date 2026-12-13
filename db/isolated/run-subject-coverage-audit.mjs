@@ -131,8 +131,16 @@ for (const cn of PLAN_SUBJECTS) {
   const code = CODE[cn];
   const want = [...(subjectDays.get(cn) || [])].sort((a, b) => a - b);
   const got = papers.filter((p) => p.subject === code).map((p) => p.day).sort((a, b) => a - b);
-  ok('COV-' + code, cn + ' 排课 ' + want.length + ' 天 / 日卷 ' + got.length + ' 卷，逐日一一对应',
-    want.length === got.length && want.every((d, i) => d === got[i]), { want, got });
+  // MA-SC-COURSEWARE（SUPERVISOR-2120 7652305281）：数学课件是「数独日历」，30 天每天都有 18 题，
+  // 因此注册表对数学会生成整月卷；是否「该补这一天」由服务端资格判定（排课+非未来+真缺课）决定，
+  // 不靠「有没有卷」决定。所以不变量是「排课日 ⊆ 有卷日」，而不是严格一一对应。
+  // 语文仍要求严格一一对应（语文课件只对排课日有卷）。
+  const covOk = code === 'ma'
+    ? want.every((d) => got.includes(d))
+    : (want.length === got.length && want.every((d, i) => d === got[i]));
+  ok('COV-' + code, cn + ' 排课 ' + want.length + ' 天，注册表 ' + got.length + ' 卷'
+    + (code === 'ma' ? '（日历课件含全月，排课日必须全覆盖）' : '，逐日一一对应'),
+    covOk, { want, got });
 }
 const enDays = subjectDays.get('英语') || new Set();
 ok('COV-en', '英语 ' + enDays.size + ' 天不生成日卷（policy: 走原测评路径），且注册表里确实为零',
@@ -231,6 +239,99 @@ ok('CN-LEN', '语文日卷题量 = 课上 10 题',
 /* ---------- C. 补测卷 vs 课上题：同一批题？ ---------- */
 /* 这是本轮要回答的核心问题：孩子补 11-07 的语文课时，补测卷上的题是不是他那天课上那 10 题。 */
 /* 旧 C 段（按注册表 item_count 粗判 + 明细打印）已由 B2 的 CN-SRC / CN-LEN 取代，删除以免同一结论两处维护。 */
+
+/* ---------- D. 注册表产物 vs 课件源码：题干 + 选项 + 正确载荷（三科） ----------
+ * 主管 7652305281 点过：原审计实际比的是「取题器」而不是「注册表产物」，而且只比题干。
+ * 这里改为**直接读注册表 JSON**（服务端判分用的同一份数据），并与课件源码里独立取出的题
+ * 逐题比对 **stem / choices / correct 载荷** 三样 —— 只比题干会漏掉「选项错位」「正确载荷变了」。
+ */
+function balanced(text, openIdx) {
+  const open = text[openIdx];
+  const close = open === '[' ? ']' : '}';
+  let depth = 0, quote = null, esc = false;
+  for (let i = openIdx; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === open) depth += 1;
+    else if (ch === close) { depth -= 1; if (depth === 0) return text.slice(openIdx, i + 1); }
+  }
+  throw new Error('UNBALANCED');
+}
+
+// 数学：只求值 `const bank=[]` 到第一个顶层 function 之间的建库段（与页面运行时同源）
+const mathHtml = readFileSync(path.join(ROOT, 'v6/math-calendar-preview.html'), 'utf8');
+const bankFrom = mathHtml.indexOf('const bank=[]');
+const bankEnd = ['\nfunction ', '\r\nfunction '].map((t) => mathHtml.indexOf(t, bankFrom))
+  .filter((i) => i > 0).sort((a, b) => a - b)[0];
+const mathCtx = Object.create(null);
+vm.createContext(mathCtx);
+vm.runInContext(mathHtml.slice(bankFrom, bankEnd), mathCtx, { timeout: 8000 });
+const mathBank = vm.runInContext('bank', mathCtx);
+const mathByDay = new Map();
+for (const q of mathBank) {
+  if (!mathByDay.has(Number(q.d))) mathByDay.set(Number(q.d), []);
+  mathByDay.get(Number(q.d)).push({ stem: String(q.q), choices: q.choices.map(String), correct: String(q.a) });
+}
+
+// 科学：lessons[lesson-1][5] 是该课 5 道闯关题
+const sciHtml = readFileSync(path.join(ROOT, 'v6/science-classroom.html'), 'utf8');
+const sciAt = sciHtml.indexOf('const lessons=');
+const lessons = vm.runInNewContext('(' + balanced(sciHtml, sciHtml.indexOf('[', sciAt)) + ')', Object.create(null));
+const sciByDay = new Map();
+for (const d of days) {
+  const lesson = d.lesson && Number(d.lesson.science);
+  if (!Number.isInteger(lesson)) continue;
+  const quiz = (lessons[lesson - 1] || [])[5] || [];
+  sciByDay.set(Number(d.day), quiz.map((row) => {
+    const ch = row.slice(1, -1).map(String);
+    return { stem: String(row[0]), choices: ch, correct: ch[Number(row[row.length - 1])] };
+  }));
+}
+
+const regByDay = new Map();
+for (const p of papers) regByDay.set(p.subject + '|' + p.day, p);
+
+function compareSubject(subject, sourceByDay, expectedCount, { onlyScheduled = true } = {}) {
+  const rows = [];
+  for (const [day, items] of sourceByDay.entries()) {
+    if (onlyScheduled && !(subjectDays.get(CODE_OF[subject]) || new Set()).has(day)) continue;
+    const paper = regByDay.get(subject + '|' + day);
+    if (!paper) { rows.push({ day, reason: 'PAPER_MISSING' }); continue; }
+    const regItems = paper.answers || [];
+    if (regItems.length !== items.length) { rows.push({ day, reason: 'COUNT', reg: regItems.length, src: items.length }); continue; }
+    for (let i = 0; i < items.length; i += 1) {
+      const a = regItems[i], b = items[i];
+      if (norm(a.stem) !== norm(b.stem)) { rows.push({ day, q: i + 1, reason: 'STEM' }); break; }
+      const ac = (a.choices || []).map(norm).join('|'), bc = b.choices.map(norm).join('|');
+      if (ac !== bc) { rows.push({ day, q: i + 1, reason: 'CHOICES' }); break; }
+      if (norm(a.correct) !== norm(b.correct)) { rows.push({ day, q: i + 1, reason: 'CORRECT', reg: a.correct, src: b.correct }); break; }
+    }
+    if (regItems.length !== expectedCount) rows.push({ day, reason: 'EXPECTED_COUNT', reg: regItems.length, expected: expectedCount });
+  }
+  return rows;
+}
+
+const CODE_OF = { cn: '语文', ma: '数学', sc: '科学' };
+const cnSourceByDay = new Map();
+for (const d of cnDays) {
+  const rows = (cwPaper.byDay.get(d) || { rows: [] }).rows;
+  cnSourceByDay.set(d, rows.map((r) => ({ stem: String(r[0]), choices: r[1].map(String), correct: String(r[1][r[2]]) })));
+}
+// 语文的「源码」就是课件取题器取出的行（其本身已与课件页逐题同序核过 CN-SRC），
+// 这里比的是**注册表 JSON** 与它的 stem/choices/correct 是否一致。
+const cnBad = compareSubject('cn', cnSourceByDay, 10);
+const maBad = compareSubject('ma', mathByDay, 18);
+const scBad = compareSubject('sc', sciByDay, 5);
+
+ok('REG-cn-payload', '注册表语文卷 vs 课件：题干/选项/正确载荷逐题一致', cnBad.length === 0, { bad: cnBad.slice(0, 6) });
+ok('REG-ma-payload', '注册表数学卷 vs 真实数独日历课件：题干/选项/正确载荷逐题一致（每日 18 题）', maBad.length === 0, { bad: maBad.slice(0, 6) });
+ok('REG-sc-payload', '注册表科学卷 vs 真实科学课堂课件：题干/选项/正确载荷逐题一致（每课 5 题）', scBad.length === 0, { bad: scBad.slice(0, 6) });
 
 const findings = checks.filter((c) => !c.ok).map((c) => c.id);
 if (JSON_OUT) {

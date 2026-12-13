@@ -4,13 +4,17 @@
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
 <script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./cn-daily-supplement.js"></script><script src="./english-day-bank.js"></script><script src="./monthly-assessment-core.js"></script><script src="./v6-voice.js"></script><script src="./v6-monthly-audio.js"></script>
 <script src="./v6-family-boot.js"></script>
-<script>(function(){'use strict';
+<script type="module">import { fetchDayPaper, submitPicks } from './r5/assessment-page-rpc.mjs';
+(async function(){'use strict';
 const q=new URLSearchParams(location.search);const day=Number(q.get('day')),subject=q.get('subject')||'cn';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,SCH=window.V6_NOV_SCHEDULE;
 const title=document.getElementById('title'),mode=document.getElementById('mode'),host=document.getElementById('paper'),out=document.getElementById('result');
 // SUPERVISOR-2116「补测归属用原课程月」：归属月以排课表自己的 month 为权威，
 // 月测数据文件的 month 只在没有课表月时兜底 —— 数据文件升级到新月份时，11 月补测不会被写成新月份。
 const courseMonth=()=>{const r=globalThis.__V6_MAKEUP_MONTH__;return (r&&r.month)||(SCH&&SCH.month)||(D&&D.courseMonth)||(D&&D.month)||null;};
+// 本页脚本先于页尾的接线模块执行（模块按文档顺序、且本页用 async IIFE 不阻塞后续模块）：
+// 若接线模块还没写入 __V6_MAKEUP_MONTH__，就先按同一条规则算出来，避免取题卷时月份为空。
+if(!globalThis.__V6_MAKEUP_MONTH__){try{const m=(SCH&&SCH.month)||(D&&D.courseMonth)||(D&&D.month)||null;if(m)globalThis.__V6_MAKEUP_MONTH__={month:m};}catch(e){}}
 const familyId=localStorage.getItem('v6-family-id')||null;
 // 未识别家庭身份 -> 拒绝读取/回写，绝不写生产数据。
 if(!familyId){title.textContent='未识别家庭身份（已拒绝读写）';mode.textContent='拒绝：未识别家庭身份——本页只认家长登录会话 + 家庭成员资格（服务端 RLS），不接受任何硬编码/URL 指定家庭。';host.innerHTML='请先到 <a href="./family-sync.html">家庭同步</a> 用爸爸/妈妈/外婆的账号登录，再回来补测。';return;}
@@ -28,7 +32,7 @@ const lessonNo=(entry.lesson||{})[({cn:'chinese',ma:'math',en:'english',sc:'scie
 // 英语按日题目来源：v6/english-daily-phonics.js lessons[lesson-1]（真实 17 课拼读），
 // 课次↔日映射：v6/november-subject-schedule.js 排课英语 lesson N 对应 day。逐题在 english-day-bank.js 标注 source。
 // 若该日题库缺失则拒绝，不跳月测卷、不虚构题目。
-let questions,entryDay=null;
+let questions,entryDay=null,serverPaper=null;
 if(subject==='en'){
   const bank=window.V6_ENGLISH_DAY_BANK&&window.V6_ENGLISH_DAY_BANK.days;
   entryDay=bank&&bank[String(day)];
@@ -41,8 +45,29 @@ if(subject==='en'){
   }
   title.textContent='11月'+day+'日 · 英语 补课测评 · '+questions.length+'题（指定日真实课程）';
   mode.textContent='题目来源：'+entryDay.source+'。题干不含答案，音频需听后作答；真实作答并交卷；低分按既有规则单独记录但不标达标，达既有 80% 才回写指定日。';
+}else if(globalThis.__V6_ASSESSMENT_RPC__===true){
+  // MA-SC-COURSEWARE（SUPERVISOR-2120 7652305281）：题面与判分同源。
+  // 隔离 RPC 模式下，补测题**只能**来自服务端原课程日卷（r5_day_paper_public）：
+  //   · 语文 10 题（8/10）、数学 18 题（15/18）、科学 5 题（4/5），统一既有 80%；
+  //   · 题面不含答案键（answer/correct/tip 只在服务端），判分也只在服务端；
+  //   · 拿不到卷就**拒绝渲染**，不退回月测题库、不虚构题目（旧实现对不上题卷正是 D1/D2 的病根）。
+  title.textContent='正在从云端读取原课程日卷（'+cn+'）…';
+  const fp=await fetchDayPaper({familyId,month:courseMonth(),subject,sourceDay:day});
+  if(!fp.ok||!fp.paper){
+    title.textContent='该日题卷未能从云端获取（已拒绝渲染）';
+    mode.textContent='拒绝：'+(fp.status||'UNKNOWN')+'——补测必须用原课程日卷，不用月测卷替代、不虚构题目。';
+    host.textContent='没有取到当天课程题卷，请返回补课清单稍后重试。';
+    return;
+  }
+  serverPaper=fp.paper;
+  questions=serverPaper.items.map(it=>({q:it.q,choices:it.choices,opt:it.opt,kind:it.kind,visual:it.visual,
+    point:it.point,source:it.source,lesson:null,day}));
+  const _mm=String(courseMonth()||'').slice(5,7);
+title.textContent='原课程日 '+(_mm?Number(_mm)+'月':'' )+String(day).padStart(2,'0')+'日 · '+cn+' 补课测评 · '+questions.length+'题（云端原课程日卷）';
+  mode.textContent='题面来自云端原课程日卷（卷版本 '+String(serverPaper.digest).slice(0,12)+'…），判分只在服务端；'
+    +'答对比例达既有 80% 才算达标（语文 8/10、数学 15/18、科学 4/5）。本机只缓存摘要，不写日课完成/月测成绩。';
 }else{
-  // 其它科：只取「指定日真实课程题」，不再用整月月测卷。
+  // 离线/未启用 RPC：只取「指定日真实课程题」，不再用整月月测卷。
   // RESUME-09-D / P0-2: 语文缺口日使用真实课程补充题（v6/chinese-daily-questions.js，带 evidence），
   // 不改变主题库 20 题月测卷；仍按 day 精确筛选，无题则拒绝。
   let dayData=D;
@@ -58,8 +83,10 @@ if(!questions||!questions.length){
   host.textContent='未找到指定日课程题，请返回补课清单。';
   return;
 }
-title.textContent='11月'+day+'日 · '+cn+' 补课测评 · '+questions.length+'题';
-mode.textContent='真实作答并交卷。低分按既有规则单独记录但不标达标；达既有 80% 才回写指定日完成；点击/中途退出不写入。';
+if(!serverPaper){title.textContent='11月'+day+'日 · '+cn+' 补课测评 · '+questions.length+'题';
+mode.textContent='真实作答并交卷。低分按既有规则单独记录但不标达标；达既有 80% 才回写指定日完成；点击/中途退出不写入。';}
+else{mode.textContent='真实作答并交卷：题面与判分都来自云端原课程日卷（卷版本 '+String(serverPaper.digest).slice(0,12)+'…）；'
+  +'达既有 80% 才算达标（语文 8/10、数学 15/18、科学 4/5）；点击/中途退出不写入；本机不写日课完成/月测成绩。';}
 let picks=questions.map(()=>-1),done=false;
 // RESUME-09-C / P0-2：真实课程题型必须有「听」。组合音优先用真实 english-phonics-audio.js 的
 // audioKey；无 audio key 的例词用语音朗读（speechSynthesis en-US）。无音频能力时如实提示，
@@ -73,7 +100,7 @@ function playListen(item){
   window.alert('本设备暂不支持音频播放，请开启声音或改用支持语音的浏览器后重试。');
 }
 questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
-const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point+' · '+String(item.source||'');box.append(meta);
+const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 '+(SCH.month||'11-')+'-'+String(item.day).padStart(2,'0')+(item.lesson?' · 第'+item.lesson+'课':'')+(item.point?' · '+item.point:'')+(item.source?' · '+item.source:'');box.append(meta);
 const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;
 const qrow=document.createElement('div');qrow.className='qrow';qrow.append(p);
 if(subject!=='en')qrow.append(V6MonthlyAudio.stemButton({text:item.q,index:i+1}));box.append(qrow);
@@ -89,10 +116,10 @@ const submit=document.createElement('button');submit.className='primary';submit.
  // 被服务端拒（如那天其实已上过课 / 那天没排这门课 / 未来日）就**停下来**，
  // 不写本机、不显示分数，绝不把本机自算的分数当成功。
  let serverRpc=null;
+ const submittedAt=new Date().toISOString();
  if(globalThis.__V6_ASSESSMENT_RPC__===true&&subject!=='en'){
-   const mod=await import('./r5/assessment-page-rpc.mjs');
-   serverRpc=await mod.submitPicks({familyId,deviceId:globalThis.__V6_DEVICE_ID__||localStorage.getItem('v6-device-id')||'',month:courseMonth(),
-     subject,kind:'makeup',sourceDay:day,paper:{questions},picks:picks});
+   serverRpc=await submitPicks({familyId,deviceId:globalThis.__V6_DEVICE_ID__||localStorage.getItem('v6-device-id')||'',month:courseMonth(),
+     subject,kind:'makeup',sourceDay:day,paperDigest:serverPaper?serverPaper.digest:null,paper:{questions},picks:picks});
    if(!serverRpc||serverRpc.ok!==true){
      out.hidden=false;out.replaceChildren();
      const rh=document.createElement('h2');rh.textContent='补测成绩未保存（云端未确认）';
@@ -100,11 +127,43 @@ const submit=document.createElement('button');submit.className='primary';submit.
      rp.textContent=(serverRpc&&(serverRpc.message||serverRpc.status)||'RPC_UNKNOWN')+'；本机也不写，请返回补课清单核对原课程日。';
      out.append(rh,rp);submit.disabled=false;done=false;return;
    }
+   const sr=serverRpc.record;
+   const flow=window.__V6_FLOW_WIRING__;
+   let cache=null;
+   if(flow&&typeof flow.submitServerGradedMakeupAttempt==='function'){
+     cache=flow.submitServerGradedMakeupAttempt({day,subject,month:courseMonth(),graded:{
+       correct:sr.correct,total:sr.total,score:sr.score,passed:sr.passed,
+       paperDigest:serverPaper?serverPaper.digest:null,submittedAt}});
+   }
+   out.hidden=false;out.replaceChildren();
+   const sh=document.createElement('h2');
+   sh.textContent=sr.score+' / 100 分 · 答对 '+sr.correct+' / '+sr.total+'（服务端算分）';
+   out.append(sh);
+   const sn=document.createElement('p');sn.className=sr.passed?'muted':'warn';
+   sn.textContent='本科 80% 达标：'+(sr.passed?'已达到':'未达到')+'（'+sr.correct+'/'+sr.total+' = '+(Math.round(sr.correct/sr.total*10000)/100)+'%）；'
+     +'四科各自 80% 为既有规则（语文 8/10、数学 15/18、科学 4/5），不是新阈值。';
+   out.append(sn);
+   const pid='day-'+courseMonth()+'-'+String(day).padStart(2,'0');
+   const gate=cache&&cache.completion?cache.completion:null;
+   const g=document.createElement('p');g.className=(gate&&gate.ok)?'muted':'warn';
+   if(gate&&gate.ok)g.textContent=gate.already
+     ?'该课次已完成，保留最佳成绩（'+(gate.key||'')+'）。'
+     :'真实测评达 80%，已回写指定日完成（'+(gate.key||'')+'）。';
+   else if(gate)g.textContent=(gate.reason==='ASSESSMENT_NOT_PASSED'
+     ?'未达既有 80%：本次按既有规则单独记录，但不标达标、学习记录不变。'
+     :'本机未回写完成（'+(gate.reason||'UNKNOWN')+'）：学习记录保持不变。');
+   else g.textContent='本机未回写完成（FLOW_UNAVAILABLE）：学习记录保持不变。';
+   out.append(g);
+   const sc=document.createElement('p');sc.className='muted';
+   sc.textContent='云端已保存：原课程日卷 '+pid+'（卷版本 '+String((serverPaper&&serverPaper.digest)||'').slice(0,12)+'…，服务端算分）；'
+     +'分数与达标只看服务端。本机'+(cache&&cache.ok?'缓存摘要（'+cache.attemptId+'）':'摘要未缓存（'+((cache&&cache.reason)||'FLOW_UNAVAILABLE')+'）')
+     +'，不改写月测成绩/游戏存档。';
+   out.append(sc);
+   out.scrollIntoView({behavior:'smooth'});return;
  }
  const answers=picks.map((v,i)=>v===questions[i].answer);
  const correct=answers.filter(Boolean).length,total=questions.length;
  const score=correct*(D.pointsPerQuestion||5);
- const submittedAt=new Date().toISOString();
  const submission={type:'assessment-submit',subject,answers,correct,total,score,submittedAt,familyId,day,sourceUrl:'makeup-assessment.html'};
  // (1) 低分/高分都先记独立补课 attempt（与月测记录分离）；低分 pass:false，不标达标。
  // REVIEW-H: 真实交卷接线——非英语科目且模块已挂载时，走 V6Flow.submitCourseAttempt

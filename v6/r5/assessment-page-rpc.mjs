@@ -114,7 +114,7 @@ export function payloadOf(question, index) {
  * 镜像失败（core 未装载 / 存储不可写）时 `mirror.ok=false` 且**不写**，页面如实显示，
  * 绝不因为「云端成功」就声称「本机已同步」。
  */
-export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', sourceDay, auth: explicitAuth, storage, nowIso }) {
+export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', sourceDay, paperDigest, auth: explicitAuth, storage, nowIso }) {
   const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
   const endpoint = resolveEndpoint(explicit);
   if (!endpoint) {
@@ -147,8 +147,14 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
   const paperId = kind === 'makeup'
     ? 'day-' + month + '-' + String(sourceDay).padStart(2, '0')
     : (/^month-\d{4}-\d{2}$/.test(String(paper)) ? String(paper) : 'month-' + month);
+  // 卷版本：页面渲染时从 r5_day_paper_public 拿到的 source_digest（补测必填）。
+  // 传了就用「渲染时那一版」去判分 —— 服务端当前版本不同即拒，避免旧卷按新卷判分。
+  const digest = typeof paperDigest === 'string' && /^[0-9a-f]{64}$/.test(paperDigest)
+    ? paperDigest
+    : ((paper && typeof paper === 'object' && typeof paper.digest === 'string') ? paper.digest : null);
   const out = await submitAssessment({
-    rdb, familyId, deviceId, paper: paperId, subject, kind, sourceDay, answers, uploadAllowed: true,
+    rdb, familyId, deviceId, paper: paperId, subject, kind, sourceDay, answers,
+    paperDigest: kind === 'makeup' ? digest : null, uploadAllowed: true,
   });
   let restored = null;
   let mirror = null;
@@ -191,6 +197,71 @@ export async function restoreMonthlyBest({ familyId, month, subjects = SUBJECT_I
     savedAt: nowIso || new Date().toISOString(),
   });
   return { ...out, status: out.ok ? 'OK' : 'PARTIAL' };
+}
+
+/**
+ * 读取「原课程日卷」的题面 + 卷版本（MA-SC-COURSEWARE / SUPERVISOR-2120 `7652305281`）。
+ *
+ * 返回 `{ok, status, paper:{paper_id, subject, item_count, source_digest, items:[{q,stem,choices,opt,kind,visual,point,source}]}}`。
+ * 关键约束：
+ *   · **不含 answer / correct / tip** —— 答案键永远不经客户端路径下发（服务端判分）；
+ *   · 端点与身份规则与 submitPicks 完全一致（同一条隔离/生产双轨 + 零内置身份），没有独立通道；
+ *   · 卷不存在 → ok:false（页面据此拒绝渲染「空卷」，不退回月测题库、不虚构题目）。
+ */
+export async function fetchDayPaper({ familyId, month, subject, sourceDay, auth: explicitAuth }) {
+  const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
+  const endpoint = resolveEndpoint(explicit);
+  if (!endpoint) {
+    return { ok: false, status: explicit ? 'ENDPOINT_NOT_ALLOWED' : 'RPC_DISABLED', paper: null };
+  }
+  const auth = resolveAuth(familyId, explicitAuth);
+  if (!auth) return { ok: false, status: 'NO_AUTH', paper: null };
+  const day = Number(sourceDay);
+  if (!Number.isInteger(day) || day < 1 || day > 31) return { ok: false, status: 'BAD_SOURCE_DAY', paper: null };
+  if (!/^\d{4}-\d{2}$/.test(String(month || ''))) return { ok: false, status: 'BAD_MONTH', paper: null };
+  const paperId = 'day-' + month + '-' + String(day).padStart(2, '0');
+  const rdb = makeRdb(auth);
+  const out = await rdb.rpc('r5_day_paper_public', { p_paper: paperId, p_subject: subject });
+  if (!out || out.error) {
+    const err = (out && out.error) || {};
+    return { ok: false, status: err.code || 'RPC_FAILED', message: err.message || null, paper: null };
+  }
+  const payload = Array.isArray(out.data) ? out.data[0] : out.data;
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items) || payload.items.length === 0) {
+    return { ok: false, status: 'UNKNOWN_PAPER', paperId, paper: null };
+  }
+  if (typeof payload.source_digest !== 'string' || !/^[0-9a-f]{64}$/.test(payload.source_digest)) {
+    return { ok: false, status: 'PAPER_VERSION_MISSING', paperId, paper: null };
+  }
+  if (Number(payload.item_count) !== payload.items.length) {
+    return { ok: false, status: 'PAPER_ITEM_COUNT_MISMATCH',
+      paperId, expected: Number(payload.item_count), actual: payload.items.length, paper: null };
+  }
+  // 只保留页面需要且不含答案的字段；即使服务端多给了字段也不往下传。
+  const items = payload.items.map((it, i) => ({
+    q: String(it && it.q !== undefined ? it.q : (it && it.stem) || ''),
+    stem: String(it && it.stem !== undefined ? it.stem : (it && it.q) || ''),
+    choices: Array.isArray(it && it.choices) ? it.choices : [],
+    opt: Number(it && it.opt),
+    kind: (it && it.kind) || null,
+    visual: (it && it.visual) || null,
+    point: (it && it.point) || null,
+    source: (it && it.source) || null,
+    index: i + 1,
+  }));
+  const leak = items.some((it) => 'answer' in it || 'correct' in it || 'tip' in it);
+  if (leak) return { ok: false, status: 'PAPER_LEAKED_ANSWER_KEY', paperId, paper: null };
+  return {
+    ok: true, status: 'OK', paperId,
+    paper: {
+      paper_id: payload.paper_id || paperId,
+      subject: payload.subject || subject,
+      item_count: payload.items.length,
+      digest: payload.source_digest,
+      source_digest: payload.source_digest,
+      items,
+    },
+  };
 }
 
 /** 跨设备恢复：只读回服务端「最佳 + 尝试次数」，不猜、不本地补算。 */
@@ -280,6 +351,6 @@ export async function restoreLine({ familyId, month, subject }) {
 if (typeof globalThis !== 'undefined') {
   globalThis.__V6_ASSESSMENT_RPC_PAGE__ = {
     isolatedBase, prodBase, resolveEndpoint, resolveAuth,
-    payloadOf, submitPicks, restore, restoreMonthlyBest, renderResult, restoreLine,
+    payloadOf, submitPicks, fetchDayPaper, restore, restoreMonthlyBest, renderResult, restoreLine,
   };
 }

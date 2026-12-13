@@ -27,12 +27,17 @@ test('DP-1 日卷注册表与生成器一致（--check 通过，无漂移）', (
 
 test('DP-2 注册表规模与命名空间正确（day-YYYY-MM-DD，无英语）', () => {
   const m = J('evidence/DAY-PAPER-REGISTRY-20261212.json');
-  assert.equal(m.totals.papers, 43);
-  // SUPERVISOR-1921 7650656741 ① 修 D1/D2 后，cn 由「月测库按日过滤（2~7 题）」改为
-  // 「当天真实课件运行时 10 题」：17 个语文排课日 × 10 = 170；ma/sc 题源本轮未动（见只读核对）。
-  // 125 - cn旧题量 + 170 = 210（cn 旧题量 85）。
-  assert.equal(m.totals.items, 210);
+  // MA-SC-COURSEWARE（SUPERVISOR-2120 7652305281）：ma/sc 也改为真实课件取题，
+  // 「数学按当天原课全部 18 题、科学全部 5 题」。规模随之变化（规则未动，统一既有 80%）：
+  //   cn 17 卷 × 10 = 170；ma 30 卷（日历课件含全月）× 18 = 540；sc 9 卷 × 5 = 45；
+  //   56 卷 / 755 题。数学含非排课日卷是**刻意保留**的：资格判定（排课+非未来+真缺课）先于判分。
+  assert.equal(m.totals.papers, 56);
+  assert.equal(m.totals.items, 755);
   assert.equal(m.totals.by_subject.cn, 17);
+  assert.equal(m.totals.by_subject.ma, 30);
+  assert.equal(m.totals.by_subject.sc, 9);
+  for (const p of m.papers.filter((x) => x.subject === 'ma')) assert.equal(p.item_count, 18);
+  for (const p of m.papers.filter((x) => x.subject === 'sc')) assert.equal(p.item_count, 5);
   for (const p of m.papers.filter((x) => x.subject === 'cn')) assert.equal(p.item_count, 10);
   assert.deepEqual(Object.keys(m.totals.by_subject).sort(), ['cn', 'ma', 'sc']);
   for (const p of m.papers) {

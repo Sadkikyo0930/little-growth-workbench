@@ -11,7 +11,7 @@
       "reason": "COURSE_INCOMPLETE",
       "status": "MONTH_NOT_QUALIFIED",
       "subject": "ma",
-      "next_step": "CONTINUE_COURSE",
+      "next_step": "WEEKLY_TEST",
       "zero_write": true,
       "paper_month": "2026-11",
       "covered_days": 16,
@@ -19,13 +19,13 @@
         20
       ],
       "server_month": "2026-12",
-      "weekday_today": 6,
+      "weekday_today": 0,
       "scheduled_days": 17
     }
   },
   "f2": {
     "log": {
-      "t": "2026-12-12T09:08:12.381Z",
+      "t": "2026-12-13T00:54:14.362Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -36,7 +36,7 @@
       "source_day": 20,
       "kind": "makeup"
     },
-    "text": "100 / 100 分 · 答对 1 / 1（服务端算分）\n\n真实测评达 80%，已回写指定日完成：2026-11-20-ma。\n\n成绩已由云端 RPC 保存（原课程日卷 day-2026-11-20，服务端算分）；本机记录仅作离线缓存。"
+    "text": "100 / 100 分 · 答对 18 / 18（服务端算分）\n\n本科 80% 达标：已达到（18/18 = 100%）；四科各自 80% 为既有规则（语文 8/10、数学 15/18、科学 4/5），不是新阈值。\n\n真实测评达 80%，已回写指定日完成（2026-11-20-ma）。\n\n云端已保存：原课程日卷 day-2026-11-20（卷版本 cba3b2be86e6…，服务端算分）；分数与达标只看服务端。本机缓存摘要（e2e-family-a01|2026-11|20|ma|2026-12-13T00:54:14.361Z），不改写月测成绩/游戏存档。"
   },
   "f3": {
     "rpc": {
@@ -56,7 +56,8 @@
       "best_score": 10,
       "paper_kind": "month",
       "source_day": null,
-      "zero_write": false
+      "zero_write": false,
+      "paper_digest": null
     },
     "page": {
       "title": "数学月末测评 · 已锁定",
@@ -65,7 +66,7 @@
   },
   "f4": {
     "log": {
-      "t": "2026-12-12T09:08:13.013Z",
+      "t": "2026-12-13T00:54:15.028Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -94,7 +95,7 @@
         "correct": 20,
         "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-12T17:08:14"
+        "recorded_at": "2026-12-13T08:54:16"
       },
       "attempts": 2,
       "gate": 0.8
@@ -110,7 +111,7 @@
         "correct": 20,
         "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-12T17:08:14"
+        "recorded_at": "2026-12-13T08:54:16"
       },
       "attempts": 3,
       "gate": 0.8
@@ -138,7 +139,8 @@
       "best_score": 85,
       "paper_kind": "month",
       "source_day": null,
-      "zero_write": false
+      "zero_write": false,
+      "paper_digest": null
     },
     "dec": {
       "kind": "monthly",
@@ -213,7 +215,7 @@
   },
   "requests": [
     {
-      "t": "2026-12-12T09:08:15.451Z",
+      "t": "2026-12-13T00:54:17.435Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -225,7 +227,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.566Z",
+      "t": "2026-12-13T00:54:17.547Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -237,7 +239,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.575Z",
+      "t": "2026-12-13T00:54:17.558Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -249,7 +251,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.578Z",
+      "t": "2026-12-13T00:54:17.562Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -261,7 +263,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.582Z",
+      "t": "2026-12-13T00:54:17.564Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -273,7 +275,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.625Z",
+      "t": "2026-12-13T00:54:17.601Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -285,7 +287,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.741Z",
+      "t": "2026-12-13T00:54:17.714Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -297,7 +299,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.749Z",
+      "t": "2026-12-13T00:54:17.723Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -309,7 +311,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.754Z",
+      "t": "2026-12-13T00:54:17.726Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -321,7 +323,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-12T09:08:15.757Z",
+      "t": "2026-12-13T00:54:17.729Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,

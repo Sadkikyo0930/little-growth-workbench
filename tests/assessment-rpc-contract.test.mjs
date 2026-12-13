@@ -88,7 +88,8 @@ test('RPC-S4 题卷/题量/答案集三重校验，答案键只经独立月测�
   // 两种提交形态都要被支持——整数按**原卷下标**，载荷按**原卷选项载荷**（洗牌后仍判对）。
   // SUPERVISOR-0121 7628710644：「答案（含随机顺序映射）」。
   assert.match(SQL, /SELECT count\(\*\) INTO v_correct[\s\S]*?v_key -> \(public\.r5_safe_int\(k\) - 1\) AS item/);
-  assert.match(SQL, /CASE[\s\S]*?jsonb_typeof\(p_answers -> k\) = 'number'[\s\S]*?it\.item ->> 'answer'[\s\S]*?p_answers -> k\) = \(it\.item -> 'correct'\)/);
+  // 作答值改名为 v_answers（封套解包后），语义不变：整数=原卷下标、载荷=原卷选项载荷。
+  assert.match(SQL, /CASE[\s\S]*?jsonb_typeof\(v_answers -> k\) = 'number'[\s\S]*?it\.item ->> 'answer'[\s\S]*?v_answers -> k\) = \(it\.item -> 'correct'\)/);
   // 伪造选项（不在该题选项集合内）必须显式拒收，不能静默按答错计
   assert.match(SQL, /choice_not_in_paper/);
   assert.match(SQL, /jsonb_array_elements\(it\.item -> 'choices'\) c/);
@@ -175,7 +176,8 @@ test('RPC-S13 补测派生 helper 只读、不授 authenticated，且「撤回�
   assert.match(SQL, /REVOKE ALL ON FUNCTION public\.r5_course_day_covered\(text, text, text, int\) FROM anon, authenticated;/);
 
   // 撤回必须在授权命中之前判（家长单独关掉某天时不能被派生路径放行）
-  const branch = SQL.slice(SQL.indexOf('-- 补测资格（SUPERVISOR-2320'), SQL.indexOf('IF p_answers IS NULL'));
+  // 边界随 RPC 结构调整：作答封套/解包已前移到题卷命名空间之前，补测资格段之后紧跟「按题卷键推导题量」。
+  const branch = SQL.slice(SQL.indexOf('-- 补测资格（SUPERVISOR-2320'), SQL.indexOf('-- 服务端按题卷键数推导题量'));
   const revokeAt = branch.indexOf("'MAKEUP_REVOKED'");
   const grantAt = branch.indexOf('SELECT * INTO v_grant');
   const deriveAt = branch.indexOf('r5_makeup_qualified(');

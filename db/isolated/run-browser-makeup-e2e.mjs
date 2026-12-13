@@ -25,6 +25,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
+/**
+ * MA-SC-COURSEWARE（SUPERVISOR-2120 7652305281）：补测页题面现在来自**服务端注册表产物**
+ * （r5_day_paper_public），不再是本地月测题库。所以本脚本的「正确答案」也必须取自
+ * **注册表产物** evidence/DAY-PAPER-REGISTRY-20261212.json，而不是取题器或本地 core ——
+ * 否则就是「用取题器验自己」。主管 7652305281 明确点过这个审计缺陷。
+ */
+const REG = JSON.parse(fs.readFileSync(path.join(ROOT, 'evidence/DAY-PAPER-REGISTRY-20261212.json'), 'utf8'));
+const paperOf = (day, subject) => (REG.papers || []).find((p) => Number(p.day) === Number(day) && p.subject === subject) || null;
+const keysOf = (day, subject) => {
+  const p = paperOf(day, subject);
+  return p ? p.answers.map((a) => ({ answer: Number(a.answer), n: Number(a.opt), q: a.q })) : [];
+};
 const EVID = path.join(ROOT, 'evidence/browser-makeup-rpc');
 fs.mkdirSync(EVID, { recursive: true });
 
@@ -135,11 +147,12 @@ async function openMakeup(page, day, subject = 'ma') {
   }, null, { timeout: 20000 }).catch(() => {});
   const title = await page.locator('#title').innerText().catch(() => '');
   const count = await page.locator('#paper > div.card').count();
-  return { title, count };
+  const meta = await page.locator('#mode').innerText().catch(() => '');
+  return { title, count, meta };
 }
 
 /** 逐题作答：前 nCorrect 题选正确答案，其余选一个错误项 */
-async function submitMakeup(page, nCorrect) {
+async function submitMakeup(page, nCorrect, dayArg, subjectArg = 'ma') {
   await page.waitForSelector('#paper > div.card');
   const cards = page.locator('#paper > div.card');
   const count = await cards.count();
@@ -151,20 +164,8 @@ async function submitMakeup(page, nCorrect) {
     for (let i = 0; i < boxes.length; i += 1) q.push(i);
     return q;
   }, count);
-  // 真实题库答案从页面暴露的题目对象取（页面自己渲染的题，不是测试另写的题）
-  const keys = await page.evaluate(() => {
-    const q = new URLSearchParams(location.search);
-    const day = Number(q.get('day')), subject = q.get('subject') || 'cn';
-    const D = window.V6_MONTHLY_DATA;
-    let data = D;
-    if (subject === 'cn' && window.V6_CN_DAILY_SUPPLEMENT && window.V6_CN_DAILY_SUPPLEMENT.days[String(day)]) {
-      const sup = window.V6_CN_DAILY_SUPPLEMENT.days[String(day)];
-      data = Object.assign({}, D, { subjects: Object.assign({}, D.subjects, { cn: { name: D.subjects.cn.name, id: 'cn', questions: (D.subjects.cn.questions || []).concat(sup.questions || []) } }) });
-    }
-    return window.V6MonthlyAssessment.makeupQuestionsForDay(subject, day, data).map((x) => ({
-      answer: Number(x.answer), n: (x.choices || []).length,
-    }));
-  });
+  // 正确答案来自**注册表产物**（服务端判分用的同一份数据），不是本地题库、也不是取题器
+  const keys = keysOf(dayArg, subjectArg);
   if (keys.length !== count) return { ok: false, reason: 'PAGE_KEY_MISMATCH', count, expected: keys.length };
   for (let i = 0; i < count; i += 1) {
     const pick = i < nCorrect ? keys[i].answer : (keys[i].answer + 1) % keys[i].n;
@@ -185,11 +186,17 @@ try {
   const devA = await newDevice({ familyId: FAM_A, deviceId: DEV_A, tag: '妈妈手机' });
   const m0 = await openMakeup(devA.page, DAY_OK, 'ma');
   ok('M0a', '补测页渲染 11-20 数学补课测评（真实页面，不是月测页）', /11月20日/.test(m0.title) && /数学/.test(m0.title), { title: m0.title });
-  ok('M0b', '题量 = 该日真实课程题量（1 题），不是月测 20 题',
-    m0.count === 1 && !/20题/.test(m0.title), { count: m0.count, title: m0.title });
+  // SUPERVISOR-2120：数学日卷 = 当天原课全部 18 题（旧实现只有 1 题且与课件不同源）。
+  // 断言随真实题量更新，规则未动（80% → 15/18 达标）。
+  const PAPER20 = paperOf(DAY_OK, 'ma');
+  ok('M0b', '题量 = 注册表该日真实课程题量（数学 18 题），不是月测 20 题',
+    !!PAPER20 && m0.count === PAPER20.item_count && PAPER20.item_count === 18 && !/20题/.test(m0.title),
+    { count: m0.count, registry: PAPER20 && PAPER20.item_count, title: m0.title });
+  ok('M0c', '题面来自云端原课程日卷：页面标注卷版本（不含答案键）',
+    /卷版本/.test(m0.meta) && /原课程日/.test(m0.meta), { meta: m0.meta.slice(0, 200) });
 
   /* --------- M1：交卷真的走隔离 RPC，且题卷是 day- 命名空间 --------- */
-  const r1 = await submitMakeup(devA.page, 1);
+  const r1 = await submitMakeup(devA.page, 18, DAY_OK, 'ma');
   ok('M1a', '补测页交卷成功并显示结果区', r1.ok, { r1: r1.reason });
   const l1 = await log();
   const resp = (l1.requests || []).filter((x) => x.rpc === 'r5_child_record_assessment');
@@ -199,8 +206,8 @@ try {
     resp.some((x) => x.paper === dayPaper(DAY_OK) && x.kind === 'makeup' && Number(x.source_day) === DAY_OK), resp.slice(-3));
 
   /* --------- M2：分数由服务端算，且总分 = 原日题量 --------- */
-  ok('M2a', '页面显示服务端算分（100 / 100 分 · 答对 1 / 1（服务端算分））',
-    /100\s*\/\s*100/.test(r1.text) && /答对\s*1\s*\/\s*1/.test(r1.text) && /服务端算分/.test(r1.text), { text: r1.text.slice(0, 200) });
+  ok('M2a', '页面显示服务端算分（100 / 100 分 · 答对 18 / 18（服务端算分））',
+    /100\s*\/\s*100/.test(r1.text) && /答对\s*18\s*\/\s*18/.test(r1.text) && /服务端算分/.test(r1.text), { text: r1.text.slice(0, 220) });
 
   /* --------- M3：另一台独立设备恢复 --------- */
   const devB = await newDevice({ familyId: FAM_A, deviceId: DEV_B, tag: '外婆手机' });
@@ -215,14 +222,14 @@ try {
   ok('M3a', '另一台设备（独立 context/独立 storage）用 RPC 读到补测最佳 100 分、尝试 ≥1 次',
     restored && restored.ok === true && Number(restored.best && restored.best.score) === 100 && Number(restored.attempts) >= 1,
     restored);
-  ok('M3b', '读回的总题量是该日真实题量 1（不是月测 20）',
-    restored && restored.best && Number(restored.best.total) === 1, restored && restored.best);
+  ok('M3b', '读回的总题量是该日真实题量 18（不是月测 20）',
+    restored && restored.best && Number(restored.best.total) === 18, restored && restored.best);
 
   /* --------- M4：自动资格拒绝（那天其实上过课）+ 失败不假成功 --------- */
   const before = (((await stats()).rows || {}).assessments || [{}])[0].n || 0;
   const devC = await newDevice({ familyId: FAM_B, deviceId: DEV_C, tag: 'iPad / 另一家庭' });
   await openMakeup(devC.page, DAY_DONE, 'ma');
-  const r4 = await submitMakeup(devC.page, 1);
+  const r4 = await submitMakeup(devC.page, 1, DAY_DONE, 'ma');
   const l4 = await log();
   const rej = (l4.requests || []).filter((x) => x.rpc === 'r5_child_record_assessment').slice(-1)[0];
   ok('M4a', '11-19 数学已有课程记录 → 服务端 MAKEUP_NOT_QUALIFIED(COURSE_NOT_MISSED)',
@@ -253,7 +260,7 @@ try {
   /* --------- M6：同日同分重放幂等 --------- */
   const before2 = (((await stats()).rows || {}).assessments || [{}])[0].n || 0;
   await openMakeup(devA.page, DAY_OK, 'ma');
-  await submitMakeup(devA.page, 1);
+  await submitMakeup(devA.page, 18, DAY_OK, 'ma');
   const l6 = await log();
   const replay = (l6.requests || []).filter((x) => x.rpc === 'r5_child_record_assessment').slice(-1)[0];
   const after2 = (((await stats()).rows || {}).assessments || [{}])[0].n || 0;

@@ -96,8 +96,30 @@ async function role(r) {
   if (r) await db.exec('SET ROLE ' + r + ';');
 }
 const q = async (sql, params) => (await db.query(sql, params || [])).rows;
-const callRpc = async (args) =>
-  (await q(`SELECT public.r5_child_record_assessment($1,$2,$3,$4,$5,$6,$7::jsonb) AS r`, args))[0].r;
+/**
+ * 补测封套（MA-SC-COURSEWARE 20261213）：补测**必须**回传卷版本（source_digest）。
+ * 契约变更后所有补测调用方都要带 —— 这里统一在夹具层补上，而不是逐条手写，
+ * 目的是让「不带 digest」这件事在测试里变成显式的负例（U19g/U19h）而不是隐式通过。
+ */
+const dayPaperDigest = async (paper, subject) => {
+  const pub = (await q(`SELECT public.r5_day_paper_public($1,$2) AS p`, [paper, subject]))[0].p;
+  return pub ? pub.source_digest : null;
+};
+const envelope = async (paper, subject, answersJson) => {
+  const d = await dayPaperDigest(paper, subject);
+  if (process.env.DBG) console.log('ENV', paper, subject, d);
+  return JSON.stringify({ paper_digest: d, picks: JSON.parse(answersJson) });
+};
+const callRpc = async (args) => {
+  const a = args.slice();
+  if (String(a[4]).toLowerCase() === 'makeup') {
+    const parsed = JSON.parse(a[6]);
+    if (!parsed || typeof parsed !== 'object' || !parsed.picks) {
+      a[6] = await envelope(a[2], a[3], a[6]);
+    }
+  }
+  return (await q(`SELECT public.r5_child_record_assessment($1,$2,$3,$4,$5,$6,$7::jsonb) AS r`, a))[0].r;
+};
 const countAssess = async (type) =>
   (await q(`SELECT count(*)::int AS n FROM public.growth_learning_records
              WHERE family_id=$1 AND record_type=$2 AND record_data->>'source'='r5-assessment-rpc'`,
@@ -382,6 +404,22 @@ try {
   ok('U19f', '拿 20 题月测答案交 1 题日卷 → ANSWER_SET_MISMATCH（题量由日卷键推导，不采信客户端 total）',
     r.status === 'ANSWER_SET_MISMATCH' && r.zero_write === true, r);
 
+  /* ------------------- 卷版本绑定（MA-SC-COURSEWARE / SUPERVISOR-2120） ------------------- */
+  // U19g：补测**不带** paper_digest → 拒绝（不是靠题量碰巧不同来挡旧卷）。
+  r = (await q(`SELECT public.r5_child_record_assessment($1,$2,$3,$4,$5,$6,$7::jsonb) AS r`,
+    [FAMILY, DEV, paperDay(5), 'ma', 'makeup', 5, JSON.stringify(A_MA5_FULL)]))[0].r;
+  ok('U19g', '补测不带卷版本 → PAPER_VERSION_REQUIRED，零写入（不带 digest 一律不判分）',
+    r.status === 'PAPER_VERSION_REQUIRED' && r.zero_write === true, r);
+
+  // U19h：带**旧卷版本**（模拟页面缓存了换版前的题面）→ PAPER_VERSION_MISMATCH，零写入。
+  // 这条是「题量相同、内容已变」的唯一真实防线：题量对得上时 ANSWER_SET_MISMATCH 帮不了忙。
+  const staleEnv = JSON.stringify({ paper_digest: 'stale-paper-digest-000', picks: A_MA5_FULL });
+  r = (await q(`SELECT public.r5_child_record_assessment($1,$2,$3,$4,$5,$6,$7::jsonb) AS r`,
+    [FAMILY, DEV, paperDay(5), 'ma', 'makeup', 5, staleEnv]))[0].r;
+  ok('U19h', '补测带旧卷版本 → PAPER_VERSION_MISMATCH（current≠submitted），零写入',
+    r.status === 'PAPER_VERSION_MISMATCH' && r.zero_write === true
+      && /^[0-9a-f]{64}$/.test(String(r.current_digest || '')) && r.submitted_digest === 'stale-paper-digest-000', r);
+
   /* ------------------------- 补测：授权 / 原课程日隔离 ------------------------- */
   r = await callRpc([FAMILY, DEV, paperDay(5), 'ma', 'makeup', 5, JSON.stringify(A_MA5_FULL)]);
   ok('U19', '补测有效授权 + 当日证据 → RECORDED，行 id 含 -d05（原课程日）',
@@ -464,18 +502,32 @@ try {
   ok('U33', '撤回优先：同日存在 revoked_at 非空授权 → MAKEUP_REVOKED（覆盖派生合格）',
     r.status === 'MAKEUP_REVOKED' && r.zero_write === true, r);
 
-  // U33b：80% 整数比较在**日卷题量尺度**上仍成立（2 题日卷：1/2=50 不达标、2/2=100 达标）
+  // U33b：80% 整数比较在**真实日卷题量尺度**上仍成立。
+  // MA-SC-COURSEWARE（SUPERVISOR-2120 7652305281）：数学日卷 = 当天原课全部 18 题，15/18 达标。
+  // 旧断言写的是「2 题日卷」（日卷当时只有 1~2 题），现在那个夹具已不存在 —— 断言随真实题量更新，
+  // 但**规则本身没动**：correct*100 >= total*80。14/18 = 77.78 不达标、15/18 = 83.33 达标。
   await role(null);
+  // 造「真缺课」：删掉 11-03 数学的课程证据行（否则派生判定给 COURSE_NOT_MISSED），结束后原样补回。
   await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id = 'v6a-ev-2026-11-ma-3'`);
+  await db.exec(`DELETE FROM public.growth_learning_records WHERE record_id LIKE 'v6-assess-makeup-${FAMILY}-2026-11-ma-d03-%'`);
   await role('authenticated');
   const keyMa3 = await getDayKey(paperDay(3), 'ma');
-  r = await callRpc([FAMILY, DEV, paperDay(3), 'ma', 'makeup', 3, JSON.stringify(answersWithScore(keyMa3, 1))]);
+  r = await callRpc([FAMILY, DEV, paperDay(3), 'ma', 'makeup', 3, JSON.stringify(answersWithScore(keyMa3, 14))]);
   const halfScore = Number(r.score);
   const halfPass = r.passed;
-  r = await callRpc([FAMILY, DEV, paperDay(3), 'ma', 'makeup', 3, JSON.stringify(answersWithScore(keyMa3, 2))]);
-  ok('U33b', '日卷 2 题：1/2 → 50 分不达标；2/2 → 100 分达标（correct*100 >= total*80 不变）',
-    halfScore === 50 && halfPass === false && Number(r.score) === 100 && r.passed === true,
-    { halfScore, halfPass, fullScore: r.score, fullPassed: r.passed });
+  const halfTotal = Number(r.total);
+  r = await callRpc([FAMILY, DEV, paperDay(3), 'ma', 'makeup', 3, JSON.stringify(answersWithScore(keyMa3, 15))]);
+  ok('U33b', '数学日卷 18 题：14/18=77.78 不达标；15/18=83.33 达标（correct*100 >= total*80 不变）',
+    halfTotal === 18 && Math.abs(halfScore - 77.78) < 0.01 && halfPass === false
+      && Math.abs(Number(r.score) - 83.33) < 0.01 && r.passed === true,
+    { halfTotal, halfScore, halfPass, fullScore: r.score, fullPassed: r.passed });
+  await role(null);
+  await db.exec(`INSERT INTO public.growth_learning_records
+    (record_id, family_id, record_type, subject, learning_day, record_data, created_by)
+    VALUES ('v6a-ev-2026-11-ma-3','${FAMILY}','course-attempt','ma',NULL,
+            '{"date":"2026-11-03","subject":"ma","correct":6,"total":10,"attempt_id":"fixture-11-ma-3"}'::jsonb,'${MOM}')
+    ON CONFLICT (record_id) DO NOTHING`);
+  await role('authenticated');
 
 
   // U34/U35：派生判定函数本身的四类结果（属主视角直调，只读）

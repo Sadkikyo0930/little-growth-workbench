@@ -1,18 +1,31 @@
 {
-  "pass": 13,
+  "pass": 14,
   "fail": 0,
   "fails": [],
   "m0": {
-    "title": "11月20日 · 数学 补课测评 · 1题",
-    "count": 1
+    "title": "原课程日 11月20日 · 数学 补课测评 · 18题（云端原课程日卷）",
+    "count": 18,
+    "meta": "真实作答并交卷：题面与判分都来自云端原课程日卷（卷版本 cba3b2be86e6…）；达既有 80% 才算达标（语文 8/10、数学 15/18、科学 4/5）；点击/中途退出不写入；本机不写日课完成/月测成绩。"
   },
   "r1": {
-    "count": 1,
-    "text": "100 / 100 分 · 答对 1 / 1（服务端算分）\n\n该课次已完成，保留最佳成绩（2026-11-20-ma）。\n\n成绩已由云端 RPC 保存（原课程日卷 day-2026-11-20，服务端算分）；本机记录仅作离线缓存。"
+    "count": 18,
+    "text": "100 / 100 分 · 答对 18 / 18（服务端算分）\n\n本科 80% 达标：已达到（18/18 = 100%）；四科各自 80% 为既有规则（语文 8/10、数学 15/18、科学 4/5），不是新阈值。\n\n该课次已完成，保留最佳成绩（2026-11-20-ma）。\n\n云端已保存：原课程日卷 day-2026-11-20（卷版本 cba3b2be86e6…，服务端算分）；分数与达标只看服务端。本机缓存摘要（e2e-family-a01|2026-11|20|ma|2026-12-13T00:54:07.314Z），不改写月测成绩/游戏存档。"
   },
   "requests": [
     {
-      "t": "2026-12-12T04:14:38.827Z",
+      "t": "2026-12-13T00:54:06.719Z",
+      "rpc": "r5_day_paper_public",
+      "token": "present",
+      "status": 200,
+      "out_status": null,
+      "family": null,
+      "device": null,
+      "paper": "day-2026-11-20",
+      "source_day": null,
+      "kind": null
+    },
+    {
+      "t": "2026-12-13T00:54:07.315Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -24,7 +37,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-12T04:14:38.844Z",
+      "t": "2026-12-13T00:54:07.330Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -36,7 +49,19 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-12T04:14:39.044Z",
+      "t": "2026-12-13T00:54:07.477Z",
+      "rpc": "r5_day_paper_public",
+      "token": "present",
+      "status": 200,
+      "out_status": null,
+      "family": null,
+      "device": null,
+      "paper": "day-2026-11-20",
+      "source_day": null,
+      "kind": null
+    },
+    {
+      "t": "2026-12-13T00:54:07.535Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -48,7 +73,19 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-12T04:14:39.283Z",
+      "t": "2026-12-13T00:54:07.670Z",
+      "rpc": "r5_day_paper_public",
+      "token": "present",
+      "status": 200,
+      "out_status": null,
+      "family": null,
+      "device": null,
+      "paper": "day-2026-11-19",
+      "source_day": null,
+      "kind": null
+    },
+    {
+      "t": "2026-12-13T00:54:08.227Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -60,7 +97,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-12T04:14:39.307Z",
+      "t": "2026-12-13T00:54:08.245Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -72,7 +109,19 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-12T04:14:39.437Z",
+      "t": "2026-12-13T00:54:08.275Z",
+      "rpc": "r5_day_paper_public",
+      "token": "present",
+      "status": 200,
+      "out_status": null,
+      "family": null,
+      "device": null,
+      "paper": "day-2026-11-20",
+      "source_day": null,
+      "kind": null
+    },
+    {
+      "t": "2026-12-13T00:54:08.738Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -84,7 +133,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-12T04:14:39.442Z",
+      "t": "2026-12-13T00:54:08.742Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -102,12 +151,12 @@
     "best": {
       "paper": "day-2026-11-20",
       "score": 100,
-      "total": 1,
+      "total": 18,
       "passed": true,
-      "correct": 1,
-      "record_id": "v6-assess-makeup-e2e-family-a01-2026-11-ma-d20-1of1",
+      "correct": 18,
+      "record_id": "v6-assess-makeup-e2e-family-a01-2026-11-ma-d20-18of18",
       "record_type": "makeup-exam",
-      "recorded_at": "2026-12-12T12:14:38"
+      "recorded_at": "2026-12-13T08:54:07"
     },
     "attempts": 1,
     "gate": 0.8

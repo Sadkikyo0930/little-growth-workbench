@@ -408,6 +408,9 @@ DECLARE
   v_kind        text := lower(coalesce(p_kind, ''));
   v_qual        jsonb;
   v_prior_row   record;
+  v_digest      text;         -- 客户端回传的卷版本（source_digest）
+  v_cur_digest  text;         -- 注册表当前卷版本
+  v_answers     jsonb;        -- 解封套后的逐题作答
 BEGIN
   -- ▼ 1. 身份：只认当前会话 JWT，不接受调用方自报 uid
   v_uid := nullif(auth.jwt() ->> 'sub', '');
@@ -455,6 +458,24 @@ BEGIN
     RETURN jsonb_build_object('status', 'BAD_KIND', 'zero_write', true);
   END IF;
 
+  IF p_answers IS NULL OR jsonb_typeof(p_answers) <> 'object' THEN
+    RETURN jsonb_build_object('status', 'BAD_ANSWERS', 'zero_write', true);
+  END IF;
+
+  -- ▼ 5b. 作答封套（MA-SC-COURSEWARE 20261213）：`{"paper_digest":"<sha256>","picks":{"1":0,...}}`
+  --     题号是 1..N，所以 `picks` 这个键不可能与题号冲突，用它作判别是安全的。
+  --     旧形态（直接 `{"1":0,...}`）继续接受 —— 不改既有调用方契约。
+  IF p_answers ? 'picks' THEN
+    v_digest  := nullif(btrim(coalesce(p_answers ->> 'paper_digest', '')), '');
+    v_answers := p_answers -> 'picks';
+  ELSE
+    v_digest  := NULL;
+    v_answers := p_answers;
+  END IF;
+  IF v_answers IS NULL OR jsonb_typeof(v_answers) <> 'object' THEN
+    RETURN jsonb_build_object('status', 'BAD_ANSWERS', 'reason', 'picks_not_object', 'zero_write', true);
+  END IF;
+
   -- ▼ 3. 题卷 id：**按类型分命名空间**，两个方向都拒（MAKEUP-DAYPAPER-20261212）。
   --     月测 → `month-YYYY-MM`（r5_exam_papers）；补测 → `day-YYYY-MM-DD`（r5_day_papers）。
   --     为什么要改（SUPERVISOR-1017 `7642193418` 第 2 点「补测必须原课程日题目，
@@ -494,6 +515,28 @@ BEGIN
   IF v_key IS NULL OR jsonb_typeof(v_key) <> 'array' THEN
     RETURN jsonb_build_object('status', 'UNKNOWN_PAPER',
       'paper', p_paper, 'subject', p_subject, 'kind', v_kind, 'zero_write', true);
+  END IF;
+
+  -- ▼ 4b. 题卷版本绑定（SUPERVISOR-2120 `7652305281`「校验题卷版本绑定、防止旧卷提交新卷」）：
+  --     只靠「题量对不上」来挡旧卷是不可靠的 —— 换版后题量可能相同、内容却全变了，
+  --     旧卷的下标会被按新卷答案键判分（= 用错题判分）。所以补测**必须**回传卷版本
+  --     （页面从 r5_day_paper_public 拿到 source_digest），与注册表当前版本逐字符相等才判分。
+  --     月测保持原契约（不新增参数），本次不动。
+  IF v_kind = 'makeup' THEN
+    SELECT p.source_digest INTO v_cur_digest
+      FROM public.r5_day_papers p
+     WHERE p.paper_id = p_paper AND p.subject = p_subject;
+    IF v_digest IS NULL THEN
+      RETURN jsonb_build_object('status', 'PAPER_VERSION_REQUIRED',
+        'paper', p_paper, 'subject', p_subject,
+        'reason', 'makeup_must_carry_paper_digest', 'zero_write', true);
+    END IF;
+    IF v_cur_digest IS DISTINCT FROM v_digest THEN
+      RETURN jsonb_build_object('status', 'PAPER_VERSION_MISMATCH',
+        'paper', p_paper, 'subject', p_subject,
+        'current_digest', v_cur_digest, 'submitted_digest', v_digest,
+        'reason', 'stale_paper_resubmitted', 'zero_write', true);
+    END IF;
   END IF;
 
   -- ▼ 5. 月份/资格：
@@ -610,9 +653,6 @@ BEGIN
     END IF;
   END IF;
 
-  IF p_answers IS NULL OR jsonb_typeof(p_answers) <> 'object' THEN
-    RETURN jsonb_build_object('status', 'BAD_ANSWERS', 'zero_write', true);
-  END IF;
 
   -- 服务端按题卷键数推导题量（不取客户端声称的 total）
   SELECT count(*) INTO v_total FROM jsonb_array_elements(v_key) e;
@@ -622,7 +662,7 @@ BEGIN
   END IF;
 
   -- 题号集合必须与答案键完全相等：多一题/少一题/换题号都拒（防止「只提交会做的那几题」）
-  SELECT count(*) INTO v_submitted FROM jsonb_object_keys(p_answers) k;
+  SELECT count(*) INTO v_submitted FROM jsonb_object_keys(v_answers) k;
   IF v_submitted <> v_total THEN
     RETURN jsonb_build_object('status', 'ANSWER_SET_MISMATCH',
       'submitted', v_submitted, 'paper_total', v_total, 'zero_write', true);
@@ -630,7 +670,7 @@ BEGIN
   -- 键必须是**规范十进制**：`'01'` 拒。原实现只查 safe_int 范围，
   -- 于是 '1' 与 '01' 会被当成两个不同题号，凑够 N 个键就把某题重复计一次、另一题缺失。
   IF EXISTS (
-    SELECT 1 FROM jsonb_object_keys(p_answers) k
+    SELECT 1 FROM jsonb_object_keys(v_answers) k
      WHERE public.r5_safe_int(k) IS NULL
         OR public.r5_safe_int(k) NOT BETWEEN 1 AND v_total
         OR k IS DISTINCT FROM (public.r5_safe_int(k))::text
@@ -639,7 +679,7 @@ BEGIN
       'reason', 'non_canonical_or_unknown_question_id', 'zero_write', true);
   END IF;
   -- 去重后必须正好 N 个不同题号（= 题号集合严格等于 1..N，无重复无空洞）
-  IF (SELECT count(DISTINCT public.r5_safe_int(k)) FROM jsonb_object_keys(p_answers) k) <> v_total THEN
+  IF (SELECT count(DISTINCT public.r5_safe_int(k)) FROM jsonb_object_keys(v_answers) k) <> v_total THEN
     RETURN jsonb_build_object('status', 'ANSWER_SET_MISMATCH',
       'reason', 'duplicate_question_id', 'zero_write', true);
   END IF;
@@ -656,15 +696,15 @@ BEGIN
   --     ⚠️ 非法载荷若静默按「错」计分，会让「提交了不存在的选项」看起来像答错，故显式拒收。
   IF EXISTS (
     SELECT 1
-      FROM jsonb_object_keys(p_answers) k
+      FROM jsonb_object_keys(v_answers) k
      CROSS JOIN LATERAL (SELECT v_key -> (public.r5_safe_int(k) - 1) AS item) it
      WHERE CASE
-             WHEN jsonb_typeof(p_answers -> k) = 'number'
-               THEN public.r5_safe_int(p_answers ->> k) IS NULL
-                    OR public.r5_safe_int(p_answers ->> k) NOT BETWEEN 0 AND (it.item ->> 'opt')::int - 1
+             WHEN jsonb_typeof(v_answers -> k) = 'number'
+               THEN public.r5_safe_int(v_answers ->> k) IS NULL
+                    OR public.r5_safe_int(v_answers ->> k) NOT BETWEEN 0 AND (it.item ->> 'opt')::int - 1
              ELSE NOT EXISTS (
                     SELECT 1 FROM jsonb_array_elements(it.item -> 'choices') c
-                     WHERE c = (p_answers -> k))
+                     WHERE c = (v_answers -> k))
            END
   ) THEN
     RETURN jsonb_build_object('status', 'BAD_ANSWERS',
@@ -672,12 +712,12 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO v_correct
-    FROM jsonb_object_keys(p_answers) k
+    FROM jsonb_object_keys(v_answers) k
    CROSS JOIN LATERAL (SELECT v_key -> (public.r5_safe_int(k) - 1) AS item) it
    WHERE CASE
-           WHEN jsonb_typeof(p_answers -> k) = 'number'
-             THEN public.r5_safe_int(p_answers ->> k) = (it.item ->> 'answer')::int
-           ELSE (p_answers -> k) = (it.item -> 'correct')
+           WHEN jsonb_typeof(v_answers -> k) = 'number'
+             THEN public.r5_safe_int(v_answers ->> k) = (it.item ->> 'answer')::int
+           ELSE (v_answers -> k) = (it.item -> 'correct')
          END;
 
   -- 80% 用**整数**比较，不经浮点/numeric 舍入：correct*100 >= total*80
@@ -746,6 +786,7 @@ BEGIN
     'source_month', v_src_month,
     'source_day', v_src_day,
     'grant_id', CASE WHEN v_kind = 'makeup' THEN v_grant.grant_id ELSE NULL END,
+    'paper_digest', v_digest,
     'recorded_at', to_char((now() AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM-DD"T"HH24:MI:SS'),
     'note', '服务端算分；不覆盖日课/周测/游戏存档；不改旧档'
   );
@@ -781,6 +822,7 @@ BEGIN
     'gate', v_gate,
     'passed', v_passed,
     'best_score', v_best,
+    'paper_digest', v_digest,
     'grant_id', CASE WHEN v_kind = 'makeup' THEN v_grant.grant_id ELSE NULL END,
     'zero_write', v_ins = 0
   );
@@ -792,7 +834,7 @@ REVOKE ALL ON FUNCTION public.r5_child_record_assessment(text, text, text, text,
 GRANT EXECUTE ON FUNCTION public.r5_child_record_assessment(text, text, text, text, text, integer, jsonb) TO authenticated;
 
 COMMENT ON FUNCTION public.r5_child_record_assessment(text, text, text, text, text, integer, jsonb) IS
-  '月测/补测成绩唯一写入入口。服务端校验身份/家庭/题卷存在/逐题答案键/题量/月份资格/80% 阈值；'
+  '月测/补测成绩唯一写入入口。服务端校验身份/家庭/题卷存在/卷版本(补测)/逐题答案键/题量/月份资格/80% 阈值；'
   '客户端只提交题卷 id 与逐题作答，correct/total/score 全部服务端推导。重放幂等，行数有界。';
 
 -- ---------------------------------------------------------------------------

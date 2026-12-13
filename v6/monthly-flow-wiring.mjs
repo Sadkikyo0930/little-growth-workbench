@@ -175,6 +175,33 @@ export function submitMakeupAttempt(C, { storage, familyId, month, day, subject,
 }
 
 /**
+ * MA-SC-COURSEWARE（SUPERVISOR-2120 `7652305281`）：**服务端判分**路径的本机缓存写入。
+ *
+ * 页面在隔离 RPC 模式下渲染的是 `r5_day_paper_public` 的题面（不含答案键），
+ * 因此本地无法、也不允许重算分数 —— 这里只把服务端返回的 correct/total 作为
+ * **缓存摘要**写进本机补测键（gradingSource='server-rpc'，authoritative=false）。
+ *
+ * 明确不做：不写日课完成键、不写月测键、不覆盖最佳成绩、不当作达标凭证。
+ * 指定日「是否已完成」由服务端覆盖判定（r5_course_day_covered）负责，跨月解锁读服务端。
+ */
+export function submitServerGradedMakeupAttempt(C, { storage, familyId, month, schedule, day, subject, graded }) {
+  if (subject === 'en') return { ok: false, reason: 'ENGLISH_EXISTING_PAPER' };
+  if (typeof C.recordServerGradedMakeupAttempt !== 'function') {
+    return { ok: false, reason: 'CORE_WITHOUT_SERVER_GRADED' };
+  }
+  const r = C.recordServerGradedMakeupAttempt(storage, familyId, day, subject, month, graded);
+  // 日课完成键：这是「补完 = 课程完成」的本机侧记录，月测完成度/跨月判定都要读它。
+  // 服务端判分模式下由**服务端 correct/total** 经同一条 80% 闸门决定（不重算、不接受自报 passed）。
+  const completion = C.recordMakeupCompletion(storage, familyId, day, subject, schedule || C.S, {
+    type: 'assessment-submit', subject, familyId,
+    answers: null, correct: graded.correct, total: graded.total,
+    score: graded.score, submittedAt: graded.submittedAt, paperDigest: graded.paperDigest,
+  }, { serverGraded: true });
+  return { ...r, completion, authoritative: false,
+    note: '本机缓存摘要 + 日课完成键（按服务端分数过 80% 闸门）；权威成绩在服务端' };
+}
+
+/**
  * 把上述真实调用装到页面 window 上，供三类页面 module script 调用。
  * 返回 window.__V6_FLOW_WIRING__ 供测试断言「确实调用了新函数」。
  */
@@ -184,6 +211,7 @@ export function installWiring({ window, C, D, S, storage, familyId, month, doc, 
     fullMonthQuestionCounts: () => fullMonthQuestionCounts(C, S, D, realCoverage),
     initHub: () => initHub(C, { storage, familyId, prevMonth: month, prevSchedule: S, now, transport, D, realCoverage }),
     submitMakeupAttempt: (args) => submitMakeupAttempt(C, { storage, familyId, month, schedule: S, D, cnSupplement, ...args }),
+    submitServerGradedMakeupAttempt: (args) => submitServerGradedMakeupAttempt(C, { storage, familyId, month, schedule: S, ...args }),
     bindSelectedToBank: (args) => bindSelectedToBank(C, { D, cnSupplement, ...args }),
   };
   if (window) window.__V6_FLOW_WIRING__ = api;

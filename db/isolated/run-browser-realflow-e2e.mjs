@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { monthly80Decision, paperOutcome } from '../../v6/monthly-80-gate.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
+const REG = JSON.parse(fs.readFileSync(path.join(ROOT, 'evidence/DAY-PAPER-REGISTRY-20261212.json'), 'utf8'));
 const EVID = path.join(ROOT, 'evidence/browser-realflow');
 fs.mkdirSync(EVID, { recursive: true });
 
@@ -190,24 +191,20 @@ async function submitMonthly(nCorrect) {
   return { ok: true, count, text: await page.locator('#result').innerText() };
 }
 
-/** 补测页：交卷（day 那天真实题） */
+/**
+ * 补测页：交卷（day 那天真实题）。
+ * MA-SC-COURSEWARE（SUPERVISOR-2120 7652305281）：页面题面来自**服务端注册表**，
+ * 所以本脚本的正确答案也必须取自注册表产物（evidence JSON），不能再取本地月测题库
+ * —— 取本地题库会立刻 KEY_MISMATCH（页面 18 题 vs 题库 1~2 题），那不是产品坏了，是夹具口径旧了。
+ */
 async function submitMakeup(day, subject) {
   await page.goto(`${BASE}/v6/makeup-assessment.html?day=${day}&subject=${subject}`, { waitUntil: 'load' });
   await page.waitForSelector('#paper > div.card');
   const cards = page.locator('#paper > div.card');
   const count = await cards.count();
-  const keys = await page.evaluate(() => {
-    const q = new URLSearchParams(location.search);
-    const day = Number(q.get('day')), subject = q.get('subject') || 'cn';
-    const D = window.V6_MONTHLY_DATA;
-    let data = D;
-    if (subject === 'cn' && window.V6_CN_DAILY_SUPPLEMENT && window.V6_CN_DAILY_SUPPLEMENT.days[String(day)]) {
-      const sup = window.V6_CN_DAILY_SUPPLEMENT.days[String(day)];
-      data = Object.assign({}, D, { subjects: Object.assign({}, D.subjects, { cn: { name: D.subjects.cn.name, id: 'cn', questions: (D.subjects.cn.questions || []).concat(sup.questions || []) } }) });
-    }
-    return window.V6MonthlyAssessment.makeupQuestionsForDay(subject, day, data).map((x) => ({ answer: Number(x.answer), n: (x.choices || []).length }));
-  });
-  if (keys.length !== count) return { ok: false, reason: 'KEY_MISMATCH', count, keys: keys.length };
+  const regPaper = (REG.papers || []).find((x) => Number(x.day) === Number(day) && x.subject === subject);
+  const keys = regPaper ? regPaper.answers.map((a) => ({ answer: Number(a.answer), n: Number(a.opt) })) : [];
+  if (!regPaper || keys.length !== count) return { ok: false, reason: 'KEY_MISMATCH', count, keys: keys.length };
   for (let i = 0; i < count; i += 1) await cards.nth(i).locator('button.opt').nth(keys[i].answer).click();
   await page.locator('#paper > button.primary').click();
   await page.waitForFunction(() => {
@@ -239,9 +236,12 @@ try {
     && l2.kind === 'makeup' && Number(l2.source_day) === MISSING.ma, { l2, text: (f2.text || '').slice(0, 120) });
   ok('F2c', '页面显示服务端算分', /（服务端算分）/.test(f2.text), { text: (f2.text || '').slice(0, 160) });
   const st1 = await page.evaluate(() => JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2')));
+  const mkCache = await page.evaluate(() => {
+    try { return JSON.parse(localStorage.getItem('v6-makeup-attempts-v1') || 'null'); } catch (e) { return null; }
+  });
   ok('F2d', '补测达标后本机写入 11-20 数学完成标记（补完＝课程完成，不是只记分数）',
     !!((st1.v6Course.subjects['20'] || {})['数学'] || (st1.v6Course.subjects['2026-11-20'] || {})['数学']),
-    { d20: st1.v6Course.subjects['20'], iso: st1.v6Course.subjects['2026-11-20'] });
+    { d20: st1.v6Course.subjects['20'], iso: st1.v6Course.subjects['2026-11-20'], cache: mkCache ? Object.keys(mkCache).length : null });
 
   /* ========== F3：服务端资格随补完放开（页面仍锁，因为科学 11-15 还缺） ========== */
   const f3rpc = await rpc('monthly', 'month-2026-11', 'ma', { answers: twentyWrong() });
@@ -260,14 +260,7 @@ try {
   const l4 = (await log()).requests.filter((x) => x.rpc === 'r5_child_record_assessment').slice(-1)[0];
   ok('F4a', '科学补测 → RECORDED（day-2026-11-15 / source_day=15）',
     f4.ok && l4 && l4.out_status === 'RECORDED' && l4.paper === dayPaper(MISSING.sc) && Number(l4.source_day) === MISSING.sc, { l4, text: (f4.text || '').slice(0, 260) });
-  const comp = await page.evaluate(() => {
-    const C = window.V6MonthlyAssessment;
-    const st = JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2'));
-    const c = C.completionBySubject ? null : null;
-    return { keys: Object.keys(st.v6Course.subjects).sort().slice(-6), d15: st.v6Course.subjects['15'] || null, d20: st.v6Course.subjects['20'] || null, iso15: st.v6Course.subjects['2026-11-15'] || null };
-  });
   const f4page = await openMonthly('ma');
-  console.log('DEBUG_STATE', JSON.stringify(comp));
   ok('F4b', '两节都补完后月测页解锁（标题回到 20 题）', !f4page.locked, { title: f4page.title });
 
   /* ========== F5：月测交卷 + 首次上传后仅更高覆盖 ========== */
