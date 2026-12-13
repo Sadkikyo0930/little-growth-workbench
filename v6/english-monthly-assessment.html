@@ -6,8 +6,9 @@
 <body><script>/* REVIEW-M 7513762717: 直接 URL 打开英语月测卷也必须先过课程完成闸门。PENDING 期间 fail-closed。 */window.__V6_EN_ENTRY_STATE__='PENDING';</script><main class="shell">
 <header class="hero"><div class="pill">第一个月 · 英语综合测评</div><h1>🏁 小小英语冒险 · 月末挑战</h1><p>20 道题 · 满分 100 分 · 单词、拼读、听力、情境与故事理解</p><p id="modeLabel"></p></header>
 <section class="card" id="welcome"><h2>准备开始了吗？</h2><p class="instructions">先听英语，再独立作答。不会提前播放正确答案；每题只能提交一次。答完全部20题后统一展示对错、中文解释和各项成绩，避免中途提示影响测评。</p><div class="overview"><div>高频词与词义 <strong>6题</strong></div><div>自然拼读 <strong>4题</strong></div><div>完整句子听力 <strong>4题</strong></div><div>情境理解 <strong>4题</strong></div><div>短故事理解 <strong>2题</strong></div></div><p class="instructions">考试期间可反复听英语，完整句子和故事使用慢速朗读，词义选项可以点击「听中文」而不自动提交。</p><button class="primary" id="start">开始20题挑战</button></section>
+<section class="card hidden" id="pendingCard"><h2>上次的成绩还没上传</h2><p class="note" id="pendingNote">上次的英语月测成绩还没上传到云端（本机已保留原始作答）。点下面按钮直接重试提交，不需要重答整卷。</p><div class="actions"><button class="primary" id="reupload2">重新交卷（无需重答）</button></div></section>
 <section class="card hidden" id="quiz"><span class="pill" id="counter"></span><div class="bar"><i id="progress"></i></div><p class="small" id="category"></p><div class="question" id="prompt"></div><p class="instructions" id="help"></p><div class="actions"><button class="soft listen" id="play">🔊 听英文（可反复听）</button></div><div class="options" id="options"></div><div id="status" class="feedback hidden" aria-live="polite"></div><div class="actions"><button class="primary" id="submit" disabled>确认本题选择</button><button class="primary hidden" id="next">下一题 →</button></div></section>
-<section class="card hidden" id="results"><h2>🎉 英语月末挑战完成！</h2><div id="score" class="question"></div><p class="instructions" id="resultMessage"></p><div id="breakdown" class="summary"></div><h3>错题复习</h3><div id="mistakes"></div><p class="note" id="saveStatus"></p><div class="actions"><button class="soft" id="retry">重新测试（新一轮）</button></div></section>
+<section class="card hidden" id="results"><h2>🎉 英语月末挑战完成！</h2><div id="score" class="question"></div><p class="instructions" id="resultMessage"></p><div id="breakdown" class="summary"></div><h3>错题复习</h3><div id="mistakes"></div><p class="note" id="saveStatus"></p><div class="actions"><button class="primary hidden" id="reupload">重新交卷（无需重答）</button><button class="soft" id="retry">重新测试（新一轮）</button></div></section>
 <p class="footer">独立英语月测，不会覆盖语文、数学、科学或原有英语学习记录。家长预览模式不保存成绩。</p></main>
 <script>
 (()=>{
@@ -76,6 +77,33 @@ function submit(){
  $('submit').classList.add('hidden');$('next').classList.remove('hidden');$('next').textContent=index===questions.length-1?'查看月末测评结果':'下一题 →';
  $('status').textContent='本题已记录。完成全部20题后统一查看成绩与解析。';$('status').classList.remove('hidden');
 }
+const EN_PENDING_KEY='v6-en-monthly-pending-upload-v1:2026-11';
+function enReadPending(){try{return JSON.parse(localStorage.getItem(EN_PENDING_KEY)||'null')}catch(e){return null}}
+function enWritePending(rec){try{localStorage.setItem(EN_PENDING_KEY,JSON.stringify(rec))}catch(e){}}
+function enClearPending(){try{localStorage.removeItem(EN_PENDING_KEY)}catch(e){}}
+function enStatus(text,append){const el=$('saveStatus');if(!el)return;el.textContent=append?el.textContent+text:text}
+function enShowReupload(on){['reupload','reupload2'].forEach(function(id){const b=$(id);if(b)b.classList.toggle('hidden',!on)});const c=$('pendingCard');if(c&&!on)c.classList.add('hidden')}
+// 与三科同一条已验证入口（ensurePageAuth → submitPicks）；本函数只负责「把已保存的作答再交一次」，不重答。
+function enUpload(rec){
+ const P=globalThis.__V6_ASSESSMENT_RPC_PAGE__;
+ if(!P)return Promise.resolve({ok:false,status:'NO_PAGE_RPC',message:'页面提交模块未就绪'});
+ const dev=P.ensureDeviceId(localStorage)||globalThis.__V6_DEVICE_ID__||'';
+ return P.ensurePageAuth().then(function(id){
+   if(!id||id.ok!==true)return {ok:false,status:'NO_AUTH',message:P.pageAuthText(id)};
+   return P.submitPicks({familyId:id.familyId,deviceId:dev,month:rec.month||'2026-11',subject:'en',paper:{questions:rec.questions},picks:rec.picks,kind:'monthly'});
+ }).catch(function(e){return {ok:false,status:'SUBMIT_ERROR',message:String(e&&e.message||e)}});
+}
+function enRetryUpload(){
+ const rec=enReadPending();
+ if(!rec||!Array.isArray(rec.questions)||!Array.isArray(rec.picks)){enStatus('没有找到待上传的作答，请重新测试。',false);enShowReupload(false);return}
+ ['reupload','reupload2'].forEach(function(id){const b=$(id);if(b)b.disabled=true});
+ enStatus(' 正在重新交卷…',true);
+ enUpload(rec).then(function(r){
+  ['reupload','reupload2'].forEach(function(id){const b=$(id);if(b)b.disabled=false});
+  if(r&&r.ok===true){enClearPending();enShowReupload(false);enStatus(' 云端已保存（服务端算分：'+r.record.score+' 分，答对 '+r.record.correct+'/'+r.record.total+'）',true)}
+  else{enShowReupload(true);enStatus(' 云端仍未保存：'+((r&&(r.message||r.status))||'未知原因')+'（作答已保留，可再点「重新交卷」重试，无需重答）',true)}
+ });
+}
 function finish(){
  const total=answers.filter(a=>a.correct).length,score=total*5;
  $('progress').style.width='100%';view('results');$('score').textContent=score+' / 100 分 · 答对 '+total+' / 20 题';
@@ -95,16 +123,14 @@ function finish(){
   try{const key='v6-english-monthly-exam-v1';const prior=JSON.parse(localStorage.getItem(key)||'[]');const record={date:new Date().toISOString(),month:'2026-11',score,total:questions.length,correct:total,sections:Object.fromEntries(Object.keys(sections).map(t=>[t,{correct:answers.filter(a=>a.section===t&&a.correct).length,total:answers.filter(a=>a.section===t).length}])),answers};prior.push(record);localStorage.setItem(key,JSON.stringify(prior));
    try{if(window.V6CourseAttempt){const trace=answers.map((a,i)=>({index:i,choice:(a&&a.selected!==undefined)?a.selected:null,correct:!!(a&&a.correct===true)}));window.V6CourseAttempt.finish({subject:'英语',lesson:0,learningDay:Number(new URLSearchParams(location.search).get('learningDay'))||0,assessmentOnly:true,score:total,total:questions.length,at:record.date,answers:trace,source:'english-monthly-assessment'})}}catch(e){}
    if(globalThis.__V6_ASSESSMENT_RPC__===true&&globalThis.__V6_ASSESSMENT_RPC_PAGE__){
-     const P=globalThis.__V6_ASSESSMENT_RPC_PAGE__;
-     const rpcdev=P.ensureDeviceId(localStorage)||globalThis.__V6_DEVICE_ID__||'';
-     const rpcpicks=answers.map(a=>(a&&a.selected!==undefined)?a.selected:-1);
-     // SUPERVISOR-RELEASE-FINAL 7670120270：与三科同一条已验证 auth 入口；失败保留本机成绩并提示可重试。
-     P.ensurePageAuth().then(function(id){
-       if(!id||id.ok!==true){const el2=$('saveStatus');if(el2)el2.textContent+=P.pageAuthText(id)+'（本次作答已在本机保留，登录后可重新交卷）';return null;}
-       return P.submitPicks({familyId:id.familyId,deviceId:rpcdev,month:'2026-11',subject:'en',paper:{questions},picks:rpcpicks,kind:'monthly'});
-     }).then(r=>{if(!r)return;const el2=$('saveStatus');if(!el2)return;
-         el2.textContent+=r.ok?(' 云端已保存（服务端算分：'+r.record.score+' 分，答对 '+r.record.correct+'/'+r.record.total+'）'):(' 云端未保存：'+(r.message||r.status)+'（本机成绩已保留，可重新交卷）');})
-       .catch(e=>{const el2=$('saveStatus');if(el2)el2.textContent+=' 云端提交失败，成绩未保存：'+String(e&&e.message||e)+'（本机成绩已保留，可重新交卷）';});
+     // SUPERVISOR 7671702940：先把「题目 + 选择」落盘，再上传；上传失败/关页面都不丢原始作答，
+     // 之后「重新交卷」直接复用这份作答，不需要重答整卷。
+     const rec={month:'2026-11',subject:'en',questions:questions,picks:answers.map(a=>(a&&a.selected!==undefined)?a.selected:-1),score:score,total:questions.length,at:record.date};
+     enWritePending(rec);
+     enUpload(rec).then(function(r){
+       if(r&&r.ok===true){enClearPending();enShowReupload(false);enStatus(' 云端已保存（服务端算分：'+r.record.score+' 分，答对 '+r.record.correct+'/'+r.record.total+'）',true)}
+       else{enShowReupload(true);enStatus(' 云端未保存：'+((r&&(r.message||r.status))||'未知原因')+'（作答已保留，点「重新交卷」可重试，无需重答）',true)}
+     });
    }
    // REVIEW-M 7513762717：英语与语/数/科统一写入 core 月测记录（v6-en-monthly-exam-v1:月份:家庭），
    // 使 hub「四科月底卷是否全部交卷」可真实核验；仍调用真实 core 的 scorePaper/submitAndSync（与其它三科同一函数）。
@@ -144,8 +170,10 @@ $('play').onclick=()=>{
 $('submit').onclick=submit;
 $('next').onclick=()=>{if(answers.length!==index+1)return;if(index===19)finish();else{index++;draw()}};
 $('retry').onclick=()=>{index=0;answers=[];view('welcome')};
+['reupload','reupload2'].forEach(function(id){const b=$(id);if(b)b.onclick=enRetryUpload});
+(function(){const rec=enReadPending();if(!rec)return;const c=$('pendingCard');if(c)c.classList.remove('hidden');const n=$('pendingNote');if(n)n.textContent='上次的英语月测成绩还没上传到云端（本机已保留原始作答，提交时间 '+String(rec.at||'').slice(0,16).replace('T',' ')+'）。点下面按钮直接重试提交，不需要重答整卷。';enShowReupload(true)})();
 })();
-</script><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./course-attempt.js?v=20261127-four-score-v1"></script>
+<script src="./r5/release-flags.js"></script></script><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./course-attempt.js?v=20261127-four-score-v1"></script>
 <script type="module" src="./r5/assessment-page-rpc.mjs?v=20261213-session-closure"></script>
 <script type="module">
 // REVIEW-M 7513762717（2026-12-08T10:18:20Z）：英语原卷「直接 URL 锁定」。

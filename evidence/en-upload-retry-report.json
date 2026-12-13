@@ -1,0 +1,53 @@
+{
+ "results": [
+  {
+   "name": "E0 英语页入口状态 ALLOWED（课程全部完成）",
+   "ok": true,
+   "detail": "ALLOWED"
+  },
+  {
+   "name": "E1a 结果页给出本机分数（满分 100 分制）",
+   "ok": true,
+   "detail": "100 / 100 分 · 答对 20 / 20 题"
+  },
+  {
+   "name": "E1 本机成绩已保留（v6-english-monthly-exam-v1 1 条）",
+   "ok": true,
+   "detail": 1
+  },
+  {
+   "name": "E2 上传失败时界面如实显示未保存（不谎报已保存到云端）",
+   "ok": true,
+   "detail": "成绩已保存在此设备的英语月测专用记录中（不改写原有学习记录）。 已写入四科统一月测记录 v6-en-monthly-exam-v1:2026-11:e2e-family-a01。 云端未保存：simulated upload failure（本机成绩已保留，可重新交卷）"
+  },
+  {
+   "name": "E2b 网关确实收到过 1 次失败的提交尝试",
+   "ok": true,
+   "detail": 1
+  },
+  {
+   "name": "E3 结果页有「重新交卷」控件（无需重答）",
+   "ok": false,
+   "detail": [
+    {
+     "id": "retry",
+     "text": "重新测试（新一轮）",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "name": "E2c 失败时把「待上传的题目+选项」持久化（关页面也不丢）",
+   "ok": false,
+   "detail": null
+  }
+ ],
+ "stats": {
+  "submitCalls": 1,
+  "failNext": 0,
+  "familyCalls": 1,
+  "directWrites": 0,
+  "unauthorized": 0,
+  "other": []
+ }
+}
