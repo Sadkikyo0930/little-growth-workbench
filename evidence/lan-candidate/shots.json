@@ -1,0 +1,38 @@
+{
+  "base": "http://192.168.10.2:8088",
+  "at": "2026-12-13T02:33:36.019Z",
+  "shots": [
+    {
+      "name": "makeup-ma-day20.png",
+      "url": "/makeup-assessment.html?day=20&subject=ma&lan=1",
+      "title": "原课程日 11月20日 · 数学 补课测评 · 18题（LAN 审阅）",
+      "cards": 18,
+      "vis": 6,
+      "bytes": 429216
+    },
+    {
+      "name": "makeup-ma-day16-sudoku.png",
+      "url": "/makeup-assessment.html?day=16&subject=ma&lan=1",
+      "title": "原课程日 11月16日 · 数学 补课测评 · 18题（LAN 审阅）",
+      "cards": 18,
+      "vis": 15,
+      "bytes": 397463
+    },
+    {
+      "name": "makeup-cn-day20.png",
+      "url": "/makeup-assessment.html?day=20&subject=cn&lan=1",
+      "title": "原课程日 11月20日 · 语文 补课测评 · 10题（LAN 审阅）",
+      "cards": 10,
+      "vis": 0,
+      "bytes": 444600
+    },
+    {
+      "name": "makeup-sc-day15.png",
+      "url": "/makeup-assessment.html?day=15&subject=sc&lan=1",
+      "title": "原课程日 11月15日 · 科学 补课测评 · 5题（LAN 审阅）",
+      "cards": 5,
+      "vis": 0,
+      "bytes": 430562
+    }
+  ]
+}

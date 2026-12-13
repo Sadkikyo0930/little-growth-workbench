@@ -25,7 +25,7 @@
   },
   "f2": {
     "log": {
-      "t": "2026-12-13T00:54:14.362Z",
+      "t": "2026-12-13T02:33:54.609Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -36,7 +36,7 @@
       "source_day": 20,
       "kind": "makeup"
     },
-    "text": "100 / 100 分 · 答对 18 / 18（服务端算分）\n\n本科 80% 达标：已达到（18/18 = 100%）；四科各自 80% 为既有规则（语文 8/10、数学 15/18、科学 4/5），不是新阈值。\n\n真实测评达 80%，已回写指定日完成（2026-11-20-ma）。\n\n云端已保存：原课程日卷 day-2026-11-20（卷版本 cba3b2be86e6…，服务端算分）；分数与达标只看服务端。本机缓存摘要（e2e-family-a01|2026-11|20|ma|2026-12-13T00:54:14.361Z），不改写月测成绩/游戏存档。"
+    "text": "100 / 100 分 · 答对 18 / 18（服务端算分）\n\n本科 80% 达标：已达到（18/18 = 100%）；四科各自 80% 为既有规则（语文 8/10、数学 15/18、科学 4/5），不是新阈值。\n\n真实测评达 80%，已回写指定日完成（2026-11-20-ma）。\n\n云端已保存：原课程日卷 day-2026-11-20（卷版本 cba3b2be86e6…，服务端算分）；分数与达标只看服务端。本机缓存摘要（e2e-family-a01|2026-11|20|ma|2026-12-13T02:33:54.608Z），不改写月测成绩/游戏存档。"
   },
   "f3": {
     "rpc": {
@@ -66,7 +66,7 @@
   },
   "f4": {
     "log": {
-      "t": "2026-12-13T00:54:15.028Z",
+      "t": "2026-12-13T02:33:55.286Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -95,7 +95,7 @@
         "correct": 20,
         "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-13T08:54:16"
+        "recorded_at": "2026-12-13T10:33:56"
       },
       "attempts": 2,
       "gate": 0.8
@@ -111,7 +111,7 @@
         "correct": 20,
         "record_id": "v6-assess-monthly-e2e-family-a01-2026-11-ma-20of20",
         "record_type": "monthly-exam",
-        "recorded_at": "2026-12-13T08:54:16"
+        "recorded_at": "2026-12-13T10:33:56"
       },
       "attempts": 3,
       "gate": 0.8
@@ -215,7 +215,7 @@
   },
   "requests": [
     {
-      "t": "2026-12-13T00:54:17.435Z",
+      "t": "2026-12-13T02:33:57.699Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -227,7 +227,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.547Z",
+      "t": "2026-12-13T02:33:57.832Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -239,7 +239,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.558Z",
+      "t": "2026-12-13T02:33:57.842Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -251,7 +251,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.562Z",
+      "t": "2026-12-13T02:33:57.847Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -263,7 +263,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.564Z",
+      "t": "2026-12-13T02:33:57.851Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -275,7 +275,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.601Z",
+      "t": "2026-12-13T02:33:57.893Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -287,7 +287,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.714Z",
+      "t": "2026-12-13T02:33:58.020Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -299,7 +299,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.723Z",
+      "t": "2026-12-13T02:33:58.028Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -311,7 +311,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.726Z",
+      "t": "2026-12-13T02:33:58.032Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -323,7 +323,7 @@
       "kind": "monthly"
     },
     {
-      "t": "2026-12-13T00:54:17.729Z",
+      "t": "2026-12-13T02:33:58.035Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,

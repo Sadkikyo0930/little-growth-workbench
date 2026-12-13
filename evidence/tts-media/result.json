@@ -1,0 +1,332 @@
+{
+  "generated_by": "tools/v6-tts-media-probe.mjs",
+  "at": "2026-12-13T02:28:47.616Z",
+  "hint": "朗读证明的是「按钮 → 文本归一化 → V6Voice.tts 调用」这一段；是否真的出声需真机/真扬声器验收（headless 不能证明）",
+  "pass": 25,
+  "fail": 0,
+  "fails": [],
+  "rows": [
+    {
+      "id": "T1a",
+      "desc": "数学补测页 18 题（与注册表该日题量一致）",
+      "ok": true,
+      "extra": {
+        "cards": 18,
+        "reg": 18
+      }
+    },
+    {
+      "id": "T1a2",
+      "desc": "朗读模块可用（V6Voice.tts 存在，页面未降级为无声）",
+      "ok": true,
+      "extra": {
+        "ok": true,
+        "audio": true
+      }
+    },
+    {
+      "id": "T1b",
+      "desc": "数学：每题恰好 1 个题干朗读按钮",
+      "ok": true,
+      "extra": {
+        "buttons": 18,
+        "cards": 18
+      }
+    },
+    {
+      "id": "T1c",
+      "desc": "数学：每个题干按钮点一次就产生 1 次朗读调用、文本非空",
+      "ok": true,
+      "extra": {
+        "bad": 0
+      }
+    },
+    {
+      "id": "T1d",
+      "desc": "数学：朗读文本的不同数 = 题干的不同数（逐题朗读，不是同一句占位）",
+      "ok": true,
+      "extra": {
+        "spokenUniq": 14,
+        "distinctStems": 14,
+        "cards": 18
+      }
+    },
+    {
+      "id": "T1e",
+      "desc": "数学：没有按钮被标成「本机无语音」（没有静默失败）",
+      "ok": true,
+      "extra": {
+        "unavailable": 0
+      }
+    },
+    {
+      "id": "T2a",
+      "desc": "数学：每个选项恰好 1 个朗读按钮",
+      "ok": true,
+      "extra": {
+        "buttons": 72,
+        "options": 72
+      }
+    },
+    {
+      "id": "T2b",
+      "desc": "数学：每个选项按钮点一次就产生 1 次朗读调用、文本非空",
+      "ok": true,
+      "extra": {
+        "bad": 0
+      }
+    },
+    {
+      "id": "T2c",
+      "desc": "数学：同一题内各选项朗读文本两两不同（选项没被合并成一句）",
+      "ok": true,
+      "extra": {
+        "dupQuestions": 0
+      }
+    },
+    {
+      "id": "T3a",
+      "desc": "数学 11-20：有 visual 的题全部画出图形、无空占位，纯文字题不凭空造图",
+      "ok": true,
+      "extra": {
+        "vis": {
+          "cards": 18,
+          "withVisual": 6,
+          "emptyVisual": 0,
+          "ten": 4,
+          "cube": 0,
+          "cube3d": 2,
+          "group": 0,
+          "sudoku": 0,
+          "missing": 0
+        },
+        "textOnly": 12,
+        "hist": {
+          "shape": 5,
+          "pattern": 3,
+          "calc": 4,
+          "story": 4,
+          "cube3d": 2
+        }
+      }
+    },
+    {
+      "id": "T3b",
+      "desc": "数学 calc 题渲染十格观察盘",
+      "ok": true,
+      "extra": {
+        "rendered": 4,
+        "expect": 4
+      }
+    },
+    {
+      "id": "T3c",
+      "desc": "数学 cube3d 题渲染立体方块 SVG（不是纯文字）",
+      "ok": true,
+      "extra": {
+        "rendered": 2,
+        "expect": 2
+      }
+    },
+    {
+      "id": "T3d",
+      "desc": "数学 cube 题渲染叠块柱（真实排课日 17）",
+      "ok": true,
+      "extra": {
+        "rendered": 5,
+        "expect": 5
+      }
+    },
+    {
+      "id": "T3e",
+      "desc": "数学 group 题渲染分组示意（真实排课日 10）",
+      "ok": true,
+      "extra": {
+        "rendered": 9,
+        "expect": 9
+      }
+    },
+    {
+      "id": "T3f",
+      "desc": "数学 sudoku 题渲染 4×4 盘面 + 缺格（真实排课日 16）",
+      "ok": true,
+      "extra": {
+        "rendered": 9,
+        "missing": 9,
+        "expect": 9
+      }
+    },
+    {
+      "id": "T3g",
+      "desc": "数独盘面缺格显示 ?，不直接给答案",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "id": "T4a",
+      "desc": "语文补测页 10 题（注册表该日题量）",
+      "ok": true,
+      "extra": {
+        "cards": 10,
+        "reg": 10
+      }
+    },
+    {
+      "id": "T4b",
+      "desc": "语文：题干朗读按钮数 = 题数，且逐题产生朗读调用",
+      "ok": true,
+      "extra": {
+        "stem": 10,
+        "cards": 10
+      }
+    },
+    {
+      "id": "T4c",
+      "desc": "语文：选项朗读按钮数 = 页面选项数，且逐项产生朗读调用",
+      "ok": true,
+      "extra": {
+        "opt": 30,
+        "choices": 30
+      }
+    },
+    {
+      "id": "T4d",
+      "desc": "语文：无 visual → 不出现任何图形占位（不凭空造图）",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "id": "T5a",
+      "desc": "科学补测页 5 题（注册表该日题量）",
+      "ok": true,
+      "extra": {
+        "cards": 5,
+        "reg": 5
+      }
+    },
+    {
+      "id": "T5b",
+      "desc": "科学：题干朗读按钮数 = 题数，且逐题产生朗读调用",
+      "ok": true,
+      "extra": {
+        "stem": 5,
+        "cards": 5
+      }
+    },
+    {
+      "id": "T5c",
+      "desc": "科学：选项朗读按钮数 = 页面选项数，且逐项产生朗读调用",
+      "ok": true,
+      "extra": {
+        "opt": 15,
+        "choices": 15
+      }
+    },
+    {
+      "id": "T5d",
+      "desc": "科学：注册表 sc 全 visual=null → 页面 0 个图形节点（如实记「无逐题图示」，不假装有图）",
+      "ok": true,
+      "extra": {
+        "visNodes": 0
+      }
+    },
+    {
+      "id": "T6",
+      "desc": "三科页面均无 JS 运行时错误",
+      "ok": true,
+      "extra": []
+    }
+  ],
+  "summary": {
+    "ma": {
+      "day": 20,
+      "cards": 18,
+      "stemButtons": 18,
+      "optionButtons": 72,
+      "hist": {
+        "shape": 5,
+        "pattern": 3,
+        "calc": 4,
+        "story": 4,
+        "cube3d": 2
+      },
+      "vis": {
+        "cards": 18,
+        "withVisual": 6,
+        "emptyVisual": 0,
+        "ten": 4,
+        "cube": 0,
+        "cube3d": 2,
+        "group": 0,
+        "sudoku": 0,
+        "missing": 0
+      },
+      "sampleStem": [
+        "下面哪种图形有三条边？",
+        "下面哪种图形有四条边？",
+        "下面哪种图形有三条边？"
+      ],
+      "sampleOption": [
+        "都不是",
+        "三角形",
+        "右边"
+      ]
+    },
+    "maExtraDays": {
+      "cube": {
+        "day": 17,
+        "vis": {
+          "cards": 18,
+          "withVisual": 15,
+          "emptyVisual": 0,
+          "ten": 4,
+          "cube": 5,
+          "cube3d": 6,
+          "group": 0,
+          "sudoku": 0,
+          "missing": 0
+        }
+      },
+      "group": {
+        "day": 10,
+        "vis": {
+          "cards": 18,
+          "withVisual": 15,
+          "emptyVisual": 0,
+          "ten": 4,
+          "cube": 0,
+          "cube3d": 2,
+          "group": 9,
+          "sudoku": 0,
+          "missing": 0
+        }
+      },
+      "sudoku": {
+        "day": 16,
+        "vis": {
+          "cards": 18,
+          "withVisual": 15,
+          "emptyVisual": 0,
+          "ten": 4,
+          "cube": 0,
+          "cube3d": 2,
+          "group": 0,
+          "sudoku": 9,
+          "missing": 9
+        }
+      }
+    },
+    "cn": {
+      "cards": 10,
+      "stemButtons": 10,
+      "optionButtons": 30
+    },
+    "sc": {
+      "day": 15,
+      "cards": 5,
+      "stemButtons": 5,
+      "optionButtons": 15,
+      "visNodes": 0
+    }
+  }
+}

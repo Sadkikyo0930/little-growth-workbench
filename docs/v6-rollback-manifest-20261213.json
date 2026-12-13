@@ -1,0 +1,149 @@
+{
+  "generated_by": "tools/build-rollback-manifest.mjs",
+  "at": "2026-12-13T02:36:47.314Z",
+  "executed": false,
+  "note": "仅清单；本轮未连生产、未执行任何 DDL。顺序=月测注册表→日卷注册表→周测兜底→成绩RPC→碎片派生达标，回滚为严格逆序。",
+  "forward_order": [
+    "db/candidates/20261211_r5_monthly_paper_registry.sql",
+    "db/candidates/20261212_r5_day_paper_registry.sql",
+    "db/candidates/20261211_weekly_paper_fallback.sql",
+    "db/candidates/20261211_r5_assessment_rpc.sql",
+    "db/candidates/20261211_fragment_derived_claim.sql"
+  ],
+  "rollback_order": [
+    "db/candidates/20261211_fragment_derived_claim.sql",
+    "db/candidates/20261211_r5_assessment_rpc.sql",
+    "db/candidates/20261211_weekly_paper_fallback.sql",
+    "db/candidates/20261212_r5_day_paper_registry.sql",
+    "db/candidates/20261211_r5_monthly_paper_registry.sql"
+  ],
+  "missing_forward": [],
+  "missing_rollback": [],
+  "created_but_not_dropped": [],
+  "items": [
+    {
+      "forward": "db/candidates/20261211_r5_monthly_paper_registry.sql",
+      "forward_bytes": 65645,
+      "forward_sha256": "7064f8f7cc66bcce2d333e8066a47b1e1aa51e92ebc3deff20782b1397ab6446",
+      "rollback": "db/candidates/20261211_r5_monthly_paper_registry_rollback.sql",
+      "rollback_bytes": 1913,
+      "rollback_sha256": "2c7073d52e5916bf9067b68276f9fd51ea69bda0f1beb28362fcaaceb71f38e6",
+      "creates": [
+        "table r5_course_month_plan",
+        "table r5_exam_papers",
+        "trigger r5_exam_papers_validate_tg"
+      ],
+      "replaces": [
+        "function r5_exam_papers_validate",
+        "function r5_exam_paper_key"
+      ],
+      "rollback_drops": [
+        "function r5_exam_paper_key",
+        "function r5_exam_papers_validate",
+        "table r5_course_month_plan",
+        "table r5_exam_papers",
+        "trigger r5_exam_papers_validate_tg"
+      ],
+      "rollback_restores": [],
+      "not_dropped": [],
+      "destructive": true
+    },
+    {
+      "forward": "db/candidates/20261212_r5_day_paper_registry.sql",
+      "forward_bytes": 422100,
+      "forward_sha256": "063212f41c4e43fd2174d7cd203b18d6727516c642f17410c675cc13c70f3bd3",
+      "rollback": "db/candidates/20261212_r5_day_paper_registry_rollback.sql",
+      "rollback_bytes": 1175,
+      "rollback_sha256": "d03a44185105a316c62345ba6fc0319bf762a87e3b57498ac11e430aefcdaa13",
+      "creates": [
+        "table r5_day_papers",
+        "trigger r5_day_papers_validate_trg"
+      ],
+      "replaces": [
+        "function r5_day_papers_validate",
+        "function r5_day_paper_key",
+        "function r5_day_paper_items",
+        "function r5_day_paper_public"
+      ],
+      "rollback_drops": [
+        "function r5_day_paper_items",
+        "function r5_day_paper_key",
+        "function r5_day_paper_public",
+        "function r5_day_papers_validate",
+        "table r5_day_papers",
+        "trigger r5_day_papers_validate_trg"
+      ],
+      "rollback_restores": [],
+      "not_dropped": [],
+      "destructive": true
+    },
+    {
+      "forward": "db/candidates/20261211_weekly_paper_fallback.sql",
+      "forward_bytes": 5103,
+      "forward_sha256": "5f889d38f3141da857d9d30108475ccf39320b913efa77689b20b4c521e3f7eb",
+      "rollback": "db/candidates/20261211_weekly_paper_fallback_rollback.sql",
+      "rollback_bytes": 1039,
+      "rollback_sha256": "183da70be9babc67ab85190af4a6834976aedb1752517c08e647e234a0a439a6",
+      "creates": [],
+      "replaces": [
+        "function r5_weekly_paper_for_exam"
+      ],
+      "rollback_drops": [],
+      "rollback_restores": [
+        "function r5_weekly_paper_for_exam"
+      ],
+      "not_dropped": [],
+      "destructive": false
+    },
+    {
+      "forward": "db/candidates/20261211_r5_assessment_rpc.sql",
+      "forward_bytes": 51774,
+      "forward_sha256": "a8f7f6b53c0f6cbd6f1ca1cbd9aaa1eebb63f5cc2f2b572c6b505e617673f242",
+      "rollback": "db/candidates/20261211_r5_assessment_rpc_rollback.sql",
+      "rollback_bytes": 4685,
+      "rollback_sha256": "8f0d137a9cd91ecf5860c3d03457a2775ef9b8dff59dc7e65cd5b2c64e8783e7",
+      "creates": [
+        "table r5_makeup_grants"
+      ],
+      "replaces": [
+        "function r5_month_course_qualification",
+        "function r5_course_day_covered",
+        "function r5_makeup_qualified",
+        "function r5_child_record_assessment",
+        "function r5_child_assessment_best"
+      ],
+      "rollback_drops": [
+        "function r5_child_assessment_best",
+        "function r5_child_record_assessment",
+        "function r5_course_day_covered",
+        "function r5_makeup_qualified",
+        "function r5_month_course_qualification",
+        "table r5_makeup_grants"
+      ],
+      "rollback_restores": [],
+      "not_dropped": [],
+      "destructive": false
+    },
+    {
+      "forward": "db/candidates/20261211_fragment_derived_claim.sql",
+      "forward_bytes": 18319,
+      "forward_sha256": "e32eca078b31473da519365cc8d7f475cb4a13c821f43e52be9f93b987eefbe2",
+      "rollback": "db/candidates/20261211_fragment_derived_claim_rollback.sql",
+      "rollback_bytes": 10588,
+      "rollback_sha256": "fc4906a9bba06a2d571c9a8e5d5e53474abbf23ef4bd892fa7c8f1eabc6ae581",
+      "creates": [],
+      "replaces": [
+        "function r5_record_reward_eligible",
+        "function r5_fragment_claim"
+      ],
+      "rollback_drops": [
+        "function r5_record_reward_eligible"
+      ],
+      "rollback_restores": [
+        "function r5_fragment_claim"
+      ],
+      "not_dropped": [],
+      "destructive": false
+    }
+  ]
+}

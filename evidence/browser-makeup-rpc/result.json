@@ -9,11 +9,11 @@
   },
   "r1": {
     "count": 18,
-    "text": "100 / 100 分 · 答对 18 / 18（服务端算分）\n\n本科 80% 达标：已达到（18/18 = 100%）；四科各自 80% 为既有规则（语文 8/10、数学 15/18、科学 4/5），不是新阈值。\n\n该课次已完成，保留最佳成绩（2026-11-20-ma）。\n\n云端已保存：原课程日卷 day-2026-11-20（卷版本 cba3b2be86e6…，服务端算分）；分数与达标只看服务端。本机缓存摘要（e2e-family-a01|2026-11|20|ma|2026-12-13T00:54:07.314Z），不改写月测成绩/游戏存档。"
+    "text": "100 / 100 分 · 答对 18 / 18（服务端算分）\n\n本科 80% 达标：已达到（18/18 = 100%）；四科各自 80% 为既有规则（语文 8/10、数学 15/18、科学 4/5），不是新阈值。\n\n该课次已完成，保留最佳成绩（2026-11-20-ma）。\n\n云端已保存：原课程日卷 day-2026-11-20（卷版本 cba3b2be86e6…，服务端算分）；分数与达标只看服务端。本机缓存摘要（e2e-family-a01|2026-11|20|ma|2026-12-13T02:33:49.228Z），不改写月测成绩/游戏存档。"
   },
   "requests": [
     {
-      "t": "2026-12-13T00:54:06.719Z",
+      "t": "2026-12-13T02:33:48.521Z",
       "rpc": "r5_day_paper_public",
       "token": "present",
       "status": 200,
@@ -25,7 +25,7 @@
       "kind": null
     },
     {
-      "t": "2026-12-13T00:54:07.315Z",
+      "t": "2026-12-13T02:33:49.230Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -37,7 +37,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-13T00:54:07.330Z",
+      "t": "2026-12-13T02:33:49.246Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -49,7 +49,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-13T00:54:07.477Z",
+      "t": "2026-12-13T02:33:49.411Z",
       "rpc": "r5_day_paper_public",
       "token": "present",
       "status": 200,
@@ -61,7 +61,7 @@
       "kind": null
     },
     {
-      "t": "2026-12-13T00:54:07.535Z",
+      "t": "2026-12-13T02:33:49.774Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -73,7 +73,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-13T00:54:07.670Z",
+      "t": "2026-12-13T02:33:49.914Z",
       "rpc": "r5_day_paper_public",
       "token": "present",
       "status": 200,
@@ -85,7 +85,7 @@
       "kind": null
     },
     {
-      "t": "2026-12-13T00:54:08.227Z",
+      "t": "2026-12-13T02:33:50.484Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -97,7 +97,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-13T00:54:08.245Z",
+      "t": "2026-12-13T02:33:50.503Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -109,7 +109,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-13T00:54:08.275Z",
+      "t": "2026-12-13T02:33:50.533Z",
       "rpc": "r5_day_paper_public",
       "token": "present",
       "status": 200,
@@ -121,7 +121,7 @@
       "kind": null
     },
     {
-      "t": "2026-12-13T00:54:08.738Z",
+      "t": "2026-12-13T02:33:50.995Z",
       "rpc": "r5_child_record_assessment",
       "token": "present",
       "status": 200,
@@ -133,7 +133,7 @@
       "kind": "makeup"
     },
     {
-      "t": "2026-12-13T00:54:08.742Z",
+      "t": "2026-12-13T02:33:50.999Z",
       "rpc": "r5_child_assessment_best",
       "token": "present",
       "status": 200,
@@ -156,7 +156,7 @@
       "correct": 18,
       "record_id": "v6-assess-makeup-e2e-family-a01-2026-11-ma-d20-18of18",
       "record_type": "makeup-exam",
-      "recorded_at": "2026-12-13T08:54:07"
+      "recorded_at": "2026-12-13T10:33:49"
     },
     "attempts": 1,
     "gate": 0.8
