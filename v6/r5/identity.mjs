@@ -157,6 +157,21 @@ async function fetchMembership(uid, token) {
  * 失败时抛 IdentityError：
  *   NO_SDK / NO_SESSION（没登录）/ NO_MEMBER（登录了但不是这个家庭的成员）/ BAD_FAMILY / NETWORK / SERVER
  */
+/**
+ * 已初始化 CloudBase app 的 auth 句柄（**同一个** app，不新建会话）。
+ *
+ * 为什么单独暴露：月测 RPC（`rdb-client`/`assessment-client`）需要带 JWT 的 auth 对象，
+ * 而页面此前只能自己 `window.cloudbase.init(...)` 再手工赋值 `__V6_R5_AUTH__`（从未赋值过）。
+ * 这里只把「已经存在的 app」交给调用方，鉴权与成员校验仍在 `currentMember` / RLS。
+ */
+export async function currentAuth() {
+  const app = await cloudbaseApp();
+  if (!app || !app.auth || typeof app.auth.getAccessToken !== 'function') {
+    throw new IdentityError('NO_SDK', 'no-auth-handle');
+  }
+  return app.auth;
+}
+
 export async function currentMember() {
   const app = await cloudbaseApp();
   const { uid, token } = await readSession(app.auth);

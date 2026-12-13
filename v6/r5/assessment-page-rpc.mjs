@@ -33,6 +33,8 @@
 import { makeRdb, RDB_BASE } from './rdb-client.mjs';
 import { submitAssessment, readBest } from './assessment-client.mjs';
 import { mirrorServerResult, restoreMonthlyBest as restoreMonthlyBestImpl, SUBJECT_IDS } from './monthly-best-mirror.mjs';
+import { ensurePageAuth, pageAuthText, resetPageAuth, pageAuthState, ensureDeviceId } from './page-auth.mjs';
+export { ensurePageAuth, pageAuthText, resetPageAuth, pageAuthState, ensureDeviceId } from './page-auth.mjs';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 // 生产轨只认 CloudBase RDB 网关域名（不做任何硬编码环境 id：真实基址由 rdb-client 提供）
@@ -124,9 +126,24 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
     }
     return { ok: false, status: 'RPC_DISABLED', message: '云端交卷未启用，成绩只留本机', record: null };
   }
-  const auth = resolveAuth(familyId, explicitAuth);
+  // 真实页面会话（SUPERVISOR-RELEASE-FINAL `7670120270`）：
+  // 页面没显式传 auth 时走**同一个**已验证会话入口（CloudBase 会话 + 成员表 RLS），
+  // 成功即把 auth 句柄写进 `__V6_R5_AUTH__`；失败如实返回，页面据此保留选项并允许重试。
+  let auth = resolveAuth(familyId, explicitAuth);
+  let authFail = null;
   if (!auth) {
-    return { ok: false, status: 'NO_AUTH', message: '没有可用的登录身份，成绩未提交（不会以匿名身份发送）', record: null };
+    const got = await ensurePageAuth().catch((e) => ({ ok: false, code: 'IDENTITY_ERROR', detail: String((e && e.message) || e) }));
+    if (got && got.ok === true) {
+      if (got.familyId && String(got.familyId) !== String(familyId)) {
+        return { ok: false, status: 'IDENTITY_MISMATCH', message: '当前登录账号不属于本页面的家庭，成绩未提交', record: null };
+      }
+      auth = resolveAuth(familyId, null);
+    } else {
+      authFail = got;
+    }
+  }
+  if (!auth) {
+    return { ok: false, status: 'NO_AUTH', message: pageAuthText(authFail), record: null, authCode: (authFail && authFail.code) || null };
   }
   const questions = (paper && Array.isArray(paper.questions)) ? paper.questions : null;
   if (!questions) return { ok: false, status: 'BAD_PAPER_SHAPE', message: '题卷缺少题目，未提交', record: null };
@@ -187,8 +204,12 @@ export async function restoreMonthlyBest({ familyId, month, subjects = SUBJECT_I
   if (!resolveEndpoint(explicit)) {
     return { ok: false, status: explicit ? 'ENDPOINT_NOT_ALLOWED' : 'RPC_DISABLED', restored: 0, subjects: {} };
   }
-  const auth = resolveAuth(familyId, explicitAuth);
-  if (!auth) return { ok: false, status: 'NO_AUTH', restored: 0, subjects: {} };
+  let auth = resolveAuth(familyId, explicitAuth);
+  if (!auth) {
+    const got = await ensurePageAuth().catch(() => null);
+    auth = got && got.ok === true ? resolveAuth(familyId, null) : null;
+    if (!auth) return { ok: false, status: 'NO_AUTH', restored: 0, subjects: {} };
+  }
   const rdb = makeRdb(auth);
   const out = await restoreMonthlyBestImpl({
     readBest: ({ familyId: f, month: m, subject, kind: k }) => readBest({ rdb, familyId: f, month: m, subject, kind: k, uploadAllowed: true }),
@@ -352,5 +373,6 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__V6_ASSESSMENT_RPC_PAGE__ = {
     isolatedBase, prodBase, resolveEndpoint, resolveAuth,
     payloadOf, submitPicks, fetchDayPaper, restore, restoreMonthlyBest, renderResult, restoreLine,
+    ensurePageAuth, pageAuthText, resetPageAuth, pageAuthState, ensureDeviceId,
   };
 }

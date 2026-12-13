@@ -82,6 +82,11 @@ async function restoreBestBeforeGate(familyId) {
   const month = (D() && D().month) || '2026-11';
   try {
     const rpcMod = await import('./r5/assessment-page-rpc.mjs');
+    // 首页 best 与月测页/ hub 同一条已验证 auth 入口（真实 CloudBase 会话 + 成员表 RLS）。
+    const pa = await rpcMod.ensurePageAuth().catch(() => null);
+    if (!pa || pa.ok !== true) {
+      return { attempted: true, month, ok: false, status: 'NO_AUTH', authCode: (pa && pa.code) || null };
+    }
     const r = await rpcMod.restoreMonthlyBest({ familyId, month });
     return { attempted: true, month, ok: !!(r && r.ok), status: r && r.status ? r.status : null,
       restored: r && r.restored !== undefined ? r.restored : null };

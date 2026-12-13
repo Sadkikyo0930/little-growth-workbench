@@ -70,15 +70,20 @@ const base = globalThis.__V6_TEST_BASE_URL__ || '';
 const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
 let transport = null;
 if (C && fid) {
-  const canUpload = fam.uploadAllowed === true && !fam.offline, prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base && canUpload;
-  if (prodOn) {
-    try { const prod = await import('./r5/monthly-sync-prod.mjs');
-      transport = await prod.openProductionMonthlySync({ familyId: fid, month: (D && D.month) || '2026-11', deviceId: globalThis.__V6_DEVICE_ID__ || null, uploadAllowed: canUpload }); }
-    catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
-  } else {
-    transport = pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
-      familyId: fid, month: (D && D.month) || '2026-11', uploadAllowed: canUpload });
-  }
+  // SUPERVISOR-RELEASE-FINAL 7670120270：**禁止旧直写**。
+  // 生产只读实测：authenticated 对 growth_learning_records 只有 SELECT，拼行直插必然 42501
+  // （上一版打开 __V6_MONTHLY_PROD_SYNC__ 就把 hub / 页面锁死）。生产成绩只走月测 RPC
+  // （assessment-page-rpc.mjs，服务端算分），这里只保留隔离轨传输；无隔离基址 = 无传输。
+  const canUpload = fam.uploadAllowed === true && !fam.offline;
+  transport = base
+    ? pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
+        familyId: fid, month: (D && D.month) || '2026-11', uploadAllowed: canUpload })
+    : null;
+  window.__V6_MONTHLY_TRANSPORT__ = {
+    available: !!(transport && transport.available), mode: (transport && transport.mode) || null,
+    directWriteDisabled: true, useRpc: true,
+    reason: transport ? null : 'DIRECT_WRITE_DISABLED_USE_RPC',
+  };
 }
 
 /* SUPERVISOR-1419 `7646214181`：**首页恢复时读云端 best**。
@@ -92,7 +97,11 @@ let monthlyBestRestore = null;
 if (C && fid && globalThis.__V6_ASSESSMENT_RPC__ === true) {
   try {
     const rpcMod = await import('./r5/assessment-page-rpc.mjs');
-    monthlyBestRestore = await rpcMod.restoreMonthlyBest({ familyId: fid, month: (D && D.month) || '2026-11' });
+    // 与提交同一条已验证 auth 入口（以前 __V6_R5_AUTH__ 从未被赋值 → 这里恒 NO_AUTH）。
+    const pa = await rpcMod.ensurePageAuth().catch((e) => ({ ok: false, code: 'AUTH_THREW', detail: String((e && e.message) || e) }));
+    monthlyBestRestore = (pa && pa.ok === true)
+      ? await rpcMod.restoreMonthlyBest({ familyId: fid, month: (D && D.month) || '2026-11' })
+      : { ok: false, status: 'NO_AUTH', authCode: (pa && pa.code) || null };
   } catch (e) {
     monthlyBestRestore = { ok: false, status: 'RESTORE_THREW', message: String((e && e.message) || e) };
   }
