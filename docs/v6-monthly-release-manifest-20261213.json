@@ -3,7 +3,7 @@
   "scope": "MONTHLY-ONLY（原四科月底测评 80 题最小发布差异；不含独立日课补测页/题库/迁移）",
   "scope_authority": "SUPERVISOR-SCOPE-CORRECTION-20261213 issue#30 comment 7667662145",
   "base_ref": "main",
-  "head": "9a7a536237dada12a1263142164369e4df59a246",
+  "head": "f7ec3f612564dcb29549144a18dd751efcdf6d11",
   "scope_note": "增量清单 = 原月测入口的运行时 import 闭包 ∩ 相对 main 的改动；补测页/日卷题库/日卷与周测兜底/碎片 DDL 全部不在本次发布范围",
   "retired_from_release": [
     "v6/makeup-assessment.html",
@@ -20,8 +20,8 @@
   "incremental_files": [
     {
       "path": "v6/english-monthly-assessment.html",
-      "bytes": 22983,
-      "sha256": "c0de61024fbf84b98910b3ae63d96311cfa47190f51b2fbf0b8db1c7ec819334"
+      "bytes": 25930,
+      "sha256": "c2300fcdd52023337e791f23f2e6cc8f77366452ae4cbe16e50f9e904c787752"
     },
     {
       "path": "v6/family-auto-sync.js",
@@ -35,8 +35,8 @@
     },
     {
       "path": "v6/index.html",
-      "bytes": 1152140,
-      "sha256": "6b624945e38d50f2ab2d6de0a3ef87dfebebefafa80b0355359d1c8ee80e1bab"
+      "bytes": 1152185,
+      "sha256": "991dec07a9e9f7a8686eb0551f9ad8e8f5d4b3eae0c153ee743b851d0b30b9b9"
     },
     {
       "path": "v6/monthly-80-gate.mjs",
@@ -55,13 +55,13 @@
     },
     {
       "path": "v6/monthly-assessment-hub.html",
-      "bytes": 19287,
-      "sha256": "fb9d85ee3c9904e562290cd0158db822ad2a7667a1b122a1750e0ca4938528d4"
+      "bytes": 19332,
+      "sha256": "49d4796588b3e403070df5a600b5348ad79eb84d78d0e17c155d3e1904352a67"
     },
     {
       "path": "v6/monthly-assessment.html",
-      "bytes": 15998,
-      "sha256": "ec776cbb80b41437a2cbea7d2aadddb7d14fb32d5018ffb42ca92a06aa74f42b"
+      "bytes": 16043,
+      "sha256": "0533511956b30b10032bd9785501105b655382286749e5b8b4396f3337560edf"
     },
     {
       "path": "v6/monthly-entry-gate.mjs",
@@ -134,6 +134,11 @@
       "sha256": "7ef0ea62719b593b9dcdc67957a50404c80feb20d5643a1111d5983f8bf5327a"
     },
     {
+      "path": "v6/r5/release-flags.js",
+      "bytes": 1345,
+      "sha256": "d9defc93785904b9703ad74c7dd947323e4055001b5aa55b8ce2ee97e85700ff"
+    },
+    {
       "path": "v6/r5/reward-hook.mjs",
       "bytes": 8221,
       "sha256": "ef8138fa8ac2df02898718a09bef9ed58fb08a01f422c6675cad597522520622"
@@ -150,8 +155,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8746,
-      "sha256": "e106dfb13815660ce6f1c96cb4dffae488b97147b2e052309e910446271cb27e"
+      "bytes": 8771,
+      "sha256": "e48f2aae7fd669a5ec2fe976527beba63d8b8d4e08bb293202b46bf4344e8ba8"
     },
     {
       "path": "v6/v6-family-boot.js",
@@ -179,8 +184,8 @@
       "sha256": "4b86d6bce69b83a5848890479f99e1efc39d6ea9ab5bd9e6e4195f105ec514f6"
     }
   ],
-  "incremental_bytes": 1566629,
-  "runtime_closure_count": 67,
+  "incremental_bytes": 1571081,
+  "runtime_closure_count": 68,
   "runtime_closure": [
     "v6/app-icon.svg",
     "v6/assemble-center.html",
@@ -232,6 +237,7 @@
     "v6/r5/monthly-sync-prod.mjs",
     "v6/r5/page-auth.mjs",
     "v6/r5/rdb-client.mjs",
+    "v6/r5/release-flags.js",
     "v6/r5/reward-hook.mjs",
     "v6/r5/sync-health.mjs",
     "v6/r5/transport-registry.mjs",

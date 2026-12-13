@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261213-v6-session-closure';
+const VERSION='20261213-v6-monthly-release';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -25,6 +25,7 @@ const CORE_FILES=[
 /* 页面统一会话入口（SUPERVISOR-RELEASE-FINAL 7670120270）：三科/英语/hub/首页 best 共用；
    不进预缓存则离线缺模块，`__V6_R5_AUTH__` 永远为空 → 交卷恒 NO_AUTH。 */
 './r5/page-auth.mjs',
+'./r5/release-flags.js',
 /* 月测成绩镜像（SUPERVISOR-1419 7646214181）：交卷后写本机月测键 / 首页读云端 best。
    由 assessment-page-rpc.mjs import，不进预缓存则离线缺模块。 */
 './r5/monthly-best-mirror.mjs',
