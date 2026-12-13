@@ -1,0 +1,135 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V6 月末测评 · 隔离候选</title>
+<style>body{margin:0;background:#eff8ff;color:#204761;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:820px;margin:auto;padding:14px}header{background:linear-gradient(120deg,#2077b8,#4bb3a0);color:#fff;border-radius:22px;padding:20px}h1{margin:6px 0}.card{background:#fff;border-radius:18px;padding:16px;margin:13px 0;box-shadow:0 5px 16px #1c66821a}.q{font-weight:800;line-height:1.6}.meta{color:#64861b;font-size:13px;background:#f0fbef;border-radius:10px;padding:5px 9px;display:inline-block}.opt{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border:2px solid #c9e2ef;border-radius:12px;background:#f7fcff;font:inherit;cursor:pointer}.opt.sel{border-color:#2b8fd0;background:#e5f4ff}.opt.good{border-color:#2aa879;background:#e8fbf1}.opt.bad{border-color:#dd7d72;background:#fff0ed}.exp{background:#fff9e4;border-radius:12px;padding:10px;margin-top:8px;line-height:1.6}.primary{border:0;border-radius:14px;background:#187cb2;color:#fff;padding:13px 18px;font-weight:800;cursor:pointer}.muted{color:#5e7b8c;font-size:14px}a{color:#1677ad}.qrow{display:flex;gap:8px;align-items:flex-start}.qrow .q{flex:1;margin:0}.optrow{display:flex;gap:8px;align-items:stretch}.optrow .opt{flex:1;margin:7px 0}.spk{flex:0 0 auto;width:44px;min-width:44px;min-height:44px;align-self:center;border:2px solid #cfe6f3;border-radius:12px;background:#fff;color:#1677ad;font-size:19px;line-height:1;cursor:pointer;padding:0}.spk[data-speaking="1"]{border-color:#2b8fd0;background:#e5f4ff;color:#0b5f8f}.spk[data-voice-unavailable="1"]{opacity:.45}@media (max-width:420px){.spk{width:42px;min-width:42px;min-height:42px}}</style></head><body><main>
+<header><div>🏁 V6 · 2026 年 11 月四科月末测评（隔离候选）</div><h1 id="title">正在载入…</h1><p class="muted" id="mode"></p><p><a href="./monthly-assessment-hub.html">← 返回月测中心</a></p></header>
+<section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
+<script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./v6-voice.js"></script><script src="./v6-monthly-audio.js"></script>
+<script src="./v6-family-boot.js"></script>
+<script type="module" src="./r5/assessment-page-rpc.mjs"></script>
+<script>(function(){'use strict';
+const q=new URLSearchParams(location.search),subject=q.get('subject')||'cn',preview=q.get('preview')==='1';
+const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment;
+const paper=D.subjects[subject];if(!paper){document.getElementById('title').textContent='科目不存在';return}
+const isEnPaper=subject==='en';
+// REVIEW-M 7513762717（2026-12-08）：英语原卷此前在锁判定【之前】直接 location.replace 跳走，
+// 直接输入 monthly-assessment.html?subject=en 或直接打开英语试卷页都能绕过「课程全部完成」限制，
+// 与 Issue30 规则冲突。现改为：四科（含英语）一律先过真实 assessmentDayLocked 再决定能否进卷；
+// 英语解锁后仍跳转原卷页（不复制题目、不改英语卷内容）。不涉任何新阈值。
+const lock=C.assessmentDayLocked(new Date(),{schedule:window.V6_NOV_SCHEDULE});
+if(!preview && lock.locked){
+  document.getElementById('title').textContent=paper.name+'月末测评 · 已锁定';
+  document.getElementById('mode').textContent=lock.reason==='COURSE_NOT_COMPLETE'
+    ?'四科课程尚未全部完成，月测未解锁；请继续学习，完成后于月末测评日再来。'
+    :'当前不是月末测评日，月测未解锁；请继续学习。';
+  document.getElementById('paper').textContent='月测尚未解锁（'+(lock.reason||'LOCKED')+'）。';
+  return;
+}
+if(isEnPaper){location.replace(paper.paper||'./english-monthly-assessment.html');return}
+if(!Array.isArray(paper.questions)){document.getElementById('title').textContent='科目题目缺失';return}
+document.getElementById('title').textContent=paper.name+'月末测评 · 20题 / 100分';
+document.getElementById('mode').textContent=(preview?'家长预览：不保存成绩':'正式测评：独立保存本科月测成绩')+'；通过阈值未在 V6 规范中定义，暂不判定。';
+// REWORK-07: 页面初始化时接入隔离恢复流程（跨设备）；无网关 fail-closed，只读本机。
+(function(){if(preview)return;const fid=localStorage.getItem('v6-family-id')||null;if(!fid)return;
+ const base=globalThis.__V6_TEST_BASE_URL__||'';
+ const allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
+ const t=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId:fid,month:'2026-11'});
+ C.restoreAndRender(t,localStorage,fid,'2026-11').then(r=>{if(r.ok&&r.restored>0)document.getElementById('mode').textContent+='（已从隔离网关恢复 '+r.restored+' 条）';});
+})();
+window.addEventListener('load',function(){if(globalThis.__V6_ASSESSMENT_RPC__!==true)return;const p2=globalThis.__V6_ASSESSMENT_RPC_PAGE__;if(!p2)return;const rf=localStorage.getItem('v6-family-id')||null;if(!rf)return;p2.restoreLine({familyId:rf,month:D.month,subject:subject}).then(function(l){if(l){document.getElementById('mode').textContent+=l;}}).catch(function(){});});
+const host=document.getElementById('paper');let picks=paper.questions.map(()=>-1),done=false;
+paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
+const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point;box.append(meta);
+const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;
+const qrow=document.createElement('div');qrow.className='qrow';qrow.append(p);
+qrow.append(V6MonthlyAudio.stemButton({text:item.q,index:i+1}));box.append(qrow);
+item.choices.forEach((choice,j)=>{const b=document.createElement('button');b.className='opt';b.type='button';b.textContent=String.fromCharCode(65+j)+'．'+choice;b.onclick=()=>{if(done)return;picks[i]=j;box.querySelectorAll('.opt').forEach((x,k)=>x.classList.toggle('sel',k===j))};const orow=document.createElement('div');orow.className='optrow';orow.append(b);orow.append(V6MonthlyAudio.optionButton({text:choice,index:i+1,label:String.fromCharCode(65+j)}));box.append(orow)});host.append(box)});
+const submit=document.createElement('button');submit.className='primary';submit.textContent='交卷并查看逐题解析';
+// REVIEW-I: 交卷前必须等待流程模块初始化完成（initHub Promise），未就绪/初始化失败一律拒绝，
+// 不回退到绕过闸门的旧逻辑。initReady 由 module 脚本赋值；未挂载则保持 false → fail-closed。
+window.__V6_INIT_READY__=false;
+submit.onclick=()=>{
+ if(picks.some(x=>x<0)){alert('还有题目未作答');return}
+if(globalThis.__V6_ASSESSMENT_RPC__===true&&globalThis.__V6_ASSESSMENT_RPC_PAGE__){done=true;submit.disabled=true;V6MonthlyAudio.stop();const rpcfid=localStorage.getItem('v6-family-id')||familyId;const rpcdev=localStorage.getItem('v6-device-id')||globalThis.__V6_DEVICE_ID__||'';globalThis.__V6_ASSESSMENT_RPC_PAGE__.submitPicks({familyId:rpcfid,deviceId:rpcdev,month:D.month,subject,paper,picks,kind:'monthly'}).then(function(r){globalThis.__V6_ASSESSMENT_RPC_PAGE__.renderResult({doc:document,resultEl:document.getElementById('result'),r:r,paper:paper,picks:picks});if(window.parent!==window){window.parent.postMessage({type:'v6-monthly-assessment-complete',version:1,subject:subject,record:(r&&r.record)||null,preview:preview,authority:'server'},location.origin);}document.getElementById('result').scrollIntoView({behavior:'smooth'});}).catch(function(e){const out=document.getElementById('result');out.hidden=false;out.textContent='云端提交失败，成绩未保存：'+String(e&&e.message||e);});return}
+ if(!preview && window.__V6_INIT_READY__!==true){
+   const out=document.getElementById('result');out.hidden=false;
+   out.textContent='流程模块未就绪或初始化失败，交卷被拒绝（不回退旧逻辑）；请稍后重试。';return;
+ }
+ V6MonthlyAudio.stop();
+done=true;submit.disabled=true;
+ const answers=picks.map((v,i)=>v===paper.questions[i].answer);
+ const result=C.scorePaper(subject,answers,paper);
+ // REWORK-04: passGate 只来自家长本地配置，禁止 URL ?passGate 作为授权来源。
+ const gate=localStorage.getItem('v6-monthly-pass-gate')||undefined;
+ const familyId=localStorage.getItem('v6-family-id')||null;
+ // REWORK-07: transport 实际接入提交流程（非仅导出函数）。隔离网关由宿主注入且白名单；
+ // 未配置/生产网关 fail-closed，只保存本机独立成绩，不写生产。
+ const base=globalThis.__V6_TEST_BASE_URL__||'';
+ const allowed=Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__)?globalThis.__V6_ALLOWED_TEST_BASES__:[];
+ const transport=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId,month:'2026-11'});
+ submit.disabled=true;
+ C.submitAndSync(transport,preview?null:localStorage,subject,result,{preview,passGate:gate,familyId,storage:preview?null:localStorage})
+ .then(({saved,sync})=>{
+ const out=document.getElementById('result');out.hidden=false;out.replaceChildren();
+ const h=document.createElement('h2');h.textContent=result.score+' / 100 分 · 答对 '+result.correct+' / '+result.total;out.append(h);
+ const note=document.createElement('p');note.className='muted';
+ // MONTHLY-80：首次上传；更高分才覆盖；已达标不被低分覆盖；同分保留首次。
+ if(saved.saved)note.textContent='成绩已保存到独立月测记录 '+saved.key+'，不覆盖学习记录或周测。';
+ else if(saved.keptHigher)note.textContent='本次成绩未超过已有记录（'+({
+   LOWER_SCORE_REJECTED:'低于原有成绩',EQUAL_SCORE_KEEP_FIRST:'与原有成绩相同'}[saved.reason]||saved.reason)+'），已保留原成绩不动。';
+ else if(saved.reason==='PREVIEW_NO_SAVE')note.textContent='预览模式不保存成绩。';
+ else note.textContent='成绩未保存：'+(saved.reason||'未知原因');
+ if(result.pass===undefined)note.textContent+=' V6 未定义家长通过阈值，未判定通过/不通过（四科 80% 达标见月测中心）。';
+ out.append(note);
+ const syncNote=document.createElement('p');syncNote.className='muted';
+ syncNote.textContent=sync.ok?('隔离网关同步：已提交 '+sync.transmitted+' 条（mode='+sync.mode+'）。'):('未写生产：'+(sync.reason||'同步不可用')+'，成绩仅在本机。');
+ out.append(syncNote);
+ paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
+ const p=document.createElement('p');p.className='q';p.textContent=(i+1)+'. '+item.q;box.append(p);
+ const right=document.createElement('p');right.textContent=(answers[i]?'✅ 答对':'❌ 答错')+' · 正确答案：'+item.choices[item.answer];box.append(right);
+ const exp=document.createElement('div');exp.className='exp';exp.textContent='解析（'+item.point+'）：'+item.explain;box.append(exp);out.append(box)});
+ if(window.parent!==window)window.parent.postMessage({type:'v6-monthly-assessment-complete',version:1,subject,record:saved.record||null,preview},location.origin);
+ out.scrollIntoView({behavior:'smooth'});
+ });
+};host.append(submit);
+})();</script><script src="./course-attempt.js?v=20261127-four-score-v1"></script><script type="module">
+// REVIEW-H / P0-2: 真实接线（隔离候选，不写生产）。不仅挂载入口，还【实际调用】流程函数：
+// 交卷走 V6Flow.submitCourseAttempt、hub 先跨月恢复再判锁、全月逐日题量/科学指定日非空/英语跳转。
+import * as V6Flow from './monthly-flow-browser.mjs';
+import { installWiring } from './monthly-flow-wiring.mjs';
+import { guardedSubmit } from './monthly-flow-render.mjs';
+// PLAN-A 7608613057: identity comes only from the parent session + family-members RLS row.
+// Isolated runs inject an equivalent resolver; pages no longer depend on the isolated-only localStorage key.
+import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
+import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
+window.V6MonthlyFlow = V6Flow;
+const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
+const fam = await ensureFamilyIdForPage();
+const fid = fam.ok ? fam.familyId : null;
+if (!fam.ok) { const mo = document.getElementById('mode'); if (mo) mo.textContent = fam.message || ('家庭身份未确认（' + fam.code + '）'); }
+const base = globalThis.__V6_TEST_BASE_URL__ || '';
+const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
+let transport = null;
+if (C && fid) {
+  const canUpload = fam.uploadAllowed === true && !fam.offline, prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base && canUpload;
+  if (prodOn) {
+    try { const prod = await import('./r5/monthly-sync-prod.mjs');
+      transport = await prod.openProductionMonthlySync({ familyId: fid, month: (D && D.month) || '2026-11', deviceId: globalThis.__V6_DEVICE_ID__ || null, uploadAllowed: canUpload }); }
+    catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
+  } else {
+    transport = pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
+      familyId: fid, month: (D && D.month) || '2026-11', uploadAllowed: canUpload });
+  }
+  if (transport && transport.available === true && transport.mode === 'production') {
+    try { await C.restoreAndRender(transport, localStorage, fid, (D && D.month) || '2026-11'); } catch (e) { }
+  }
+}
+const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
+wiring.coverage = wiring.fullMonthQuestionCounts();
+// REVIEW-I: 先等待 initHub 再允许交卷；未就绪/失败一律拒绝（fail-closed），不回退到原 IIFE 的
+// C.submitAndSync 直接交卷（那条路径绕过补课闸门）。补课科目统一走 guardedSubmit → submitMakeupAttempt。
+const initPromise = (!fid) ? Promise.resolve({ ok: false, reason: 'NO_FAMILY' }) : wiring.initHub();
+wiring.hubInit = initPromise.catch(e => ({ ok: false, reason: String(e && e.message || e) }));
+// 交卷闸门：initHub 成功后才置 ready；失败保持 false → 原 IIFE 的 submit 拒绝交卷（fail-closed）。
+wiring.hubInit.then(r => { window.__V6_INIT_READY__ = r && r.ok === true; });
+window.__V6_GUARDED_SUBMIT__ = (args) => guardedSubmit({ wiring, initPromise: wiring.hubInit, args });
+if (window.__V6_SUBMIT_HOOK__) window.__V6_SUBMIT_HOOK__(wiring);
+</script></body></html>

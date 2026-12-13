@@ -101,6 +101,7 @@ class Query {
     this.filters = [];
     this.orderBy = null;
     this.limitCount = null;
+    this.offsetCount = null;
     this.method = 'GET';
     this.payload = null;
   }
@@ -112,6 +113,21 @@ class Query {
 
   eq(column, value) {
     this.filters.push([column, 'eq.' + encodeValue(value)]);
+    return this;
+  }
+
+  /** PostgREST `like` 过滤（用于按 record_id 前缀取某月记录，避免全表扫描）。 */
+  like(column, pattern) {
+    this.filters.push([column, 'like.' + encodeValue(pattern)]);
+    return this;
+  }
+
+  /** 分页区间（PostgREST `offset`/`limit`），闭区间 [from, to]。 */
+  range(from, to) {
+    const start = Number.isInteger(from) && from >= 0 ? from : 0;
+    const end = Number.isInteger(to) && to >= start ? to : start;
+    this.offsetCount = start;
+    this.limitCount = end - start + 1;
     return this;
   }
 
@@ -152,6 +168,7 @@ class Query {
     if (this.columns) url.searchParams.set('select', this.columns);
     for (const [column, expression] of this.filters) url.searchParams.append(column, expression);
     if (this.orderBy) url.searchParams.set('order', this.orderBy);
+    if (this.offsetCount) url.searchParams.set('offset', String(this.offsetCount));
     if (this.limitCount) url.searchParams.set('limit', String(this.limitCount));
 
     const init = {
@@ -188,6 +205,50 @@ class Query {
 }
 
 /**
+ * 调用数据库 RPC（PostgREST `POST /rpc/<name>`）。
+ *
+ * 为什么必须有这一层：本轮起月测/补测不再由客户端拼行直插（`authenticated` 对记录表只有
+ * SELECT，生产实测会被拒），改由服务端函数算分并写入。客户端只能「提交逐题作答」，
+ * 函数返回什么就显示什么，**不允许在这里补算或改写 passed/score**。
+ * 返回形状与 Query 一致：`{ data, error, status }`，调用方必须判 error。
+ */
+export async function callRpc(auth, name, args) {
+  if (!name || typeof name !== 'string') {
+    return { data: null, error: new RdbError('BAD_RPC_NAME', '未指定 RPC 名称'), status: 0 };
+  }
+  let token;
+  try {
+    token = await readAccessToken(auth);
+  } catch (e) {
+    return { data: null, error: e, status: 0 };
+  }
+  const url = `${RDB_BASE}/rpc/${encodeURIComponent(name)}`;
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(args || {}),
+    });
+  } catch (e) {
+    return { data: null, error: new RdbError('NETWORK', '无法连接云端：' + String((e && e.message) || e)), status: 0 };
+  }
+  const text = await response.text();
+  let body = null;
+  if (text) {
+    try { body = JSON.parse(text); } catch { body = text; }
+  }
+  if (!response.ok) {
+    return { data: null, error: errorFromResponse(response.status, body), status: response.status };
+  }
+  return { data: body, error: null, status: response.status };
+}
+
+/**
  * 与 `app.rdb()` 同样的调用形状：`makeRdb(auth).from('表名').select(...).eq(...)`
  * 页面里只需要把 `db = app.rdb()` 换成 `db = makeRdb(app.auth)`。
  */
@@ -195,6 +256,10 @@ export function makeRdb(auth) {
   return {
     from(table) {
       return new Query(table, auth);
+    },
+    /** RPC 入口（月测/补测唯一写入路径） */
+    rpc(name, args) {
+      return callRpc(auth, name, args);
     },
   };
 }

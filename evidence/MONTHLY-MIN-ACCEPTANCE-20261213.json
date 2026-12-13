@@ -1,0 +1,123 @@
+{
+ "at": "2026-12-13T07:09:05.248Z",
+ "base": "http://127.0.0.1:59369",
+ "passed": 10,
+ "total": 10,
+ "results": [
+  {
+   "id": "A1",
+   "pass": true,
+   "detail": {
+    "shipped_files": 237,
+    "refs_to_retired": []
+   }
+  },
+  {
+   "id": "A2",
+   "pass": true,
+   "detail": {
+    "precache": 58,
+    "missing": [],
+    "retired_listed": []
+   }
+  },
+  {
+   "id": "C1",
+   "pass": true,
+   "detail": {
+    "16/20": 80,
+    "15/20": 75
+   }
+  },
+  {
+   "id": "C2",
+   "pass": true,
+   "detail": {
+    "higher": "replace",
+    "lower": "keep_higher",
+    "lower_reason": "LOWER_SCORE_REJECTED"
+   }
+  },
+  {
+   "id": "C3",
+   "pass": true,
+   "detail": {
+    "below80": [
+     false,
+     "MONTHLY_SUBJECT_BELOW_80",
+     [
+      "cn",
+      "sc"
+     ]
+    ],
+    "allPassed": [
+     true,
+     "ALLOWED"
+    ],
+    "courseIncomplete": [
+     false,
+     "PREV_MONTH_COURSE_REMAINING"
+    ]
+   }
+  },
+  {
+   "id": "B1",
+   "pass": true,
+   "detail": {
+    "papers": 4,
+    "titles": [
+     "语文",
+     "数学",
+     "英语",
+     "科学"
+    ]
+   }
+  },
+  {
+   "id": "B2",
+   "pass": true,
+   "detail": {
+    "rule": "规则来源：老板 2026-12-10 裁决（MONTHLY-80-20261210，指令 7571170481）：四科分别 ≥80%，不以平均分或仅交卷代替；不"
+   }
+  },
+  {
+   "id": "B3",
+   "pass": true,
+   "detail": {
+    "locked": true,
+    "controls": 0,
+    "sample": "🏁 V6 · 2026 年 11 月四科月末测评（隔离候选） 语文月末测评 · 已锁定 无法确认家庭身份（NO_SDK），已拒绝读写月测成绩。 ← 返回月测中心 月测尚未解锁（COURSE_NOT_COMPLETE）。"
+   }
+  },
+  {
+   "id": "B4b",
+   "pass": true,
+   "detail": {
+    "authored_20": 3,
+    "delegated_existing_paper": 1,
+    "total_questions": 80,
+    "english": {
+     "id": "en",
+     "maxScore": 100,
+     "paper": "./english-monthly-assessment.html"
+    }
+   }
+  },
+  {
+   "id": "B5",
+   "pass": true,
+   "detail": {
+    "local_404": [],
+    "retired_requests": [],
+    "local_requestfailed": [
+     "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+     "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+     "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js",
+     "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+     "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+     "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+    ]
+   }
+  }
+ ]
+}

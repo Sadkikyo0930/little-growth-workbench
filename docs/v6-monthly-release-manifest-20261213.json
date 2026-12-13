@@ -1,0 +1,262 @@
+{
+  "generated_by": "tools/build-monthly-release-manifest.mjs",
+  "scope": "MONTHLY-ONLY（原四科月底测评 80 题最小发布差异；不含独立日课补测页/题库/迁移）",
+  "scope_authority": "SUPERVISOR-SCOPE-CORRECTION-20261213 issue#30 comment 7667662145",
+  "base_ref": "main",
+  "head": "886b822af2b788982924f907b325e6c95b54eeab",
+  "scope_note": "增量清单 = 原月测入口的运行时 import 闭包 ∩ 相对 main 的改动；补测页/日卷题库/日卷与周测兜底/碎片 DDL 全部不在本次发布范围",
+  "retired_from_release": [
+    "v6/makeup-assessment.html",
+    "v6/r5/makeup-records-client.mjs",
+    "v6/cn-daily-supplement.js",
+    "v6/english-day-bank.js",
+    "db/candidates/20261212_r5_day_paper_registry.sql",
+    "db/candidates/20261212_r5_day_paper_registry_rollback.sql",
+    "db/candidates/20261211_weekly_paper_fallback.sql",
+    "db/candidates/20261211_weekly_paper_fallback_rollback.sql",
+    "db/candidates/20261211_fragment_derived_claim.sql",
+    "db/candidates/20261211_fragment_derived_claim_rollback.sql"
+  ],
+  "incremental_files": [
+    {
+      "path": "v6/english-monthly-assessment.html",
+      "bytes": 22439,
+      "sha256": "e54372303ed9762f075915e64a58f86fcd99ddd505543dd5c96dfea864d81d71"
+    },
+    {
+      "path": "v6/family-auto-sync.js",
+      "bytes": 25140,
+      "sha256": "216d014677c6dbd7bcc89a078fa4072c5297f73907b3cb7a3a33576c1c01863e"
+    },
+    {
+      "path": "v6/family-progress-merge.mjs",
+      "bytes": 5240,
+      "sha256": "a5c563f4eed50ee81546ca135011084b8ffed20af37ddc5fd14411920b3a64b3"
+    },
+    {
+      "path": "v6/index.html",
+      "bytes": 1152139,
+      "sha256": "b97cb588a1818a381490515631bd57f4002d5a26d94a64ef5b9928b41a26765a"
+    },
+    {
+      "path": "v6/monthly-80-gate.mjs",
+      "bytes": 14673,
+      "sha256": "e04120b60580a272cf9717bc29d565200d0ebb3921acc8cab141b8375b12c858"
+    },
+    {
+      "path": "v6/monthly-assessment-core.js",
+      "bytes": 41640,
+      "sha256": "b57fc5f94b57e753838e1e443445cbc52c6acd06b035b26ef22944be88b7dbe6"
+    },
+    {
+      "path": "v6/monthly-assessment-data.js",
+      "bytes": 15209,
+      "sha256": "6bf747963903b2ca4fed2151a57cd6ce6924591bfa422f07e75d664ee24b5c63"
+    },
+    {
+      "path": "v6/monthly-assessment-hub.html",
+      "bytes": 18701,
+      "sha256": "765df2d714d894cfc7a72e68bef8af0d02bb2cff14ec907b0c988fd34b9516c3"
+    },
+    {
+      "path": "v6/monthly-assessment.html",
+      "bytes": 15044,
+      "sha256": "afc2590f08b81658d8c5ac3fbe5ba5ebd5edf82b7522e05aa97238fc2c3ff858"
+    },
+    {
+      "path": "v6/monthly-entry-gate.mjs",
+      "bytes": 9281,
+      "sha256": "e0cc615d9a1fb24c35f6934f5e649e641dd8a901dff56e27e6eee9edafe23c22"
+    },
+    {
+      "path": "v6/monthly-flow-browser.mjs",
+      "bytes": 7469,
+      "sha256": "51f176bc607c30536ff78865615b81149b1ab3687eac69cb3417bc3d5ffd3f31"
+    },
+    {
+      "path": "v6/monthly-flow-render.mjs",
+      "bytes": 7804,
+      "sha256": "bc9007d9e5687917e1c9ce222c12d57e917df489df2c1f0db09fe8b8a824bd5c"
+    },
+    {
+      "path": "v6/monthly-flow-wiring.mjs",
+      "bytes": 13835,
+      "sha256": "0d69ef520582eacfec1560af7aa7e9b71cfe92e8e9d31aa48fdd52310bfee2e0"
+    },
+    {
+      "path": "v6/monthly-nav-guard.mjs",
+      "bytes": 5989,
+      "sha256": "8ff594607347175a669b771ac94e5fa1342d367cbb227d5ccca7648ba8fda15a"
+    },
+    {
+      "path": "v6/r5/assessment-client.mjs",
+      "bytes": 14997,
+      "sha256": "408bad32c612324ec8f33c3546e5eefd979c8f8651059603c37bd7340cec8f93"
+    },
+    {
+      "path": "v6/r5/assessment-page-rpc.mjs",
+      "bytes": 19535,
+      "sha256": "521ecd3abe62b6b8b50a70e6ec14514dc15af0689601108902da7b1c53b03694"
+    },
+    {
+      "path": "v6/r5/fragment-client.mjs",
+      "bytes": 8256,
+      "sha256": "18ce2d249a2ff5772b2cc01d9a83d0ad2e63ddf18d2ebd05e070cdf7df2cc1ca"
+    },
+    {
+      "path": "v6/r5/monthly-best-mirror.mjs",
+      "bytes": 10467,
+      "sha256": "25ce55df733185a206ee35b9b6c137a506ad744e7d6d60d26e34f5deb5de0287"
+    },
+    {
+      "path": "v6/r5/monthly-records-client.mjs",
+      "bytes": 15548,
+      "sha256": "11597e17ae9e8ddb8b0b321fb9c3253e19cce7e405be28a7b510341347bd3a92"
+    },
+    {
+      "path": "v6/r5/monthly-sync-prod.mjs",
+      "bytes": 5028,
+      "sha256": "f4dca41d078e266c2fb29b32747e9db43fc7dbaa295b5f1f062574f7a8ea443c"
+    },
+    {
+      "path": "v6/r5/rdb-client.mjs",
+      "bytes": 9249,
+      "sha256": "7ef0ea62719b593b9dcdc67957a50404c80feb20d5643a1111d5983f8bf5327a"
+    },
+    {
+      "path": "v6/r5/reward-hook.mjs",
+      "bytes": 8221,
+      "sha256": "ef8138fa8ac2df02898718a09bef9ed58fb08a01f422c6675cad597522520622"
+    },
+    {
+      "path": "v6/r5/transport-registry.mjs",
+      "bytes": 2343,
+      "sha256": "24c04c87d263c230d28eb5914f5d3ddc6308e46b49afde867ea802ed5b6743a6"
+    },
+    {
+      "path": "v6/real-course-coverage.js",
+      "bytes": 8632,
+      "sha256": "2e2a5f6a0bcb5fe89574c51cca1075035a09141d9db3c04fab2064d6737e706b"
+    },
+    {
+      "path": "v6/sw.js",
+      "bytes": 8502,
+      "sha256": "d1adb7b1f6252cceff8b65e17a946051511ad3819041f2073095bf4648a71389"
+    },
+    {
+      "path": "v6/v6-family-boot.js",
+      "bytes": 4225,
+      "sha256": "8d92dbdfbababe1a23b06ad7880311611a38b3499b1202c74b80fd6be41d36af"
+    },
+    {
+      "path": "v6/v6-family-identity.mjs",
+      "bytes": 12079,
+      "sha256": "820ecbd33e01ad5f8528f931c2860942782ee1a190a769968645631437b0f4a5"
+    },
+    {
+      "path": "v6/v6-monthly-audio.js",
+      "bytes": 10237,
+      "sha256": "8dad860fb0e46975ba8d1d05c0dd9c925b068e781d96f73531b89a5d8868c746"
+    },
+    {
+      "path": "v6/v6-monthly-hub-entry.mjs",
+      "bytes": 14653,
+      "sha256": "7510c7fe6d628e6d1a625ea84347d04533a05972dfd66df6f7a7688e5dc2f402"
+    },
+    {
+      "path": "v6/weekly-exam.js",
+      "bytes": 41470,
+      "sha256": "4b86d6bce69b83a5848890479f99e1efc39d6ea9ab5bd9e6e4195f105ec514f6"
+    }
+  ],
+  "incremental_bytes": 1548045,
+  "runtime_closure_count": 66,
+  "runtime_closure": [
+    "v6/app-icon.svg",
+    "v6/assemble-center.html",
+    "v6/assets/cars/frag_common_01-thumb.png",
+    "v6/assets/cars/frag_rare_01-thumb.png",
+    "v6/attempt-history.js",
+    "v6/chinese-attempt.js",
+    "v6/chinese-classroom.css",
+    "v6/chinese-classroom.js",
+    "v6/clean-art.js",
+    "v6/course-attempt.js",
+    "v6/english-classroom-fixed.html",
+    "v6/english-monthly-assessment.html",
+    "v6/family-auto-sync.js",
+    "v6/family-grades.html",
+    "v6/family-progress-merge.mjs",
+    "v6/fragment-reward.html",
+    "v6/growth_background.png",
+    "v6/index.html",
+    "v6/manifest.webmanifest",
+    "v6/math-calendar-preview.html",
+    "v6/monthly-80-gate.mjs",
+    "v6/monthly-assessment-core.js",
+    "v6/monthly-assessment-data.js",
+    "v6/monthly-assessment-hub.html",
+    "v6/monthly-assessment.html",
+    "v6/monthly-entry-gate.mjs",
+    "v6/monthly-flow-browser.mjs",
+    "v6/monthly-flow-render.mjs",
+    "v6/monthly-flow-wiring.mjs",
+    "v6/monthly-nav-guard.mjs",
+    "v6/november-subject-calendar.html",
+    "v6/november-subject-schedule.js",
+    "v6/phonics-v4-original.html",
+    "v6/pwa.js",
+    "v6/r5/assessment-client.mjs",
+    "v6/r5/assessment-page-rpc.mjs",
+    "v6/r5/attempt-recovery.mjs",
+    "v6/r5/attempt-upload-policy.mjs",
+    "v6/r5/catalog.mjs",
+    "v6/r5/config.mjs",
+    "v6/r5/fragment-client.mjs",
+    "v6/r5/fragment-contract.mjs",
+    "v6/r5/fragment-reward.mjs",
+    "v6/r5/identity.mjs",
+    "v6/r5/member-fragments.mjs",
+    "v6/r5/monthly-best-mirror.mjs",
+    "v6/r5/monthly-records-client.mjs",
+    "v6/r5/monthly-sync-prod.mjs",
+    "v6/r5/rdb-client.mjs",
+    "v6/r5/reward-hook.mjs",
+    "v6/r5/sync-health.mjs",
+    "v6/r5/transport-registry.mjs",
+    "v6/r5/weekly-goal.mjs",
+    "v6/real-course-coverage.js",
+    "v6/science-classroom.html",
+    "v6/science-course-quiz.js",
+    "v6/science-labs.js",
+    "v6/sw.js",
+    "v6/v6-assessment-clean.jpg",
+    "v6/v6-family-boot.js",
+    "v6/v6-family-identity.mjs",
+    "v6/v6-home-clean.jpg",
+    "v6/v6-monthly-audio.js",
+    "v6/v6-monthly-hub-entry.mjs",
+    "v6/v6-voice.js",
+    "v6/weekly-exam.js"
+  ],
+  "integrity": {
+    "leaked_in_closure": [],
+    "leaked_in_incremental": [],
+    "dangling_refs": []
+  },
+  "sql": {
+    "forward_order": [
+      "db/candidates/20261211_r5_monthly_paper_registry.sql",
+      "db/candidates/20261212_r5_course_day_covered_legacy.sql",
+      "db/candidates/20261211_r5_assessment_rpc.sql"
+    ],
+    "rollback_order": [
+      "db/candidates/20261211_r5_assessment_rpc_rollback.sql",
+      "db/candidates/20261212_r5_course_day_covered_legacy_rollback.sql",
+      "db/candidates/20261211_r5_monthly_paper_registry_rollback.sql"
+    ],
+    "missing_forward": [],
+    "missing_rollback": [],
+    "note": "顺序=月测试卷注册表(表+密钥函数) → 课程日覆盖 basis → 成绩 RPC；回滚严格逆序。生产执行需老板正式发布授权；本轮不执行任何 DDL。"
+  }
+}

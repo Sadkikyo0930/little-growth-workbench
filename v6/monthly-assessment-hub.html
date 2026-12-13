@@ -1,0 +1,234 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V6 月测中心 · 隔离候选</title>
+<style>body{margin:0;background:#f0f7ff;color:#25465d;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:820px;margin:auto;padding:14px}header{background:linear-gradient(125deg,#176fa9,#4bb59b);color:#fff;border-radius:22px;padding:20px}.card{background:#fff;border-radius:18px;padding:16px;margin:13px 0;box-shadow:0 5px 15px #1d62801a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:11px}.pill{display:inline-block;background:#e8f5ff;border-radius:20px;padding:5px 11px;font-size:13px;font-weight:700}.primary{display:inline-block;border:0;border-radius:13px;background:#187cb2;color:#fff;padding:11px 14px;font-weight:800;text-decoration:none}.muted{color:#5f7d8e;font-size:14px;line-height:1.6}.makeup{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #dceaf4}</style></head><body><main>
+<header><div>🏁 V6 成长工坊 · 隔离候选分支</div><h1>2026 年 11 月 · 四科月末测评</h1><p class="muted">周日四科周测独立保留，不因月课程未完成取消；月课程按真实排课逐课达标后开放月测，跨月补完立即开放原月份月测。月测按真实家庭与月份隔离，不改写 80% 闸门、周测取最佳或学习记录。</p></header>
+<section class="card"><h2>本科目试卷</h2><div class="grid" id="papers"></div></section>
+<section class="card"><h2>本机独立月测成绩</h2><div id="scores" class="muted">读取中…</div></section>
+<section class="card"><h2>逐日真实课程覆盖（语/数/科）</h2><div id="coverage" class="muted">读取中…</div><p class="muted" id="coverageGap"></p></section>
+<section class="card"><h2>跨月未完成课次（只读；入口为原课程流程）</h2><div id="makeup" class="muted">读取中…</div><p class="muted" id="makeupSummary"></p></section>
+<!-- MONTHLY-80（老板 2026-12-10 裁决）：四科分别 ≥80% 才进下月；未达标科目保留跨月补测入口。 -->
+<section class="card"><h2>四科月测 · 80% 达标与下月准入</h2><div id="monthly80" class="muted">读取中…</div><p class="muted" id="monthly80Rule"></p></section>
+<!-- REWORK-05: 家长阈值设置入口移除（V6 规范未定义阈值，保持 undefined）；不提供任何未认证输入。 -->
+</main><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./real-course-coverage.js"></script><script src="./monthly-assessment-core.js"></script>
+<script src="./v6-family-boot.js"></script>
+<script>(function(){'use strict';const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment,$=id=>document.getElementById(id);
+// REVIEW-I: 原 IIFE 保留静态试卷/覆盖展示，但锁态与补课链接不再在此渲染；
+// 统一交给下方 module 的 renderHubAfterInit 在跨月恢复完成后唯一渲染（失败即锁定）。
+const grid=$('papers');
+['cn','ma','en','sc'].forEach(id=>{const s=D.subjects[id],card=document.createElement('div');card.className='card';
+const h=document.createElement('h3');h.textContent=s.name;card.append(h);
+const meta=document.createElement('p');meta.className='muted';meta.textContent=s.status==='EXISTING_V6_PAPER'?'沿用 V6 现有 20 题英语月测':'按 11 月真实课程新创作 20 题 / 100 分';card.append(meta);
+const a=document.createElement('a');a.className='primary';a.href=s.paper||('./monthly-assessment.html?subject='+id);a.textContent='开始 / 查看月测';a.setAttribute('data-v6-nav','monthly');a.disabled=true;card.append(a);
+grid.append(card)});
+// RESUME-09-D / P0-2: 逐日真实课程覆盖与缺题清单（补齐后展示）
+const CV=window.V6_REAL_COVERAGE;
+if(CV){const cv=$('coverage');cv.replaceChildren();
+['cn','ma','sc'].forEach(id=>{const rows=CV.coverage.filter(x=>x.subject===id);
+const p=document.createElement('p');p.textContent=D.subjects[id].name+'：'+rows.length+' 个排课日，真实题 '+rows.filter(x=>x.status==='COVERED').length+' 日，补齐 '+rows.filter(x=>x.status==='FILLED').length+' 日，仍缺 '+rows.filter(x=>x.status==='GAP').length+' 日；来源按日逐条标注（语文缺口取 v6/chinese-daily-questions.js）。';cv.append(p);});
+$('coverageGap').textContent='未补齐缺口：'+(CV.remainingGaps||[]).length+' 条'+(CV.rule?'；规则：'+CV.rule:'');}
+// REVIEW-I: 下面静态展示家庭身份/成绩（只读本机，不渲染锁态或补课链接）；
+// 锁态、补课链接、跨月状态一律由 module 的 renderHubAfterInit 在 initHub 完成后渲染。
+const familyId=localStorage.getItem('v6-family-id')||null;
+if(!familyId){$('scores').textContent='未识别家庭身份：拒绝读取/保存月测成绩。';$('makeup').textContent='未识别家庭身份，补课记录不加载。';return;}
+// REWORK-06: 绑定本机家庭作用域，补课回写前由 core 校验，防止混入其他家庭记录。
+localStorage.setItem('v6-family-scope:active',familyId);
+const scores=C.readMonthlyScores(localStorage,familyId,D.month||'2026-11');
+if(scores.error){$('scores').textContent='家庭身份无效：拒绝读取（'+scores.error+'）。';}
+else $('scores').textContent=['cn','ma','en','sc'].map(id=>{const r=scores[id];return D.subjects[id].name+'：'+(r?(r.score+'/100（'+r.correct+'/'+r.total+'）'):'未测评')}).join('；');
+$('makeup').textContent='跨月补课：等待初始化完成后渲染…';
+$('makeupSummary').textContent='正在跨月恢复（完成后一次性渲染，失败即锁定）…';
+// REVIEW-I: 补课链接渲染函数只定义、不在此调用；由 module 在 initHub 完成后作为唯一渲染入口调用。
+// 点击进入仍只做导航（row.makeupUrl），不再于点击时回写任何学习记录（REWORK-07 语义不变）。
+window.__V6_RENDER_MAKEUP__=function(remaining,currentFamily){
+ const box=$('makeup');box.replaceChildren();
+ (remaining||[]).forEach(row=>{const line=document.createElement('div');line.className='makeup';
+ const label=document.createElement('span');label.textContent='11月'+row.day+'日 · '+row.subjectCn+' 第'+row.lesson+'课'+(row.replay?'（成绩覆盖重做）':'');
+ // MONTHLY-MIN-20261213：无独立补测页时不渲染死链，只给出原课程入口提示（只读）。
+ const link=document.createElement(row.makeupUrl?'a':'span');
+ if(row.makeupUrl){link.className='primary';link.href=row.makeupUrl;link.textContent='进入补课';link.dataset.family=currentFamily;link.dataset.key=row.key;link.setAttribute('data-v6-nav','makeup');}
+ else{link.className='muted';link.textContent=row.entryHint||'未完成：请在首页按当日原课程继续';link.dataset.key=row.key;}
+ line.append(label,link);box.append(line)});
+};
+})();</script><script type="module">
+// REVIEW-H / P0-2: 真实接线（隔离候选，不写生产）。不仅挂载入口，还【实际调用】流程函数：
+// 交卷走 V6Flow.submitCourseAttempt、hub 先跨月恢复再判锁、全月逐日题量/科学指定日非空/英语跳转。
+import * as V6Flow from './monthly-flow-browser.mjs';
+import { installWiring } from './monthly-flow-wiring.mjs';
+import { renderHubAfterInit, installRenderGate } from './monthly-flow-render.mjs';
+import { installNavGuard } from './monthly-nav-guard.mjs';
+import { evaluatePapers, monthly80Decision, retestEntry, MONTHLY_80_RULE } from './monthly-80-gate.mjs';
+import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
+import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
+window.V6MonthlyFlow = V6Flow;
+// REVIEW-J: 逐链接键鼠导航闸门——a.disabled 非原生、pointer-events 不防键盘、release≠业务解锁。
+// 捕获期 click/keydown 双通道拦截，按真实 init 的 mode/lock/enterNextMonthAllowed 逐链接授权。
+const navGuard = installNavGuard({ doc: document });
+const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
+// PLAN-A 7608613057: identity from the real parent session (isolated runs inject an equivalent resolver).
+const fam = await ensureFamilyIdForPage();
+const fid = fam.ok ? fam.familyId : null;
+const base = globalThis.__V6_TEST_BASE_URL__ || '';
+const allowed = Array.isArray(globalThis.__V6_ALLOWED_TEST_BASES__) ? globalThis.__V6_ALLOWED_TEST_BASES__ : [];
+let transport = null;
+if (C && fid) {
+  const canUpload = fam.uploadAllowed === true && !fam.offline, prodOn = globalThis.__V6_MONTHLY_PROD_SYNC__ === true && !base && canUpload;
+  if (prodOn) {
+    try { const prod = await import('./r5/monthly-sync-prod.mjs');
+      transport = await prod.openProductionMonthlySync({ familyId: fid, month: (D && D.month) || '2026-11', deviceId: globalThis.__V6_DEVICE_ID__ || null, uploadAllowed: canUpload }); }
+    catch (e) { transport = { available: false, reason: 'PROD_SYNC_INIT_FAILED' }; }
+  } else {
+    transport = pickMonthlyTransport({ core: C, baseUrl: base, fetchImpl: globalThis.fetch, allowedBases: allowed,
+      familyId: fid, month: (D && D.month) || '2026-11', uploadAllowed: canUpload });
+  }
+}
+
+/* SUPERVISOR-1419 `7646214181`：**首页恢复时读云端 best**。
+ * 月测成绩以云端为权威：进页面先逐科读 `r5_child_assessment_best`，再按既有
+ * family/month/subject「最高分镜像」契约写入本机月测键（仅更高覆盖、低分不降级），
+ * 之后 renderMonthly80 的 80% 判定读到的就是与云端一致的成绩。
+ * · 默认关闭：`__V6_ASSESSMENT_RPC__` 未注入 → 零请求（生产/离线态行为不变）；
+ * · 失败不伪成功：读取失败的那一科**不写**，结果原样挂在 window 上供页面/证据读取，
+ *   判定继续按本机既有成绩走（不会因为「想让它解锁」就补一条记录）。 */
+let monthlyBestRestore = null;
+if (C && fid && globalThis.__V6_ASSESSMENT_RPC__ === true) {
+  try {
+    const rpcMod = await import('./r5/assessment-page-rpc.mjs');
+    monthlyBestRestore = await rpcMod.restoreMonthlyBest({ familyId: fid, month: (D && D.month) || '2026-11' });
+  } catch (e) {
+    monthlyBestRestore = { ok: false, status: 'RESTORE_THREW', message: String((e && e.message) || e) };
+  }
+}
+window.__V6_MONTHLY_BEST_RESTORE__ = monthlyBestRestore;
+
+/* MONTHLY-80（老板 2026-12-10 裁决 / SUPERVISOR 7571170481）：
+ * 四科分别 ≥80% 且当月课程全完成才进下月；未达标/缺考给跨月补测入口（月份写回原月份）。
+ * 只读真实 core 记录；不写成绩、不改日常 80% 闸门、不改周测取最佳。
+ * 入口未就绪（init 失败/无家庭）时不生成任何可点击链接，仅显示只读状态。 */
+function nextMonthOf(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  return mo === 12 ? (y + 1) + '-01' : y + '-' + String(mo + 1).padStart(2, '0');
+}
+function renderMonthly80(state) {
+  const box = document.getElementById('monthly80');
+  const rule = document.getElementById('monthly80Rule');
+  if (!box) return null;
+  if (rule) {
+    rule.textContent = '规则来源：老板 2026-12-10 裁决（' + MONTHLY_80_RULE.decision + '，指令 '
+      + MONTHLY_80_RULE.supervisorCommentId + '）：四科分别 ≥' + (MONTHLY_80_RULE.paperThreshold * 100)
+      + '%，不以平均分或仅交卷代替；不改日常 80% 闸门与周测取最佳。';
+  }
+  if (!fid) {
+    box.textContent = '未识别家庭身份：拒绝读取四科月测成绩，也不放行下月。';
+    return { ok: false, reason: 'FAMILY_ID_REQUIRED' };
+  }
+  const month = (D && D.month) || '2026-11';
+  const papers = evaluatePapers(C, { storage: localStorage, familyId: fid, month });
+  const comp = C.allSubjectsComplete(C.readV6State(localStorage), S);
+  const decision = monthly80Decision({ courseComplete: comp.complete, papers, nextMonth: nextMonthOf(month) });
+  const rows = document.createElement('div');
+  ['cn', 'ma', 'en', 'sc'].forEach(id => {
+    const s = papers.subjects && papers.subjects[id];
+    const line = document.createElement('p');
+    const name = (D && D.subjects && D.subjects[id] && D.subjects[id].name) || id;
+    if (!s || s.status === 'MISSING') line.textContent = name + '：未交卷（缺记录不折算 0 分）';
+    else if (s.status === 'UNREADABLE') line.textContent = name + '：记录无法解析（' + s.correct + '/' + s.total + '）';
+    else line.textContent = name + '：' + s.correct + '/' + s.total + ' · ' + s.percentText
+      + (s.passed ? ' · 达标（≥80%）' : ' · 未达标（<80%）');
+    line.style.cssText = 'margin:6px 0;font-weight:700;color:' + (!s || s.status !== 'PASS' ? '#a8560b' : '#0b6b3a');
+    rows.append(line);
+  });
+  const verdict = document.createElement('p');
+  verdict.style.cssText = 'margin:10px 0 4px;font-weight:900;color:' + (decision.allowed ? '#0b6b3a' : '#a8560b');
+  verdict.textContent = decision.allowed
+    ? '可以进入下月（' + decision.nextMonth + '）：课程已完成 + 四科均 ≥80%'
+    : '暂不可进入下月：' + ({ PREV_MONTH_COURSE_REMAINING: '上月课程还有未完成课次',
+      MONTHLY_SUBJECT_BELOW_80: '有科目未达 80%（' + decision.belowSubjects.join('、') + '）',
+      MONTHLY_PAPER_MISSING: '有科目未交卷（' + decision.missingSubjects.join('、') + '）',
+      MONTHLY_PAPER_UNREADABLE: '有科目成绩无法解析',
+      NO_NEXT_MONTH: '没有下一个月份' }[decision.reason] || decision.reason);
+  rows.append(verdict);
+  if (!state || state.locked) {
+    const note = document.createElement('p');
+    note.style.cssText = 'margin:6px 0;color:#8a5a00;font-weight:700';
+    note.textContent = '入口校验未通过：以上仅为只读状态，不提供补测/月测链接。';
+    rows.append(note);
+    box.replaceChildren(rows);
+    return { ok: false, reason: (state && state.reason) || 'LOCKED', papers, decision };
+  }
+  const rt = retestEntry(C, { papers, familyId: fid, month, courseComplete: comp.complete });
+  if (rt.ok) {
+    const h = document.createElement('p');
+    h.style.cssText = 'margin:10px 0 4px;font-weight:800';
+    h.textContent = '跨月补测入口（成绩仍记在 ' + month + '）：';
+    rows.append(h);
+    rt.entries.forEach(e => {
+      const row = document.createElement('div');
+      row.className = 'makeup';
+      const label = document.createElement('span');
+      label.textContent = e.name + ' · ' + (e.status === 'BELOW' ? '重考' : '补考')
+        + (e.percentText ? '（当前 ' + e.percentText + '）' : '');
+      const a = document.createElement('a');
+      a.className = 'primary';
+      a.href = e.url;
+      a.textContent = '进入' + (e.status === 'BELOW' ? '重考' : '补考');
+      a.setAttribute('data-v6-nav', 'monthly');
+      a.setAttribute('data-v6-retest', e.subject);
+      row.append(label, a);
+      rows.append(row);
+    });
+  } else if (rt.reason === 'PREV_MONTH_COURSE_REMAINING') {
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = '上月课程未完成：先补课，完成后再补测（不提供绕过入口）。';
+    rows.append(note);
+  }
+  /* 7574844924 第 1 项：真实「下月入口」。只有 80% 判定放行时才生成可点击链接；
+   * 链接带 data-v6-nav="next-month"，仍受逐链接键鼠闸门（enterNextMonthAllowed）二次校验；
+   * 目标页 index.html?nextMonth=… 会用自己的直接 URL 校验再判一次（同一 decision）。 */
+  if (decision.allowed) {
+    const next = document.createElement('a');
+    next.className = 'primary';
+    next.href = './index.html?nextMonth=' + encodeURIComponent(decision.nextMonth) + '&from=monthly80';
+    next.textContent = '进入 ' + decision.nextMonth + ' 下月课程';
+    next.setAttribute('data-v6-nav', 'next-month');
+    next.setAttribute('data-v6-next-month', decision.nextMonth);
+    next.style.cssText = 'display:inline-block;margin-top:10px';
+    const wrap = document.createElement('p');
+    wrap.style.cssText = 'margin:10px 0 2px';
+    wrap.append(next);
+    rows.append(wrap);
+  } else {
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = '下月入口未生成：需上月课程全部完成且四科月测各 ≥80%（当前不满足）。';
+    rows.append(note);
+  }
+  box.replaceChildren(rows);
+  return { ok: true, papers, decision, retest: rt };
+}
+window.__V6_RENDER_MONTHLY80__ = renderMonthly80;
+const wiring = installWiring({ window, C, D, S, storage: localStorage, familyId: fid, month: (D && D.month) || '2026-11', doc: document, now: new Date(), transport, realCoverage: window.V6_REAL_COVERAGE });
+wiring.coverage = wiring.fullMonthQuestionCounts();
+// REVIEW-I: 先把导航闸门装上（禁用所有 .primary），再 await initHub，完成后唯一渲染；
+// 无家庭身份/网关不可用时 initHub 返回 fail-closed 结果，renderHubAfterInit 明确锁定，不回退旧逻辑。
+// REVIEW-J FIX: renderHubAfterInit 内部已安装唯一闸门；此处不再重复安装，
+// 否则第二道闸门把首道闸门的 disabled=true 当作 prev 状态，成功 release 后导航仍禁用。
+const initPromise = (!fid) ? Promise.resolve({ ok: false, reason: 'NO_FAMILY' }) : wiring.initHub();
+wiring.hubInit = initPromise.catch(e => ({ ok: false, reason: String(e && e.message || e) }));
+// 未等 initHub 完成前不渲染锁态/链接；完成后按真实结果一次性渲染（成功释放，失败锁定）。
+renderHubAfterInit({ doc: document, wiring, initPromise: wiring.hubInit,
+  renderMakeup: (rows) => { if (typeof window.__V6_RENDER_MAKEUP__ === 'function') window.__V6_RENDER_MAKEUP__(rows, fid); }
+}).then(r => {
+  wiring.renderResult = r;
+  // MONTHLY-80（7571170481）：四科分别 ≥80% 才进下月；只读真实 core 成绩，不写任何记录。
+  try { renderMonthly80({ locked: !!(r && r.locked) }); } catch (e) { /* 渲染失败不改锁态，由闸门兜底 */ }
+  // REVIEW-J: 渲染成功后，按 renderHubAfterInit 暴露的真实 init 授权上下文逐链接授权
+  // （成功渲染不等于全部业务解锁）。失败/无家庭时 authorize(fail) 令所有链接捕获期拦截，键盘亦无法绕过。
+  navGuard.authorize(r && r.locked ? { ok: false, reason: r.reason || 'INIT_FAILED' }
+    : (r && r.navContext) || { ok: false, reason: 'NO_NAV_CONTEXT' });
+  window.__V6_NAV_GUARD__ = navGuard;
+  if (window.__V6_RENDER_HOOK__) window.__V6_RENDER_HOOK__(r);
+});
+if (window.__V6_SUBMIT_HOOK__) window.__V6_SUBMIT_HOOK__(wiring);
+</script></body></html>

@@ -1,16 +1,30 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261127-v6four-backfill-score-v2';
+const VERSION='20261213-v6-monthly-min';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
 const ROOT=new URL(self.registration.scope);
 const CORE_FILES=[
 './','./index.html','./manifest.webmanifest','./app-icon.svg',
-'./weekly-exam.js','./clean-art.js','./chinese-attempt.js','./course-attempt.js','./chinese-classroom.js','./family-auto-sync.js','./pwa.js',
+'./weekly-exam.js','./clean-art.js','./chinese-attempt.js','./course-attempt.js','./chinese-classroom.js','./family-auto-sync.js','./family-progress-merge.mjs','./pwa.js',
 './chinese-classroom.css','./v6-home-clean.jpg','./v6-assessment-clean.jpg','./family-grades.html',
 './growth_background.png','./english-classroom-fixed.html',
 './science-classroom.html','./math-calendar-preview.html','./attempt-history.js','./science-course-quiz.js','./science-labs.js',
 './english-monthly-assessment.html','./phonics-v4-original.html',
+/* 四科月末测评（MONTHLY-80 / CLOSEOUT 2026-12-10）：入口 tab、中心页、原卷页与 80% 判定模块。
+   必须与 index.html 里的 ?v= 同步升版，否则家庭设备会拿旧模块跑旧规则。 */
+'./monthly-assessment.html','./monthly-assessment-hub.html','./monthly-assessment-core.js',
+'./monthly-assessment-data.js','./november-subject-schedule.js','./v6-monthly-hub-entry.mjs','./monthly-80-gate.mjs',
+/* 三科朗读（7606070744 授权增量）：语音桥 + 朗读模块必须在首屏缓存内，否则离线时按钮点了没声。 */
+'./v6-voice.js','./v6-monthly-audio.js',
+/* PLAN-A 7608613057：身份入口 + 月测同步适配器 + 补测真实题库（此前漏打包导致 404）。 */
+'./v6-family-boot.js','./v6-family-identity.mjs','./r5/monthly-records-client.mjs','./r5/monthly-sync-prod.mjs','./r5/transport-registry.mjs','./r5/assessment-client.mjs',
+/* 页面侧 RPC 接线（M80-NO-REPEAT-OWNER 7643389344）：三个测评页直接 <script type=module> 引用本模块，
+   不进预缓存则离线 503、不在网络优先则已装设备永远跑旧版（旧版是回环专用身份，会恒 ISOLATED_BASE_REQUIRED）。 */
+'./r5/assessment-page-rpc.mjs',
+/* 月测成绩镜像（SUPERVISOR-1419 7646214181）：交卷后写本机月测键 / 首页读云端 best。
+   由 assessment-page-rpc.mjs import，不进预缓存则离线缺模块。 */
+'./r5/monthly-best-mirror.mjs',
 /* 碎片车库：新页面与模块。缺文件由 Promise.allSettled 容忍，不会阻断安装。 */
 './assemble-center.html','./fragment-reward.html',
 './r5/config.mjs','./r5/catalog.mjs','./r5/identity.mjs','./r5/rdb-client.mjs','./r5/fragment-client.mjs',
@@ -96,12 +110,22 @@ self.addEventListener('fetch',event=>{
  // 上传策略与补救模块同理：它们决定「这条成绩要不要传」，落后一个版本就会
  // 用旧规则把新的高分挡在外面。
  const freshSync = url.pathname.endsWith('/family-auto-sync.js')
+   || url.pathname.endsWith('/family-progress-merge.mjs')
    || url.pathname.endsWith('/r5-bridge.js')
    || url.pathname.endsWith('/pwa.js')
    || url.pathname.endsWith('/r5-parent-check.html')
    || /\/r5\/(attempt-upload-policy|attempt-recovery|sync-health)\.mjs$/.test(url.pathname)
-   || /\/r5\/(reward-hook|weekly-goal)\.mjs$/.test(url.pathname);
- if(freshLesson || freshSync){
+   || /\/r5\/(reward-hook|weekly-goal|assessment-client|monthly-sync-prod|assessment-page-rpc|monthly-best-mirror)\.mjs$/.test(url.pathname);
+ // 月末测评判定同理：80% 规则与「低分不覆盖高分」都在模块里，落后一版就会按旧阈值放行/拦截。
+ // 导航本身（mode==='navigate'）已走 network-first，这里补的是被页面 import/引用的模块与 JSON。
+ const freshMonthly = url.pathname.endsWith('/monthly-80-gate.mjs')
+   || url.pathname.endsWith('/v6-monthly-hub-entry.mjs')
+   || url.pathname.endsWith('/monthly-assessment-core.js')
+   || url.pathname.endsWith('/monthly-assessment-data.js')
+   || url.pathname.endsWith('/november-subject-schedule.js')
+   || url.pathname.endsWith('/monthly-assessment.html')
+   || url.pathname.endsWith('/monthly-assessment-hub.html');
+ if(freshLesson || freshSync || freshMonthly){
   event.respondWith((async()=>{
    const key=new URL(url.pathname,ROOT.origin);
    try{const fresh=await fetch(req,{cache:'no-store'});if(fresh.ok){await store(RUNTIME,key,fresh);return fresh}}
