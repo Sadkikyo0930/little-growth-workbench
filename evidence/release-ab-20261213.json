@@ -1,0 +1,203 @@
+{
+ "generated_at": "2026-12-13T02:33:03.313Z",
+ "candidate": "3560b8e",
+ "parent": "b162b86",
+ "node": "v22.23.4",
+ "tooling_note": "两个独立 git worktree，同一机器同一 Node；默认环境 vs 补齐环境",
+ "env_default": {
+  "parent": {
+   "tests": 306,
+   "pass": 299,
+   "fail": 7,
+   "failing": [
+    "FR-1 生成物与源文件一致（--check 无漂移）",
+    "FR-5 同日同科去重跨类型且只认有效抽奖行，并且仍在家庭存档锁之后",
+    "tests\\\\auto-day-rollover.test.mjs",
+    "tests\\\\fragment-review-c-isolation.test.mjs",
+    "tests\\\\fragment-review-d-e2e.test.mjs",
+    "tests\\\\v6-v2-fragment-contract.test.mjs",
+    "tests\\\\v6-v2-owned-restore.test.mjs"
+   ]
+  },
+  "candidate": {
+   "tests": 313,
+   "pass": 306,
+   "fail": 7,
+   "failing": [
+    "FR-1 生成物与源文件一致（--check 无漂移）",
+    "FR-5 同日同科去重跨类型且只认有效抽奖行，并且仍在家庭存档锁之后",
+    "tests\\\\auto-day-rollover.test.mjs",
+    "tests\\\\fragment-review-c-isolation.test.mjs",
+    "tests\\\\fragment-review-d-e2e.test.mjs",
+    "tests\\\\v6-v2-fragment-contract.test.mjs",
+    "tests\\\\v6-v2-owned-restore.test.mjs"
+   ]
+  }
+ },
+ "env_repaired": {
+  "parent": {
+   "tests": 306,
+   "pass": 304,
+   "fail": 2,
+   "failing": [
+    "tests\\\\v6-v2-fragment-contract.test.mjs",
+    "tests\\\\v6-v2-owned-restore.test.mjs"
+   ]
+  },
+  "candidate": {
+   "tests": 313,
+   "pass": 311,
+   "fail": 2,
+   "failing": [
+    "tests\\\\v6-v2-fragment-contract.test.mjs",
+    "tests\\\\v6-v2-owned-restore.test.mjs"
+   ]
+  }
+ },
+ "realflow": {
+  "summary": "28 PASS / 0 FAIL",
+  "script": "db/isolated/run-browser-realflow-e2e.mjs"
+ },
+ "makeup_e2e": {
+  "summary": "14 PASS / 0 FAIL",
+  "script": "db/isolated/run-browser-makeup-e2e.mjs"
+ },
+ "rollback": {
+  "generated_at": "2026-12-13T02:31:43.174Z",
+  "mode": "READ_ONLY_STATIC",
+  "note": "未连接生产数据库、未执行任何 SQL；仅比对文件与静态开关引用",
+  "candidate_sql": [
+   {
+    "forward": "db/candidates/20261211_fragment_derived_claim.sql",
+    "bytes": 18319,
+    "sha256": "e32eca078b31473d",
+    "rollback": "db/candidates/20261211_fragment_derived_claim_rollback.sql",
+    "rollback_sha256": "fc4906a9bba06a2d",
+    "rollback_bytes": 10588,
+    "ddl_only": true,
+    "rollback_restores": true,
+    "self_txn": true,
+    "objects": [
+     "FUNCTION public.r5_record_reward_eligible",
+     "FUNCTION public.r5_fragment_claim"
+    ]
+   },
+   {
+    "forward": "db/candidates/20261211_r5_assessment_rpc.sql",
+    "bytes": 51774,
+    "sha256": "a8f7f6b53c0f6cbd",
+    "rollback": "db/candidates/20261211_r5_assessment_rpc_rollback.sql",
+    "rollback_sha256": "4233da622996d02b",
+    "rollback_bytes": 4749,
+    "ddl_only": true,
+    "rollback_restores": true,
+    "self_txn": true,
+    "objects": [
+     "TABLE public.r5_makeup_grants",
+     "FUNCTION public.r5_month_course_qualification",
+     "FUNCTION public.r5_course_day_covered",
+     "FUNCTION public.r5_makeup_qualified",
+     "FUNCTION public.r5_child_record_assessment",
+     "FUNCTION public.r5_child_assessment_best"
+    ]
+   },
+   {
+    "forward": "db/candidates/20261211_r5_monthly_paper_registry.sql",
+    "bytes": 65645,
+    "sha256": "7064f8f7cc66bcce",
+    "rollback": "db/candidates/20261211_r5_monthly_paper_registry_rollback.sql",
+    "rollback_sha256": "db5b0119f10db158",
+    "rollback_bytes": 1948,
+    "ddl_only": false,
+    "rollback_restores": true,
+    "self_txn": true,
+    "objects": [
+     "TABLE public.r5_exam_papers",
+     "FUNCTION public.r5_exam_papers_validate",
+     "TRIGGER r5_exam_papers_validate_tg",
+     "FUNCTION public.r5_exam_paper_key",
+     "TABLE public.r5_course_month_plan"
+    ]
+   },
+   {
+    "forward": "db/candidates/20261211_weekly_paper_fallback.sql",
+    "bytes": 5194,
+    "sha256": "8b017abf2900ed8f",
+    "rollback": "db/candidates/20261211_weekly_paper_fallback_rollback.sql",
+    "rollback_sha256": "9827a53dc4003573",
+    "rollback_bytes": 1067,
+    "ddl_only": true,
+    "rollback_restores": true,
+    "self_txn": true,
+    "objects": [
+     "FUNCTION public.r5_weekly_paper_for_exam"
+    ]
+   },
+   {
+    "forward": "db/candidates/20261212_r5_course_day_covered_legacy.sql",
+    "bytes": 5430,
+    "sha256": "28f913def001c7ba",
+    "rollback": "db/candidates/20261212_r5_course_day_covered_legacy_rollback.sql",
+    "rollback_sha256": "41399169d9559982",
+    "rollback_bytes": 4403,
+    "ddl_only": true,
+    "rollback_restores": true,
+    "self_txn": false,
+    "objects": [
+     "FUNCTION public.r5_course_day_covered_basis",
+     "FUNCTION public.r5_course_day_covered"
+    ]
+   },
+   {
+    "forward": "db/candidates/20261212_r5_day_paper_registry.sql",
+    "bytes": 422100,
+    "sha256": "063212f41c4e43fd",
+    "rollback": "db/candidates/20261212_r5_day_paper_registry_rollback.sql",
+    "rollback_sha256": "283cee31038c9382",
+    "rollback_bytes": 1194,
+    "ddl_only": false,
+    "rollback_restores": true,
+    "self_txn": true,
+    "objects": [
+     "TABLE public.r5_day_papers",
+     "FUNCTION public.r5_day_papers_validate",
+     "TRIGGER r5_day_papers_validate_trg",
+     "FUNCTION public.r5_day_paper_key",
+     "FUNCTION public.r5_day_paper_items",
+     "FUNCTION public.r5_day_paper_public"
+    ]
+   }
+  ],
+  "rollback_manifest_complete": false,
+  "problems": [
+   "20261211_r5_monthly_paper_registry.sql: 函数体之外存在数据写语句或非 DDL（需人工确认）",
+   "20261212_r5_day_paper_registry.sql: 函数体之外存在数据写语句或非 DDL（需人工确认）"
+  ],
+  "rpc_switch_refs": {
+   "hits": 12,
+   "where": [
+    "v6/english-monthly-assessment.html",
+    "v6/makeup-assessment.html",
+    "v6/monthly-assessment-hub.html",
+    "v6/monthly-assessment.html",
+    "v6/r5/assessment-page-rpc.mjs",
+    "v6/v6-monthly-hub-entry.mjs"
+   ]
+  },
+  "production_host_literals_in_v6": {
+   "hits": 19,
+   "where": [
+    "v6/family-auto-sync.js",
+    "v6/family-dashboard.html",
+    "v6/family-grades.html",
+    "v6/family-login-test.html",
+    "v6/family-sync.html",
+    "v6/r5/config.mjs",
+    "v6/r5/identity.mjs",
+    "v6/r5-bridge.js",
+    "v6/weekly-exam.js",
+    "v6/weekly-report.html"
+   ]
+  }
+ }
+}
