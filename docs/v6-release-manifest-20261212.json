@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build-release-manifest.mjs",
   "base_ref": "main",
-  "head": "7adf792074defe35d6f1e37314b07422e85c088f",
+  "head": "94abdd20cb0a6861bd348f0f46a8889ee14471d4",
   "scope_note": "增量清单 = 运行时 import 闭包 ∩ 相对 main 的改动；db/isolated、tests、docs、tools、evidence 不入发布",
   "incremental_files": [
     {
@@ -36,8 +36,8 @@
     },
     {
       "path": "v6/makeup-assessment.html",
-      "bytes": 29144,
-      "sha256": "4d0738f63ab9d2780b5bb475c0f04d157b10dcdfd959c7ecdda3486e67b607cc"
+      "bytes": 36043,
+      "sha256": "72684a893c94588d8ef5c188d1f99894b5c67e975ca22b2978319fa269ad0dd8"
     },
     {
       "path": "v6/monthly-80-gate.mjs",
@@ -146,8 +146,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8622,
-      "sha256": "07660da317bca199ca879b14327de21c24ded5b0e6efe970bbe737c1bdf708d4"
+      "bytes": 8616,
+      "sha256": "31d2e1a148aa66cbfaac6d2a8ace836cdeca424fb14325f62af404502a7e23c2"
     },
     {
       "path": "v6/v6-family-boot.js",
@@ -175,7 +175,7 @@
       "sha256": "e2fc73f24accbecabeef3775adc2013723663370327bdef8908ec75a0202cd4f"
     }
   ],
-  "incremental_bytes": 1674294,
+  "incremental_bytes": 1681187,
   "runtime_closure_count": 69,
   "runtime_closure": [
     {
@@ -280,8 +280,8 @@
     },
     {
       "path": "v6/makeup-assessment.html",
-      "bytes": 29144,
-      "sha256": "4d0738f63ab9d2780b5bb475c0f04d157b10dcdfd959c7ecdda3486e67b607cc"
+      "bytes": 36043,
+      "sha256": "72684a893c94588d8ef5c188d1f99894b5c67e975ca22b2978319fa269ad0dd8"
     },
     {
       "path": "v6/manifest.webmanifest",
@@ -480,8 +480,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8622,
-      "sha256": "07660da317bca199ca879b14327de21c24ded5b0e6efe970bbe737c1bdf708d4"
+      "bytes": 8616,
+      "sha256": "31d2e1a148aa66cbfaac6d2a8ace836cdeca424fb14325f62af404502a7e23c2"
     },
     {
       "path": "v6/v6-assessment-clean.jpg",
