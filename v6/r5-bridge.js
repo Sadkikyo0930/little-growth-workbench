@@ -73,6 +73,31 @@
     }).catch(function () { return { status: 'MODULE_UNAVAILABLE' }; });
   }
 
+  /**
+   * 设备通道「碎片结算」（2026-12-14 碎片项唯一新增动作）。
+   *
+   * 为什么必须有这一步：生产 r5_reward_config.eligible_record_types 只有 {course-complete}，
+   * 碎片结算只认完成态；而孩子设备没有家长会话，家长那条 reconcileToday 路径走不到，
+   * 结果就是「完成态已经有了、碎片余额一直不动」（老板反馈的「长期固定 3 片」）。
+   *
+   * 服务端仍是唯一权威：客户端只调既有 /racing/fragment/pending-list 拿「今天确实存在且
+   * 未领取」的 record_id，再走既有 /racing/fragment/claim；掉不掉、60% / 每日 2 / 保底 5
+   * 全部由服务端决定。客户端不写余额、不改概率、不补发往日。
+   */
+  async function r5SettleFragmentRewards(reason) {
+    var m = await r5LoadFragmentModules().catch(function () { return null; });
+    if (!m) return { reason: reason, status: 'MODULE_UNAVAILABLE' };
+    var out = { reason: reason, status: 'OK', reconcile: null, resume: null };
+    try {
+      if (m.reconcileToday) out.reconcile = await m.reconcileToday();
+      if (m.resumeRewardQueue) out.resume = await m.resumeRewardQueue();
+    } catch (e) {
+      out.status = 'FAILED';
+      out.error = String(e && (e.code || e.message) || 'UNKNOWN');
+    }
+    return out;
+  }
+
   var diagnostic = document.currentScript && document.currentScript.hasAttribute('data-parent-check');
   var BRIDGE_BUILD = '2026-11-27.rc8-cross-midnight-backfill-v1';
 
@@ -742,6 +767,7 @@
     var report = {
       planned: planned.length, queued: queue.length,
       derived: 0, already: 0, remaining: 0, persisted: true, failed: [],
+      record_ids: 0, spooled: 0, reward: null,
     };
 
     if (!queue.length) { out.completions = report; return report; }
@@ -752,6 +778,7 @@
 
     /* 快照后再遍历：settle() 会重写队列，直接按 queue.length 循环会漏掉后面的科目。 */
     var items = queue.slice();
+    var recordIds = [];
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       var res = null;
@@ -772,6 +799,7 @@
       if (res && res.ok === true && res.completed === true && res.record_id) {
         if (res.inserted === false) report.already++;
         else report.derived++;
+        recordIds.push(String(res.record_id));
         queue = mod.settle(queue, item.attempt_id);
         writeCompletionQueue(queue);
       } else {
@@ -782,6 +810,16 @@
       }
     }
     report.remaining = queue.length;
+
+    /* 完成态已由服务端落库 ⇒ 立刻结算碎片（设备通道自己结算，不等家长会话）。
+       先把 record_id 落盘入队，再发领取请求：入队失败只是本机队列缺一条，
+       服务端 pending-list 仍会在下一次 reconcile 里补上，不会重复发奖。 */
+    report.record_ids = recordIds.length;
+    for (var k = 0; k < recordIds.length; k++) {
+      if (r5SpoolFragmentRecord(recordIds[k])) report.spooled++;
+    }
+    if (recordIds.length) report.reward = await r5SettleFragmentRewards('completion-derived');
+
     out.completions = report;
     return report;
   }
@@ -2875,9 +2913,28 @@
   };
 
   if (diagnostic) return;
+
+  /**
+   * 打开页面时对账一次（只读 pending-list + 幂等 claim），节流 10 分钟。
+   * 场景：完成态在上一轮已经派生成功、但当次领取失败（断网/切后台/关了页面），
+   * 队列里没有它，只有服务端 pending-list 知道它还在。孩子设备没有家长会话，
+   * 不会有人替它对账；这里补上，且不改变任何发放规则。
+   */
+  function r5ReconcileOnLoad() {
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      var key = 'v6-fragment-reconcile-at';
+      var last = Number(localStorage.getItem(key) || 0) || 0;
+      if (last && Date.now() - last < 600000) return;
+      localStorage.setItem(key, String(Date.now()));
+    } catch (e) { /* 隐私模式：不节流，下面照样对一次 */ }
+    r5SettleFragmentRewards('page-load').catch(function () {});
+  }
+
   // 打开页面 3 秒后跑一次，之后每 60 秒、回到前台、联网都再试
   r5LoadFragmentModules().then(function (m) {
     if (m && m.resumeRewardQueue) m.resumeRewardQueue().catch(function () {});
+    r5ReconcileOnLoad();
   }).catch(function () {});
   setTimeout(function () { run(false); attachChineseCapture(); }, 3000);
   setInterval(function () { run(false); }, 60000);

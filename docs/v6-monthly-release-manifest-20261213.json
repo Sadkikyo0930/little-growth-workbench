@@ -3,7 +3,7 @@
   "scope": "MONTHLY-ONLY（原四科月底测评 80 题最小发布差异；不含独立日课补测页/题库/迁移）",
   "scope_authority": "SUPERVISOR-SCOPE-CORRECTION-20261213 issue#30 comment 7667662145",
   "base_ref": "main",
-  "head": "01c4629baf24fc619831131da446b052c34bc3a9",
+  "head": "ca128ec9fe4c78debb6fea247fa27df606847683",
   "scope_note": "增量清单 = 原月测入口的运行时 import 闭包 ∩ 相对 main 的改动；补测页/日卷题库/日卷与周测兜底/碎片 DDL 全部不在本次发布范围",
   "retired_from_release": [
     "v6/makeup-assessment.html",
@@ -20,8 +20,8 @@
   "incremental_files": [
     {
       "path": "v6/english-monthly-assessment.html",
-      "bytes": 25930,
-      "sha256": "c2300fcdd52023337e791f23f2e6cc8f77366452ae4cbe16e50f9e904c787752"
+      "bytes": 25935,
+      "sha256": "b32e37c308bc9cd19667e77dcfc40c9fea8d56ef0c48485196c153b29047ba3e"
     },
     {
       "path": "v6/family-auto-sync.js",
@@ -35,8 +35,13 @@
     },
     {
       "path": "v6/index.html",
-      "bytes": 1152464,
-      "sha256": "47a8949f24785cf3f1c2dbd446c75eca353761165f3515cf21d050772c135c85"
+      "bytes": 1152466,
+      "sha256": "ea92f7a48eaa3099f036cd1ee03411a462e4c75562567107e1fa555b61a2f838"
+    },
+    {
+      "path": "v6/monthly-30day-lock.mjs",
+      "bytes": 14956,
+      "sha256": "5b2a7b45a0da7cd7ea7cfae85dd394ffd009052b355df11a789c191a779ca08c"
     },
     {
       "path": "v6/monthly-80-gate.mjs",
@@ -55,13 +60,13 @@
     },
     {
       "path": "v6/monthly-assessment-hub.html",
-      "bytes": 21506,
-      "sha256": "d559cf9102a9bc90f7b3a81e2597e26529fbc720d1dc9048a14c0b04d0155bc4"
+      "bytes": 21999,
+      "sha256": "6e6534f9214f62b1c7ee30ed95276efaf856fb67a6077c3245c4852f27864e7a"
     },
     {
       "path": "v6/monthly-assessment.html",
-      "bytes": 16043,
-      "sha256": "0533511956b30b10032bd9785501105b655382286749e5b8b4396f3337560edf"
+      "bytes": 17402,
+      "sha256": "d79184003a43f32abbd2ca48cf600aef4a5acc3a6deb0435d40d94d73c55c5ee"
     },
     {
       "path": "v6/monthly-entry-gate.mjs",
@@ -85,8 +90,8 @@
     },
     {
       "path": "v6/monthly-lock-notice.mjs",
-      "bytes": 10973,
-      "sha256": "8a4bdbe2dc88f7bbccba9bf4c7ec95f33dde366008306cefbb2adb6638cca75c"
+      "bytes": 11255,
+      "sha256": "c2fad1b2f55ba2e78d48324d10ab793981858f0dfe97b05ffe16b989e38511d2"
     },
     {
       "path": "v6/monthly-nav-guard.mjs",
@@ -95,13 +100,18 @@
     },
     {
       "path": "v6/r5/assessment-client.mjs",
-      "bytes": 14997,
-      "sha256": "408bad32c612324ec8f33c3546e5eefd979c8f8651059603c37bd7340cec8f93"
+      "bytes": 15372,
+      "sha256": "c909ecdf5f671b2ea025cc8e6d6b202de7aa43819e4d9586abc131b96b4d1966"
     },
     {
       "path": "v6/r5/assessment-page-rpc.mjs",
-      "bytes": 20791,
-      "sha256": "80762790510e4ec9b9a3ac8908daf546876a005083dc16a03eb74dd674d9ae8e"
+      "bytes": 21598,
+      "sha256": "49de1e2c06a761aaca0ec306c2c3c8e7fdf5ba14e821c1e0457f3e72387faf01"
+    },
+    {
+      "path": "v6/r5/completion-derive.mjs",
+      "bytes": 7466,
+      "sha256": "4f838f4c08bda17b354c712858cfc4fb3137864072580ce23a2dc162e3742a84"
     },
     {
       "path": "v6/r5/fragment-client.mjs",
@@ -160,8 +170,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 9058,
-      "sha256": "e557f5ae9bbb6b0469c6fc88f81fd108d78ca3531e93bd4baae2c72372008fa7"
+      "bytes": 9361,
+      "sha256": "af06cf86eef9919973b2bd74d81dc1cd2f04554d2cba4cb2d555019e2b9542be"
     },
     {
       "path": "v6/v6-family-boot.js",
@@ -180,8 +190,8 @@
     },
     {
       "path": "v6/v6-monthly-hub-entry.mjs",
-      "bytes": 15354,
-      "sha256": "d3459bda90f2ae1893fad2eb1e6b1ded1609688e68ed2fccbee1395864fd1e2c"
+      "bytes": 16396,
+      "sha256": "3efc04fb7b319d73d7920d8a0114ff2ee23b532d424138f880ae57726374457d"
     },
     {
       "path": "v6/weekly-exam.js",
@@ -189,8 +199,8 @@
       "sha256": "4b86d6bce69b83a5848890479f99e1efc39d6ea9ab5bd9e6e4195f105ec514f6"
     }
   ],
-  "incremental_bytes": 1585170,
-  "runtime_closure_count": 69,
+  "incremental_bytes": 1612260,
+  "runtime_closure_count": 71,
   "runtime_closure": [
     "v6/app-icon.svg",
     "v6/assemble-center.html",
@@ -212,6 +222,7 @@
     "v6/index.html",
     "v6/manifest.webmanifest",
     "v6/math-calendar-preview.html",
+    "v6/monthly-30day-lock.mjs",
     "v6/monthly-80-gate.mjs",
     "v6/monthly-assessment-core.js",
     "v6/monthly-assessment-data.js",
@@ -232,6 +243,7 @@
     "v6/r5/attempt-recovery.mjs",
     "v6/r5/attempt-upload-policy.mjs",
     "v6/r5/catalog.mjs",
+    "v6/r5/completion-derive.mjs",
     "v6/r5/config.mjs",
     "v6/r5/fragment-client.mjs",
     "v6/r5/fragment-contract.mjs",
