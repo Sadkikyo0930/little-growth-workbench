@@ -17,6 +17,7 @@
  * 下月（2026-12）课表在 V6 尚未配置：即使闸门放行，本模块也如实说明「课表未配置」，不伪造内容。
  */
 import { evaluatePapers, monthly80Decision, MONTHLY_80_RULE } from './monthly-80-gate.mjs';
+import { thirtyDayLine } from './monthly-30day-lock.mjs';
 
 const C = () => (typeof window !== 'undefined' ? window.V6MonthlyAssessment : null);
 const D = () => (typeof window !== 'undefined' ? window.V6_MONTHLY_DATA : null);
@@ -142,6 +143,9 @@ function mountAssessmentCard() {
 function paintTabState(st) {
   const btn = null;   // 2026-12-14：入口已并入「测评」页，不再有额外导航 tab
   const line = document.getElementById('v6MonthlyEntryStatus');
+  // `7694467436` A 段：30/30 门槛的三个人话提示（进度 X/30、还差 Y 天；第 30 天未完/已完成次日开）。
+  // 只影响**这一行文案**，不参与 monthlyGateStatus 的放行判定（可点与否仍由 guard / 80% 判定决定）。
+  const thirty = thirtyDayLine({ subjectName: '四科' });
   const reason = (st && st.ok === false) ? (st.reason || 'CORE_MISSING')
     : (st && st.decision && !st.decision.allowed ? st.decision.reason : 'ALLOWED');
   const label = (!st || st.ok === false)
@@ -161,7 +165,18 @@ function paintTabState(st) {
   }
   if (line) {
     line.setAttribute('data-v6-monthly-state', reason);
-    line.textContent = '📝 四科月末测评中心 · ' + label;
+    if (thirty && thirty.allowed !== true) {
+      // 30/30 门槛说明优先于「课程未完成」的笼统措辞；原因写进 title，正文保持一行可读。
+      line.setAttribute('data-v6-monthly-sub-reason', thirty.code);
+      line.setAttribute('data-v6-monthly-source', thirty.source || 'unknown');
+      line.title = thirty.reason || '';
+      line.textContent = '📝 四科月末测评中心 · ' + thirty.title;
+    } else {
+      line.removeAttribute('data-v6-monthly-sub-reason');
+      line.removeAttribute('data-v6-monthly-source');
+      line.removeAttribute('title');
+      line.textContent = '📝 四科月末测评中心 · ' + label;
+    }
   }
 }
 
@@ -232,6 +247,7 @@ async function boot() {
       familyPresent: !!fid(), timeout: !!identity.timeout, error: identity.error || null,
       code: (st && st.reason) || null },
     mounted: !!mounted, cardMounted: !!card,
+    thirtyDay: thirtyDayLine({ subjectName: '四科' }),
     entryMode: 'assessment-inline-card', fixedNodes: document.querySelectorAll('#v6MonthlyHubEntry').length,
     blocked: target ? undefined : null };
   if (target) {
