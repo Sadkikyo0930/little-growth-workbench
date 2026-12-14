@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261214-v6-monthly-ux-entry';
+const VERSION='20261214-v6-monthly-30day-lock';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -17,7 +17,7 @@ const CORE_FILES=[
 './monthly-assessment-data.js','./november-subject-schedule.js','./v6-monthly-hub-entry.mjs','./monthly-80-gate.mjs',
 /* 2026-12-14（`7683883662` / `7683947141` / `7683950865`）：月测入口移到「测评」页 + 锁定原因解释层。
    两者必须与 index.html / hub 的 ?v= 同步升版并进预缓存，否则已装设备跑旧入口或点了仍无解释。 */
-'./monthly-lock-notice.mjs',
+'./monthly-lock-notice.mjs','./monthly-30day-lock.mjs',
 /* 三科朗读（7606070744 授权增量）：语音桥 + 朗读模块必须在首屏缓存内，否则离线时按钮点了没声。 */
 './v6-voice.js','./v6-monthly-audio.js',
 /* PLAN-A 7608613057：身份入口 + 月测同步适配器 + 补测真实题库（此前漏打包导致 404）。 */
@@ -38,6 +38,8 @@ const CORE_FILES=[
 './r5/fragment-contract.mjs','./r5/fragment-reward.mjs','./r5/member-fragments.mjs','./r5/reward-hook.mjs','./r5/weekly-goal.mjs',
 /* 成绩上传策略与本机补救：必须和 family-auto-sync.js 一起更新，不能落后一个版本。 */
 './r5/attempt-upload-policy.mjs','./r5/attempt-recovery.mjs','./r5/sync-health.mjs',
+/* 完成态派生计划（设备通道调用既有 /child/complete-course 前的纯计算）：必须随桥接器一起更新。 */
+'./r5/completion-derive.mjs',
 './assets/cars/frag_common_01-thumb.png','./assets/cars/frag_rare_01-thumb.png'
 ];
 self.addEventListener('install',event=>{
@@ -127,6 +129,8 @@ self.addEventListener('fetch',event=>{
  // 导航本身（mode==='navigate'）已走 network-first，这里补的是被页面 import/引用的模块与 JSON。
  const freshMonthly = url.pathname.endsWith('/monthly-80-gate.mjs')
    || url.pathname.endsWith('/v6-monthly-hub-entry.mjs')
+   || url.pathname.endsWith('/monthly-lock-notice.mjs')
+   || url.pathname.endsWith('/monthly-30day-lock.mjs')
    || url.pathname.endsWith('/monthly-assessment-core.js')
    || url.pathname.endsWith('/monthly-assessment-data.js')
    || url.pathname.endsWith('/november-subject-schedule.js')

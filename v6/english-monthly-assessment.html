@@ -174,7 +174,7 @@ $('retry').onclick=()=>{index=0;answers=[];view('welcome')};
 (function(){const rec=enReadPending();if(!rec)return;const c=$('pendingCard');if(c)c.classList.remove('hidden');const n=$('pendingNote');if(n)n.textContent='上次的英语月测成绩还没上传到云端（本机已保留原始作答，提交时间 '+String(rec.at||'').slice(0,16).replace('T',' ')+'）。点下面按钮直接重试提交，不需要重答整卷。';enShowReupload(true)})();
 })();
 </script><script src="./r5/release-flags.js"></script><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./course-attempt.js?v=20261127-four-score-v1"></script>
-<script type="module" src="./r5/assessment-page-rpc.mjs?v=20261213-session-closure"></script>
+<script type="module" src="./r5/assessment-page-rpc.mjs?v=20261214-learning-cycle-round"></script>
 <script type="module">
 // REVIEW-M 7513762717（2026-12-08T10:18:20Z）：英语原卷「直接 URL 锁定」。
 // 本页与语/数/科用同一个 paperEntryDecision，不再有任何科目特例旁路：

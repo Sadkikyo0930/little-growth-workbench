@@ -1,0 +1,76 @@
+{
+ "task": "AGO-WB-REAL-002 / LEARNING-CYCLE-ROUND-UX",
+ "instruction": "7696149446",
+ "ack": "7696427759",
+ "startedAt": "2026-12-14T11:14:10.298Z",
+ "finishedAt": "2026-12-14T11:14:17.074Z",
+ "today": "2026-12-14",
+ "browser": "Chromium (real, headless) · iPhone viewport 390x844",
+ "total": 6,
+ "passed": 6,
+ "checks": [
+  {
+   "id": "V1",
+   "name": "无服务端回执：页面仍锁定（不放行），但文案说「第 30 天当天课程 → 次日」，不再要求「月末测评日」",
+   "pass": true,
+   "detail": {
+    "title": "数学月末测评 · 已锁定",
+    "mode": "未登录家长账号：请先在 V6 首页「家庭同步」登录，再进入月测。",
+    "questionCards": 0,
+    "lockedHint": "月测尚未解锁（COURSE_NOT_COMPLETE）。四科课程尚未全部完成，月测未解锁；请继续学习，完成第 30 天当天课程后次日开放（不再要求赶在某个日历月末日）。"
+   }
+  },
+  {
+   "id": "V2",
+   "name": "回执 PAPER_NOT_PUBLISHED：显示「本轮 30 天测评卷尚未准备」，且不出现日历月措辞",
+   "pass": true,
+   "detail": {
+    "title": "数学月末测评 · 已锁定",
+    "mode": "未登录家长账号：请先在 V6 首页「家庭同步」登录，再进入月测。",
+    "questionCards": 0,
+    "lockedHint": "月测尚未解锁（PAPER_NOT_PUBLISHED）。本轮 30 天测评卷尚未准备（这一轮还没有发布对应试卷），不是课程没学完。"
+   }
+  },
+  {
+   "id": "V3",
+   "name": "回执 PROGRESS_NOT_30：显示「学习第 18/30 天」（生产真值 18/30）",
+   "pass": true,
+   "detail": {
+    "title": "数学月末测评 · 已锁定",
+    "mode": "未登录家长账号：请先在 V6 首页「家庭同步」登录，再进入月测。",
+    "questionCards": 0,
+    "lockedHint": "月测尚未解锁（PROGRESS_NOT_30）。学习第 18/30 天；完成第 30 天当天课程后次日开放。"
+   }
+  },
+  {
+   "id": "V3b",
+   "name": "回执 DAY30_DONE_UNLOCK_NEXT_DAY：写明「次日开放」与准确日期（不提前放行）",
+   "pass": true,
+   "detail": {
+    "title": "数学月末测评 · 已锁定",
+    "mode": "未登录家长账号：请先在 V6 首页「家庭同步」登录，再进入月测。",
+    "questionCards": 0,
+    "lockedHint": "月测尚未解锁（DAY30_DONE_UNLOCK_NEXT_DAY）。第 30 天课程已完成，按规则次日开放四科月测（2026-12-14）。"
+   }
+  },
+  {
+   "id": "V4",
+   "name": "★回执 qualified=true（今天 2026-12-14 不是月末日）：页面解锁并渲染 20 题 —— 日历月份不再决定能否开考",
+   "pass": true,
+   "detail": {
+    "title": "数学月末测评 · 20题 / 100分",
+    "mode": "未登录家长账号：请先在 V6 首页「家庭同步」登录，再进入月测。",
+    "questionCards": 20,
+    "lockedHint": "课程日 11-02 · 第1课 · 20以内加法摸底1. 8 + 7 = ?🔊A．14🔊B．15🔊C．16🔊课程日 11-03 · 第2课 · 凑十法入门2. 计算 9 + 6 时，先把 6 分成哪两个数来凑十？🔊A．1 和 5🔊B．2 和 4🔊C．3 和 3🔊课程日 11-03 · 第2课 · 十格填满103. 十格板已经放了 8 个，再放几个正好填满 10？🔊A．1🔊B．2🔊C．3🔊课程日 11-05 · 第"
+   }
+  },
+  {
+   "id": "V5",
+   "name": "四页全程零脚本错误（页面级异常会让「能开」变成假象）",
+   "pass": true,
+   "detail": {
+    "errors": []
+   }
+  }
+ ]
+}

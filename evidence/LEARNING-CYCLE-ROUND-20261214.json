@@ -1,0 +1,384 @@
+{
+ "task": "AGO-WB-REAL-002 / LEARNING-CYCLE-ROUND",
+ "instruction": "7696149446",
+ "ack": "7696427759",
+ "startedAt": "2026-12-14T11:09:10.121Z",
+ "finishedAt": "2026-12-14T11:09:11.522Z",
+ "engine": "PGlite (isolated, no production connection)",
+ "sql": {
+  "fix": "db/candidates/20261214_r5_learning_cycle_round.sql",
+  "rollback": "db/candidates/20261214_r5_learning_cycle_round_rollback.sql"
+ },
+ "sha256": {
+  "fix": "55489de5686544f715c7404a5ccbde69c595dae229fb692091ef116bb6fb8443",
+  "rollback": "1773a20afce85c0bca7a40d2a8e2f4af319e12b4a1084c5f910d85f1f2fa84e0"
+ },
+ "total": 32,
+ "passed": 32,
+ "checks": [
+  {
+   "id": "A1",
+   "name": "候选只做函数重定义/新增：零 DROP/DELETE/UPDATE/ALTER/CREATE TABLE/TRUNCATE；唯一的 INSERT 是交卷写成绩",
+   "pass": true,
+   "detail": {
+    "bad": false,
+    "defined": [
+     "r5_assessment_rounds",
+     "r5_assessment_round_papers",
+     "r5_assessment_paper_round",
+     "r5_month_course_qualification",
+     "r5_child_assessment_best",
+     "r5_child_record_assessment"
+    ],
+    "inserts": [
+     "public.growth_learning_records"
+    ]
+   }
+  },
+  {
+   "id": "A2",
+   "name": "前滚可执行（PGlite 真引擎）：6 个函数全部创建成功，含 3 个新增只读解析函数",
+   "pass": true,
+   "detail": {
+    "error": null
+   }
+  },
+  {
+   "id": "A3",
+   "name": "SECURITY DEFINER + 只给 service_role（ACL 不含 anon/authenticated/PUBLIC）；签名与现网一致",
+   "pass": true,
+   "detail": {
+    "acl": [
+     {
+      "args": "",
+      "acl": "{postgres=X/postgres}"
+     },
+     {
+      "args": "p_family text, p_device text, p_paper text, p_subject text, p_kind text, p_source_day integer, p_answers jsonb",
+      "acl": "{postgres=X/postgres}"
+     },
+     {
+      "args": "p_family text, p_month text, p_subject text",
+      "acl": "{postgres=X/postgres}"
+     }
+    ]
+   }
+  },
+  {
+   "id": "B1",
+   "name": "已发布卷派生为「第 1 轮 30 天学习测评」：四科齐、每科 20 题、gate_day=30、published=true",
+   "pass": true,
+   "detail": {
+    "round": 1,
+    "papers": {
+     "cn": "month-2026-11",
+     "en": "month-2026-11",
+     "ma": "month-2026-11",
+     "sc": "month-2026-11"
+    },
+    "gate_day": 30,
+    "published": true,
+    "paper_label": "2026-11",
+    "round_label": "第1轮30天学习测评",
+    "published_at": "2026-12-14T08:16:04",
+    "subject_count": 4,
+    "item_count_max": 20,
+    "item_count_min": 20
+   }
+  },
+  {
+   "id": "B2",
+   "name": "卷/轮互认：'round-1' 与旧标签 'month-2026-11' 解析到同一轮同一套卷（旧标签不作废、不判过期）",
+   "pass": true,
+   "detail": {
+    "r1": {
+     "cn": "month-2026-11",
+     "en": "month-2026-11",
+     "ma": "month-2026-11",
+     "sc": "month-2026-11"
+    },
+    "legacy": {
+     "cn": "month-2026-11",
+     "en": "month-2026-11",
+     "ma": "month-2026-11",
+     "sc": "month-2026-11"
+    }
+   }
+  },
+  {
+   "id": "B3",
+   "name": "不存在的轮次/非法写法一律 NULL（fail-closed，不猜卷）：round-9 / 'month-2030-01' / '' / 'abc'",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "id": "C1",
+   "name": "第 18/30 天（生产真值）：不开，PROGRESS_NOT_30、remaining_days=12、policy=LEARNING_CYCLE_GATE_V1",
+   "pass": true,
+   "detail": {
+    "q": false,
+    "sub": "PROGRESS_NOT_30",
+    "prog": 18,
+    "policy": "LEARNING_CYCLE_GATE_V1"
+   }
+  },
+  {
+   "id": "C2",
+   "name": "旧标签入参与 round-1 结果一致（同一套卷，不因标签是 2026-11 就变成「历史月」）",
+   "pass": true,
+   "detail": {
+    "legacy_sub": "PROGRESS_NOT_30",
+    "legacy_round": 1
+   }
+  },
+  {
+   "id": "C3",
+   "name": "进度 30/30 但第 30 天无真实完成 → DAY30_NOT_COMPLETED，且列出当天应学科目与缺口",
+   "pass": true,
+   "detail": {
+    "sub": "DAY30_NOT_COMPLETED",
+    "need": [
+     "数学",
+     "语文"
+    ],
+    "missing": [
+     "数学",
+     "语文"
+    ]
+   }
+  },
+  {
+   "id": "C4",
+   "name": "第 30 天只完成语文（1/2 科）→ 仍不开；已完成科目如实回显",
+   "pass": true,
+   "detail": {
+    "have": [
+     "语文"
+    ],
+    "missing": [
+     "数学"
+    ]
+   }
+  },
+  {
+   "id": "C5",
+   "name": "第 30 天两科当天全部真实完成 → 当天仍不开（次日开放），unlock_on=明天",
+   "pass": true,
+   "detail": {
+    "sub": "DAY30_DONE_UNLOCK_NEXT_DAY",
+    "unlock": "2026-12-15",
+    "done": "2026-12-14"
+   }
+  },
+  {
+   "id": "C6",
+   "name": "第 30 天完成于昨天 → 今天四科全开（qualified=true，four_subjects_open=true，无任何月份判定）",
+   "pass": true,
+   "detail": {
+    "cn": true,
+    "ma": true,
+    "en": true,
+    "sc": true
+   }
+  },
+  {
+   "id": "C7",
+   "name": "★裁决核心：试卷旧标签 2026-11 而当前是 2026-12 —— 不出现 HISTORY_MONTH_CLOSED / FUTURE_MONTH / PLAN_MISSING，正常放行",
+   "pass": true,
+   "detail": {
+    "server_month": "2026-12",
+    "paper_label": "2026-11",
+    "reason": "PROGRAM_30DAY_COMPLETE"
+   }
+  },
+  {
+   "id": "C8",
+   "name": "科目别名仍等价：中文入参与代码入参结果相同（subject_input 不同，判定相同）",
+   "pass": true,
+   "detail": {
+    "subject": "cn",
+    "input": "语文"
+   }
+  },
+  {
+   "id": "D1",
+   "name": "round-1 交卷：服务端判分 20/20、passed=true、成绩归属实际卷 month-2026-11、记录带 round=1",
+   "pass": true,
+   "detail": {
+    "status": "RECORDED",
+    "correct": 20,
+    "month": "2026-11",
+    "round": 1
+   }
+  },
+  {
+   "id": "D2",
+   "name": "同分重放幂等：ALREADY_RECORDED 且零写（不产生第二行）",
+   "pass": true,
+   "detail": {
+    "status": "ALREADY_RECORDED",
+    "id": "v6-assess-monthly-synthetic-cycle-family-A-2026-11-ma-20of20"
+   }
+  },
+  {
+   "id": "D3",
+   "name": "旧标签交卷落到同一套卷：与 round-1 同一 record_id（不会分裂成两份成绩）",
+   "pass": true,
+   "detail": {
+    "id": "v6-assess-monthly-synthetic-cycle-family-A-2026-11-ma-20of20",
+    "status": "ALREADY_RECORDED"
+   }
+  },
+  {
+   "id": "D4",
+   "name": "80% 线不变：16/20 = 80% 判达标（passed=true，score=80）",
+   "pass": true,
+   "detail": {
+    "correct": 16,
+    "passed": true,
+    "score": 80
+   }
+  },
+  {
+   "id": "D5",
+   "name": "80% 线不变：15/20 = 75% 判未达标（passed=false，仍入库留痕）",
+   "pass": true,
+   "detail": {
+    "correct": 15,
+    "passed": false
+   }
+  },
+  {
+   "id": "D6",
+   "name": "低分不覆盖更高分：20/20 已有，交 15/20 后 best_score 仍是 100",
+   "pass": true,
+   "detail": {
+    "best": 100,
+    "this_score": 75
+   }
+  },
+  {
+   "id": "D7",
+   "name": "读路径也接受 round-1：读回同一套卷的最佳成绩（best=100，attempts≥1）",
+   "pass": true,
+   "detail": {
+    "status": "OK",
+    "month": "2026-11",
+    "best": 100
+   }
+  },
+  {
+   "id": "D8",
+   "name": "第 2 轮卷未发布 → PAPER_NOT_PUBLISHED（不是「月份不对」，零写入）",
+   "pass": true,
+   "detail": {
+    "status": "PAPER_NOT_PUBLISHED"
+   }
+  },
+  {
+   "id": "D9",
+   "name": "非月测命名空间（周测/日卷 id）仍拒：BAD_PAPER + 明确列出允许写法",
+   "pass": true,
+   "detail": {
+    "status": "BAD_PAPER",
+    "reason": "not_assessment_paper_id"
+   }
+  },
+  {
+   "id": "D10",
+   "name": "跨家庭隔离不变：非本家庭成员交卷被判 FORBIDDEN_FAMILY（零写入）",
+   "pass": true,
+   "detail": {
+    "status": "FORBIDDEN_FAMILY"
+   }
+  },
+  {
+   "id": "D11",
+   "name": "补测仍不在本发布：kind=makeup 一律 KIND_NOT_IN_THIS_RELEASE（零写入）",
+   "pass": true,
+   "detail": {
+    "status": "KIND_NOT_IN_THIS_RELEASE"
+   }
+  },
+  {
+   "id": "D12",
+   "name": "无真实作答证据 → EVIDENCE_MISSING（不补造、不按 0 分记）；该家资格本身是放行的",
+   "pass": true,
+   "detail": {
+    "qual": true,
+    "status": "EVIDENCE_MISSING"
+   }
+  },
+  {
+   "id": "E1",
+   "name": "后发布的卷自动成为第 2 轮（按发布先后编号，不靠日历）：round=2、gate_day=60、published=false（只发了两科）",
+   "pass": true,
+   "detail": {
+    "rounds": [
+     {
+      "r": 1,
+      "n": 4,
+      "p": true
+     },
+     {
+      "r": 2,
+      "n": 2,
+      "p": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "E2",
+   "name": "第 2 轮没有英语卷 → PAPER_SUBJECT_MISSING（如实说缺这一科，不当成资格不通过）",
+   "pass": true,
+   "detail": {
+    "reason": "PAPER_SUBJECT_MISSING"
+   }
+  },
+  {
+   "id": "E3",
+   "name": "第 2 轮有卷但进度只到 30/60 → PROGRESS_NOT_30、remaining_days=30（不猜、不放行）",
+   "pass": true,
+   "detail": {
+    "prog": 30,
+    "gate": 60,
+    "remain": 30
+   }
+  },
+  {
+   "id": "E4",
+   "name": "第 2 轮交卷被资格挡住：MONTH_NOT_QUALIFIED + sub_reason=PROGRESS_NOT_30，零写入",
+   "pass": true,
+   "detail": {
+    "status": "MONTH_NOT_QUALIFIED",
+    "sub": "PROGRESS_NOT_30"
+   }
+  },
+  {
+   "id": "F1",
+   "name": "回退后 3 个函数逐字回到生产现网原文（md5(pg_get_functiondef) 与基线全部相等）",
+   "pass": true,
+   "detail": {
+    "base": {
+     "r5_month_course_qualification": "a5853b1108c40ae662f421b3ca4fd565",
+     "r5_child_record_assessment": "f0efcb5c07760cb13f1565569ce61a48",
+     "r5_child_assessment_best": "a0c93feaf1e76dbefa5df154eef9d285"
+    },
+    "after": {
+     "r5_month_course_qualification": "a5853b1108c40ae662f421b3ca4fd565",
+     "r5_child_record_assessment": "f0efcb5c07760cb13f1565569ce61a48",
+     "r5_child_assessment_best": "a0c93feaf1e76dbefa5df154eef9d285"
+    }
+   }
+  },
+  {
+   "id": "F2",
+   "name": "回退删除 3 个新增解析函数（生产原本不存在），且不动成绩/题卷数据",
+   "pass": true,
+   "detail": {
+    "papers": 6
+   }
+  }
+ ]
+}
