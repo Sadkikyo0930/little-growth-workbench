@@ -95,59 +95,52 @@ async function restoreBestBeforeGate(familyId) {
   }
 }
 
-/* ---------------- 1) 入口：底部导航 tab + 成长中心文档流卡片（均非浮动） ---------------- */
-function mountNavTab() {
-  const nav = document.querySelector('nav.tabs');
-  if (!nav) return null;
-  const exist = nav.querySelector('[data-v6-nav="monthly"]');
-  if (exist) return { nav, btn: exist };
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.dataset.tab = 'monthly';
-  btn.setAttribute('data-v6-nav', 'monthly');
-  btn.textContent = '📝 月末';
-  btn.title = '四科月末测评中心';
-  // 只挂自己的点击：不进入 index.html 的 openScreen 分支（该分支只认 home/assessment/growth）。
-  btn.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    window.location.href = './monthly-assessment-hub.html';
-  });
-  nav.append(btn);
-  return { nav, btn };
-}
-
-/**
- * 成长中心文档流卡片：复用页面既有内联横幅配色（#eaf7ff / #9bd5f1 / #1c5b8b / 13px 圆角），
- * 位置在插画版式下方、导出按钮上方，随页面滚动，**不 fixed、不遮插画**。
- * 说明：首页/成长中心处于 body.art-mode 时 CSS 会隐藏 nav.tabs（插画自带 3 个 image-tab），
- * 所以只加 tab 在真机上看不见；卡片才是这两屏上真实可见、可点的入口。
+/* ---------------- 1) 入口：底部导航「测评」页内的月测卡片（2026-12-14 老板真机反馈） ----------------
+ * SUPERVISOR-OWNER-MONTHLY-TAB-20261214 `7683883662`：
+ *   「四科月测入口错误地放在成长中心底部，应放在底部导航『测评』页，与周测同页、清晰区分周测/月底测评。
+ *     月测入口从成长中心移至测评页，取消重复的独立英语月末入口…成长中心保持学习统计、成绩导出与备份恢复。」
+ * 因此：
+ *   · 不再往 nav.tabs 塞第 4 个 tab（那是第三个重复入口）；
+ *   · 卡片改挂 #assessment（测评屏）顶部，紧邻周测/知识岛区域，随页面滚动、不 fixed；
+ *   · 卡片文案把「周测（周日 · 每科 6 题）」与「月底测评（月末 · 每科 20 题 · 各 ≥80%）」写清楚。
+ * 不放宽任何闸门：卡片只是导航入口，是否可点仍由 hub/guard 的真实身份与课程完成判定决定。
  */
-function mountGrowthCard() {
-  if (document.getElementById('v6MonthlyEntryCard')) return document.getElementById('v6MonthlyEntryCard');
-  const anchor = document.getElementById('englishMonthlyGrowth');
-  const sec = document.getElementById('growth');
-  if (!anchor || !sec) return null;
+function mountAssessmentCard() {
+  const exist = document.getElementById('v6MonthlyEntryCard');
+  if (exist) return exist;
+  const sec = document.getElementById('assessment');
+  if (!sec) return null;
+  // 必须挂在 .main **之外**：#assessment.clean-art-ready > .main{display:none} 是既有规则，
+  // 挂进去等于在真机上看不见（本轮实测 getBoundingClientRect 高度 0）。
+  const anchor = null;
   const card = document.createElement('div');
   card.id = 'v6MonthlyEntryCard';
-  card.style.cssText = 'margin:10px 15px 0;padding:11px;background:#eaf7ff;border:2px solid #9bd5f1;'
-    + 'border-radius:13px;color:#1c5b8b;font-weight:800;text-align:center;line-height:1.55';
+  card.style.cssText = 'margin:12px;padding:12px 13px;background:#eaf7ff;border:2px solid #9bd5f1;'
+    + 'border-radius:14px;color:#1c5b8b;font-weight:800;line-height:1.6';
+  const title = document.createElement('div');
+  title.style.cssText = 'font-size:15px';
+  title.textContent = '📝 月底测评（四科 · 与周测分开）';
+  const diff = document.createElement('div');
+  diff.style.cssText = 'font-size:12.5px;font-weight:600;color:#3f6d8b;margin:3px 0 2px';
+  diff.textContent = '周测：每周日四科各 6 题；月底测评：月末四科各 20 题，四科各需 ≥80% 才进下月。';
   const line = document.createElement('div');
   line.id = 'v6MonthlyEntryStatus';
-  line.textContent = '四科月末测评中心 · 状态读取中…';
+  line.textContent = '状态读取中…';
+  line.style.cssText = 'font-size:13.5px';
   const go = document.createElement('a');
   go.id = 'v6MonthlyEntryLink';
   go.href = './monthly-assessment-hub.html';
-  go.setAttribute('data-v6-entry', 'monthly-hub');
+  go.setAttribute('data-v6-entry', 'monthly-hub-in-assessment');
   go.style.cssText = 'display:inline-block;margin-top:7px;padding:10px 16px;border-radius:12px;'
     + 'border:1px solid #52b4dc;background:#fff;color:#154a82;font-weight:800;text-decoration:none';
   go.textContent = '进入四科月末测评中心 →';
-  card.append(line, go);
-  anchor.insertAdjacentElement('afterend', card);
+  card.append(title, diff, line, go);
+  sec.insertBefore(card, sec.firstChild);
   return card;
 }
 
 function paintTabState(st) {
-  const btn = document.querySelector('nav.tabs [data-v6-nav="monthly"]');
+  const btn = null;   // 2026-12-14：入口已并入「测评」页，不再有额外导航 tab
   const line = document.getElementById('v6MonthlyEntryStatus');
   const reason = (st && st.ok === false) ? (st.reason || 'CORE_MISSING')
     : (st && st.decision && !st.decision.allowed ? st.decision.reason : 'ALLOWED');
@@ -229,8 +222,8 @@ async function boot() {
   const bestRestore = await restoreBestBeforeGate(fid());
   const params = new URLSearchParams(location.search);
   const target = params.get('nextMonth');
-  const mounted = mountNavTab();
-  const card = mountGrowthCard();
+  const mounted = null;                 // 不再有底部导航第 4 个 tab
+  const card = mountAssessmentCard();   // 入口卡片：测评屏顶部
   const st = monthlyGateStatus();
   paintTabState(st);
   window.__V6_M80_ENTRY__ = { api: 'monthly-80-entry-v2', target: target || null, status: st,
@@ -239,7 +232,7 @@ async function boot() {
       familyPresent: !!fid(), timeout: !!identity.timeout, error: identity.error || null,
       code: (st && st.reason) || null },
     mounted: !!mounted, cardMounted: !!card,
-    entryMode: 'bottom-nav-tab+growth-inline-card', fixedNodes: document.querySelectorAll('#v6MonthlyHubEntry').length,
+    entryMode: 'assessment-inline-card', fixedNodes: document.querySelectorAll('#v6MonthlyHubEntry').length,
     blocked: target ? undefined : null };
   if (target) {
     // 只允许「配置月份的下一月」；其他月份直接拒绝，不猜。
@@ -264,4 +257,4 @@ if (typeof document !== 'undefined') {
   else start();
 }
 
-export const ENTRY_API = 'v6-monthly-hub-entry-v1';
+export const ENTRY_API = 'v6-monthly-hub-entry-v2';

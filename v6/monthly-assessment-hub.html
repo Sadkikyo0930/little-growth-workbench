@@ -17,7 +17,7 @@ const grid=$('papers');
 ['cn','ma','en','sc'].forEach(id=>{const s=D.subjects[id],card=document.createElement('div');card.className='card';
 const h=document.createElement('h3');h.textContent=s.name;card.append(h);
 const meta=document.createElement('p');meta.className='muted';meta.textContent=s.status==='EXISTING_V6_PAPER'?'沿用 V6 现有 20 题英语月测':'按 11 月真实课程新创作 20 题 / 100 分';card.append(meta);
-const a=document.createElement('a');a.className='primary';a.href=s.paper||('./monthly-assessment.html?subject='+id);a.textContent='开始 / 查看月测';a.setAttribute('data-v6-nav','monthly');a.disabled=true;card.append(a);
+const badge=document.createElement('div');badge.setAttribute('data-v6-card-badge','1');badge.style.cssText='font-size:12.5px;font-weight:800;margin:2px 0 6px';badge.textContent='读取中…';const note=document.createElement('div');note.setAttribute('data-v6-card-note','1');note.style.cssText='font-size:12.5px;font-weight:600;color:#4a6b7f;line-height:1.55;margin:6px 0 0';note.textContent='';const a=document.createElement('a');a.className='primary';a.href=s.paper||('./monthly-assessment.html?subject='+id);a.setAttribute('data-v6-subject',id);a.textContent='开始 / 查看月测';a.setAttribute('data-v6-nav','monthly');a.disabled=true;card.append(badge,a,note);
 grid.append(card)});
 // RESUME-09-D / P0-2: 逐日真实课程覆盖与缺题清单（补齐后展示）
 const CV=window.V6_REAL_COVERAGE;
@@ -55,12 +55,22 @@ import * as V6Flow from './monthly-flow-browser.mjs';
 import { installWiring } from './monthly-flow-wiring.mjs';
 import { renderHubAfterInit, installRenderGate } from './monthly-flow-render.mjs';
 import { installNavGuard } from './monthly-nav-guard.mjs';
+import { installLockNotice, paintCard, explainLock } from './monthly-lock-notice.mjs';
 import { evaluatePapers, monthly80Decision, retestEntry, MONTHLY_80_RULE } from './monthly-80-gate.mjs';
 import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
 import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
 window.V6MonthlyFlow = V6Flow;
 // REVIEW-J: 逐链接键鼠导航闸门——a.disabled 非原生、pointer-events 不防键盘、release≠业务解锁。
 // 捕获期 click/keydown 双通道拦截，按真实 init 的 mode/lock/enterNextMonthAllowed 逐链接授权。
+// 2026-12-14 `7683947141`/`7683950865`：拦截那一刻要把原因说出来，不能再静默 preventDefault。
+// 注册顺序很重要：本监听先注册，才能看到随后被 guard 拦下的事件。它不改变任何放行判定。
+installLockNotice({ doc: document, getState: (el) => {
+  const st = window.__V6_MONTHLY_HUB_STATE__;
+  if (!st) return null;
+  const subj = el && el.getAttribute && el.getAttribute('data-v6-subject');
+  if (subj && st.cards && st.cards[subj]) return st.cards[subj];
+  return st.fallback || null;
+}});
 const navGuard = installNavGuard({ doc: document });
 const C = window.V6MonthlyAssessment, D = window.V6_MONTHLY_DATA, S = window.V6_NOV_SCHEDULE;
 // PLAN-A 7608613057: identity from the real parent session (isolated runs inject an equivalent resolver).
@@ -231,7 +241,24 @@ renderHubAfterInit({ doc: document, wiring, initPromise: wiring.hubInit,
 }).then(r => {
   wiring.renderResult = r;
   // MONTHLY-80（7571170481）：四科分别 ≥80% 才进下月；只读真实 core 成绩，不写任何记录。
-  try { renderMonthly80({ locked: !!(r && r.locked) }); } catch (e) { /* 渲染失败不改锁态，由闸门兜底 */ }
+  let m80 = null;
+  try { m80 = renderMonthly80({ locked: !!(r && r.locked) }); } catch (e) { /* 渲染失败不改锁态，由闸门兜底 */ }
+  /* 2026-12-14：只补「说明」——每科卡片写明可进入/为什么锁定 + 下一步。
+   * 放行判定仍由 navGuard 与上面 renderMonthly80 的真实结果决定（本段一行规则都不改）。 */
+  try {
+    const papers = (m80 && m80.papers) || { subjects: {} };
+    const cards = {};
+    ['cn', 'ma', 'en', 'sc'].forEach((id) => {
+      const st = explainLock({ fam, init: r, paper: papers.subjects && papers.subjects[id],
+        subjectName: (D && D.subjects && D.subjects[id] && D.subjects[id].name) || id });
+      cards[id] = st;
+      const el = document.querySelector('.card a[data-v6-subject="' + id + '"]');
+      const card = el ? el.closest('.card') : null;
+      paintCard(card, st);
+    });
+    window.__V6_MONTHLY_HUB_STATE__ = { cards, fallback: explainLock({ fam, init: r, subjectName: '四科' }),
+      action: 'monthly-entry-explain', famCode: (fam && fam.code) || null, initReason: (r && r.reason) || null };
+  } catch (e) { window.__V6_MONTHLY_HUB_STATE__ = { cards: {}, fallback: null, error: String(e && e.message || e) }; }
   // REVIEW-J: 渲染成功后，按 renderHubAfterInit 暴露的真实 init 授权上下文逐链接授权
   // （成功渲染不等于全部业务解锁）。失败/无家庭时 authorize(fail) 令所有链接捕获期拦截，键盘亦无法绕过。
   navGuard.authorize(r && r.locked ? { ok: false, reason: r.reason || 'INIT_FAILED' }

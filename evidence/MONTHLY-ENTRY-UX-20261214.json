@@ -1,0 +1,142 @@
+{
+  "api": "monthly-entry-ux-browser",
+  "instruction_comment_ids": [
+    "7683883662",
+    "7683947141",
+    "7683950865"
+  ],
+  "started_at": "2026-12-14T01:18:43.184Z",
+  "finished_at": "2026-12-14T01:19:22.208Z",
+  "engine": "真实 Chromium（Playwright headless）+ 本地静态服务 127.0.0.1:8791",
+  "executed_in_production": false,
+  "production_writes": 0,
+  "hashes": {
+    "entry": "e6c89201e2e3d6ecc7f90d0e834681877422db8955543bc9f8a08942d325af06",
+    "lock": "8a4bdbe2dc88f7bbccba9bf4c7ec95f33dde366008306cefbb2adb6638cca75c",
+    "hub": "1ce6135301465546459cce5f3bac2308b550f8dd0519dbfbb6417f097f625eee",
+    "sw": "e5aa042822e446adab2c1ce05a36e096b70152effe15b4ffa4b9b7eb100b52b4"
+  },
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "T1",
+      "name": "成长中心不再承载月测入口：无 #v6MonthlyEntryCard、无独立英语月末横幅（其他内容未动）",
+      "pass": true,
+      "detail": {
+        "cardInGrowth": false,
+        "englishBanner": false
+      }
+    },
+    {
+      "id": "T2a",
+      "name": "底部导航仍是 3 个 tab（首页/测评/成长中心），没有多出来的「月末」tab",
+      "pass": true,
+      "detail": {
+        "tabs": [
+          "🏠 首页",
+          "🔒 测评",
+          "🌱 成长中心"
+        ],
+        "monthlyTab": false
+      }
+    },
+    {
+      "id": "T2b",
+      "name": "既有「学习日不开测评」闸门未被改动：非周日/月末点击测评仍弹原提示、不进入测评屏",
+      "pass": true,
+      "detail": {
+        "noticeShown": true,
+        "text": "🔒 今天是学习日，测评在周日或月末开放。知道了"
+      }
+    },
+    {
+      "id": "T2c",
+      "name": "月测卡片就挂在「测评」屏内、测评屏打开时可见可点，文案同时写明周测与月底测评",
+      "pass": true,
+      "detail": {
+        "active": true,
+        "inAssessment": true,
+        "text": "📝 月底测评（四科 · 与周测分开）周测：每周日四科各 6 题；月底测评：月末四科各 20 题，四科各需 ≥80% 才进下月。📝 四科月末测评中心 · 未识别家庭身份：月测成绩不读取、不放行下月进入四科月末测评中心 →",
+        "href": "./monthly-assessment-hub.html",
+        "visible": true
+      }
+    },
+    {
+      "id": "T3",
+      "name": "四科卡片逐张写明「🔒 已锁定」+ 具体原因（未识别家庭身份），不再只是看起来能点",
+      "pass": true,
+      "detail": {
+        "cards": [
+          {
+            "subject": "cn",
+            "badge": "🔒 已锁定",
+            "note": "未识别家庭身份 · 语文月测已锁定｜这台设备还没有登录家长账号，所以读不到孩子的家庭身份。月测成绩按家庭隔离，未确认身份时既不能开卷也不能读取成绩。",
+            "allowed": "true",
+            "lockCode": "NO_SESSION",
+            "navAllowed": "0"
+          },
+          {
+            "subject": "ma",
+            "badge": "🔒 已锁定",
+            "note": "未识别家庭身份 · 数学月测已锁定｜这台设备还没有登录家长账号，所以读不到孩子的家庭身份。月测成绩按家庭隔离，未确认身份时既不能开卷也不能读取成绩。",
+            "allowed": "true",
+            "lockCode": "NO_SESSION",
+            "navAllowed": "0"
+          },
+          {
+            "subject": "en",
+            "badge": "🔒 已锁定",
+            "note": "未识别家庭身份 · 英语月测已锁定｜这台设备还没有登录家长账号，所以读不到孩子的家庭身份。月测成绩按家庭隔离，未确认身份时既不能开卷也不能读取成绩。",
+            "allowed": "true",
+            "lockCode": "NO_SESSION",
+            "navAllowed": "0"
+          },
+          {
+            "subject": "sc",
+            "badge": "🔒 已锁定",
+            "note": "未识别家庭身份 · 科学月测已锁定｜这台设备还没有登录家长账号，所以读不到孩子的家庭身份。月测成绩按家庭隔离，未确认身份时既不能开卷也不能读取成绩。",
+            "allowed": "true",
+            "lockCode": "NO_SESSION",
+            "navAllowed": "0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T4a",
+      "name": "点击被锁定的学科：出现提示层，写明「未识别家庭身份」原因 + 「去登录家长账号」下一步，且未跳转",
+      "pass": true,
+      "detail": {
+        "notice": {
+          "text": "未识别家庭身份 · 数学月测已锁定这台设备还没有登录家长账号，所以读不到孩子的家庭身份。月测成绩按家庭隔离，未确认身份时既不能开卷也不能读取成绩。去登录家长账号知道了",
+          "nextLabel": "去登录家长账号",
+          "nextHref": "./family-sync.html",
+          "visible": true
+        },
+        "url": "http://127.0.0.1:8791/monthly-assessment-hub.html"
+      }
+    },
+    {
+      "id": "T4b",
+      "name": "键盘 Enter 触发同样给出原因提示（不是静默拦截）",
+      "pass": true,
+      "detail": {
+        "keyNotice": "未识别家庭身份 · 语文月测已锁定这台设备还没有登录家长账号，所以读不到孩子的家庭身份。月测成绩按家庭隔离，未确认身份时既不能开卷也不能读取成绩。去登录家长账号知道了"
+      }
+    }
+  ],
+  "notes": [
+    {
+      "at": "index-errors",
+      "errors": []
+    },
+    {
+      "at": "hub-errors",
+      "errors": []
+    }
+  ]
+}

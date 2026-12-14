@@ -3,7 +3,7 @@
   "scope": "MONTHLY-ONLY（原四科月底测评 80 题最小发布差异；不含独立日课补测页/题库/迁移）",
   "scope_authority": "SUPERVISOR-SCOPE-CORRECTION-20261213 issue#30 comment 7667662145",
   "base_ref": "main",
-  "head": "3fb57c606cbca778609a36c73e99a203e521a17f",
+  "head": "01c4629baf24fc619831131da446b052c34bc3a9",
   "scope_note": "增量清单 = 原月测入口的运行时 import 闭包 ∩ 相对 main 的改动；补测页/日卷题库/日卷与周测兜底/碎片 DDL 全部不在本次发布范围",
   "retired_from_release": [
     "v6/makeup-assessment.html",
@@ -35,8 +35,8 @@
     },
     {
       "path": "v6/index.html",
-      "bytes": 1152185,
-      "sha256": "991dec07a9e9f7a8686eb0551f9ad8e8f5d4b3eae0c153ee743b851d0b30b9b9"
+      "bytes": 1152464,
+      "sha256": "47a8949f24785cf3f1c2dbd446c75eca353761165f3515cf21d050772c135c85"
     },
     {
       "path": "v6/monthly-80-gate.mjs",
@@ -55,8 +55,8 @@
     },
     {
       "path": "v6/monthly-assessment-hub.html",
-      "bytes": 19332,
-      "sha256": "49d4796588b3e403070df5a600b5348ad79eb84d78d0e17c155d3e1904352a67"
+      "bytes": 21506,
+      "sha256": "d559cf9102a9bc90f7b3a81e2597e26529fbc720d1dc9048a14c0b04d0155bc4"
     },
     {
       "path": "v6/monthly-assessment.html",
@@ -82,6 +82,11 @@
       "path": "v6/monthly-flow-wiring.mjs",
       "bytes": 13835,
       "sha256": "0d69ef520582eacfec1560af7aa7e9b71cfe92e8e9d31aa48fdd52310bfee2e0"
+    },
+    {
+      "path": "v6/monthly-lock-notice.mjs",
+      "bytes": 10973,
+      "sha256": "8a4bdbe2dc88f7bbccba9bf4c7ec95f33dde366008306cefbb2adb6638cca75c"
     },
     {
       "path": "v6/monthly-nav-guard.mjs",
@@ -155,8 +160,8 @@
     },
     {
       "path": "v6/sw.js",
-      "bytes": 8771,
-      "sha256": "e48f2aae7fd669a5ec2fe976527beba63d8b8d4e08bb293202b46bf4344e8ba8"
+      "bytes": 9058,
+      "sha256": "e557f5ae9bbb6b0469c6fc88f81fd108d78ca3531e93bd4baae2c72372008fa7"
     },
     {
       "path": "v6/v6-family-boot.js",
@@ -175,8 +180,8 @@
     },
     {
       "path": "v6/v6-monthly-hub-entry.mjs",
-      "bytes": 14978,
-      "sha256": "a23fb50b7a28f0888f5c1c9bc059169034bc39976e42dfdfe888be70c381beef"
+      "bytes": 15354,
+      "sha256": "d3459bda90f2ae1893fad2eb1e6b1ded1609688e68ed2fccbee1395864fd1e2c"
     },
     {
       "path": "v6/weekly-exam.js",
@@ -184,8 +189,8 @@
       "sha256": "4b86d6bce69b83a5848890479f99e1efc39d6ea9ab5bd9e6e4195f105ec514f6"
     }
   ],
-  "incremental_bytes": 1571081,
-  "runtime_closure_count": 68,
+  "incremental_bytes": 1585170,
+  "runtime_closure_count": 69,
   "runtime_closure": [
     "v6/app-icon.svg",
     "v6/assemble-center.html",
@@ -216,6 +221,7 @@
     "v6/monthly-flow-browser.mjs",
     "v6/monthly-flow-render.mjs",
     "v6/monthly-flow-wiring.mjs",
+    "v6/monthly-lock-notice.mjs",
     "v6/monthly-nav-guard.mjs",
     "v6/november-subject-calendar.html",
     "v6/november-subject-schedule.js",
