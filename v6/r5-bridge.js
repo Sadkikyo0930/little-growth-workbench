@@ -74,6 +74,32 @@
   }
 
   /**
+   * 结算串行链（2026-12-14 R1 修复：**不阻塞交卷**）。
+   *
+   * 上一版在 deriveCompletions 里 `await r5SettleFragmentRewards(...)`：交卷成功后还要
+   * 再串行等 pending-list + claim 两次往返（各自 15s 上限），弱网下孩子看到的是
+   * 「交卷一直在转圈」。结算本身不能省，只是不该挡在交卷返回路径上。
+   *
+   * 为什么串行而不是并发：同一设备多轮/多标签同时结算时，pending-list 与 claim 会交错，
+   * 服务端虽然幂等（ALREADY_CLAIMED / duplicate_course），但审计日志会变成
+   * 「claim 先于 list」「同 record 两次 claim」，事后很难解释。串行链让「先读后领」
+   * 的顺序恒成立，代价只是结算排队。
+   */
+  var r5SettlementChain = Promise.resolve();
+  var r5SettlementRuns = 0;
+  var r5SettlementLast = null;
+  function r5KickSettlement(reason) {
+    r5SettlementRuns += 1;
+    r5SettlementChain = r5SettlementChain.then(function () {
+      return r5SettleFragmentRewards(reason).then(function (r) {
+        r5SettlementLast = r;
+        return r;
+      });
+    }).catch(function () { return null; });
+    return r5SettlementChain;
+  }
+
+  /**
    * 设备通道「碎片结算」（2026-12-14 碎片项唯一新增动作）。
    *
    * 为什么必须有这一步：生产 r5_reward_config.eligible_record_types 只有 {course-complete}，
@@ -818,7 +844,14 @@
     for (var k = 0; k < recordIds.length; k++) {
       if (r5SpoolFragmentRecord(recordIds[k])) report.spooled++;
     }
-    if (recordIds.length) report.reward = await r5SettleFragmentRewards('completion-derived');
+    if (recordIds.length) {
+      /* R1（2026-12-14）：改成后台推进，不再 await —— 交卷返回时间不再被 pending-list
+         + claim 两次往返拖住。结算仍会真实发生（同一串行链），失败由「页面加载对账」
+         与 resumeRewardQueue 兜底重试；服务端 claim 幂等，重试不会重复发奖。 */
+      report.reward = { status: 'QUEUED', reason: 'completion-derived' };
+      report.reward_async = true;
+      r5KickSettlement('completion-derived');
+    }
 
     out.completions = report;
     return report;
@@ -2841,6 +2874,13 @@
       };
     },
     runNow: function () { return run(true); },
+    /**
+     * 诊断/测试用：等待后台碎片结算推进完（只读，不触发新结算）。
+     * 交卷路径不再 await 结算，所以「结算到底成功没有」需要这个句柄来观测。
+     */
+    whenSettled: function () { return r5SettlementChain; },
+    settlementRuns: function () { return r5SettlementRuns; },
+    lastSettlement: function () { return r5SettlementLast; },
     status: readStatus,
     installChineseCapture: attachChineseCapture,
     /** 今天各科能拿到的真实题量与正确数（不写云端，纯本地计算） */
@@ -2928,7 +2968,8 @@
       if (last && Date.now() - last < 600000) return;
       localStorage.setItem(key, String(Date.now()));
     } catch (e) { /* 隐私模式：不节流，下面照样对一次 */ }
-    r5SettleFragmentRewards('page-load').catch(function () {});
+    /* 同一串行链：加载对账与交卷后结算不会并发，先读后领的顺序恒成立 */
+    r5KickSettlement('page-load');
   }
 
   // 打开页面 3 秒后跑一次，之后每 60 秒、回到前台、联网都再试

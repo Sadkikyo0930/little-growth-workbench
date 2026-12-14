@@ -36,7 +36,8 @@ for (const p of PW_PATHS) {
 if (!playwright) { console.log('PLAYWRIGHT_UNAVAILABLE'); process.exit(2); }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const V6 = path.resolve(HERE, '../../v6');
+/* V6_DIR：A/B 对照用 —— 让同一份用例分别跑「候选」与「基线」的 v6/ 目录（默认本仓库）。 */
+const V6 = process.env.V6_DIR ? path.resolve(process.env.V6_DIR) : path.resolve(HERE, '../../v6');
 const CHROMIUM = 'C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe';
 
 const FAMILY = 'little-growth-family-001';
@@ -308,6 +309,12 @@ function seedLocal(page, { daysAgo = 0 } = {}) {
   }, { DEVICE, FAMILY, TODAY_LEARNING_DAY, EXPECTED, daysAgo });
 }
 
+/* A/B 对照：基线（7b507ca）没有 whenSettled —— 用 guard 取，避免把「没有这个句柄」
+   误报成用例崩溃；基线侧本该在 N1 门控处超时，这才是要证明的差异。 */
+function awaitSettled(page) {
+  return page.evaluate(() => (window.R5Bridge.whenSettled ? window.R5Bridge.whenSettled() : null));
+}
+
 async function runScenario(browser, base, worldOpts, seedOpts, steps) {
   const world = newWorld(worldOpts);
   /* 预置「今天已落库、尚未领取」的完成态：模拟上一轮派生成功但领取失败的遗留。
@@ -334,14 +341,16 @@ async function runScenario(browser, base, worldOpts, seedOpts, steps) {
       return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'R5_DEVICE_REQUIRED' }) });
     }
     try {
-      const json = route_handle(url, body);
+      const json = await route_handle(url, body);
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json) });
     } catch (e) {
       return route.fulfill({ status: e.status || 500, contentType: 'application/json', body: JSON.stringify({ error: e.code || 'ERROR' }) });
     }
   });
-  function route_handle(url, body) {
+  /* hook(path, world)：场景注入点（门控延迟 / 一次性失败 / 并发计数），不改镜像规则。 */
+  async function route_handle(url, body) {
     const p = new URL(url).pathname;
+    if (worldOpts.hook) await worldOpts.hook(p, world);
     return route(world, p, body);
   }
 
@@ -364,6 +373,9 @@ try {
   {
     const { out, world } = await runScenario(browser, base, { seed: 12 }, {}, async (page, world) => {
       const status = await page.evaluate(() => window.R5Bridge.runNow());
+      /* 交卷返回后结算在后台推进（R1）；等它推完再排空队列，否则两次领取会交错，
+         失败时无法区分「产品缺陷」还是「用例自己制造的并发」。 */
+      await awaitSettled(page);
       /* 领取队列按设计一次只领一条（一次只弹一个奖励），真实设备靠后续 60 秒 /
          重开页面继续领。这里显式把队列排空，模拟孩子继续使用设备的后续几轮。 */
       const snap = await page.evaluate(async () => {
@@ -400,6 +412,9 @@ try {
   {
     const { out, world } = await runScenario(browser, base, { seed: 12 }, {}, async (page, world) => {
       await page.evaluate(() => window.R5Bridge.runNow());
+      /* 先让后台结算推完再排空队列：否则 resumeRewardQueue 撞上 busy 直接返回
+         OFFLINE_OR_BUSY，用例会误判成「只发了 1 片」。 */
+      await awaitSettled(page);
       const drain = async () => page.evaluate(async () => {
         const rh = await import('/r5/reward-hook.mjs');
         for (let i = 0; i < 4; i++) { const r = await rh.resumeRewardQueue(); if (!r || r.status === 'EMPTY') break; }
@@ -407,6 +422,7 @@ try {
       await drain();
       const first = { frag: world.fragments.frag_common, drops: world.dropsTotal };
       await page.evaluate(() => window.R5Bridge.runNow());   // 同一 attempt_id 再交一次
+      await awaitSettled(page);
       await drain();
       const second = { frag: world.fragments.frag_common, drops: world.dropsTotal };
       return { first, second, status: await page.evaluate(() => window.R5Bridge.status()) };
@@ -461,6 +477,7 @@ try {
     const { out, world } = await runScenario(browser, base, { seed: 12, preRecords: ['数学', '英语'] }, {}, async (page, world) => {
       /* 故意**不**调用 runNow：本场景只验证「打开页面就会对账」，这正是孩子设备的真实动作。 */
       await page.waitForTimeout(2500);
+      await awaitSettled(page);
       /* 队列每次只结算一条（一次只弹一个奖励），真实设备靠 60 秒轮询继续；
          这里显式排空，模拟孩子继续用设备。 */
       await page.evaluate(async () => {
@@ -501,6 +518,129 @@ try {
       out.second.frag === 2 && out.second.drops === 2 &&
       out.second.claims === out.first.claims && out.second.lists <= out.first.lists + 1,
       out.second);
+  }
+
+  /* ==================================================================
+   * N 组：R1「结算不阻塞交卷」（2026-12-14 补丁）
+   *
+   * 上一版 deriveCompletions 里 await 结算：交卷成功后还要串行等
+   * pending-list + claim 两次往返（各 15s 上限）。这里用**门控**证明它已不在交卷路径上：
+   * pending-list 不放行时，runNow() 必须照样返回（旧代码会一直挂着）。
+   * ================================================================== */
+
+  /* ---------- N1 门控：pending-list 不放行，交卷仍返回；放行后结算照常完成 ---------- */
+  {
+    let release = null;
+    const gate = new Promise((r) => { release = r; });
+    let gated = 0;
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list')) { gated++; await gate; }
+      },
+    }, {}, async (page, world) => {
+      const r = await page.evaluate(() => {
+        const t0 = Date.now();
+        return Promise.race([
+          window.R5Bridge.runNow().then(() => ({ done: true, ms: Date.now() - t0 })),
+          new Promise((res) => setTimeout(() => res({ done: false, ms: Date.now() - t0 }), 6000)),
+        ]);
+      });
+      const before = { drops: world.dropsTotal, gated, calls: world.calls.slice() };
+      release();
+      await awaitSettled(page);
+      const after = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common,
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+        last: await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null)),
+        runs: await page.evaluate(() => (window.R5Bridge.settlementRuns ? window.R5Bridge.settlementRuns() : null)),
+      };
+      return { r, before, after };
+    });
+    check('N1 结算被门控住时，交卷 runNow() 依然返回（结算不在交卷路径上）',
+      out.r.done === true && out.r.ms < 6000,
+      { done: out.r.done, ms: out.r.ms, gated: out.before.gated, dropsWhileGated: out.before.drops });
+    check('N2 门控期间确实还没结算（0 片），放行后服务端照常发放 2 片',
+      out.before.drops === 0 && out.after.drops === 2 && out.after.frag === 2,
+      out.after);
+    check('N3 放行后结算真实完成且只走设备令牌（lastSettlement 有结果、claim 恰好 2 次）',
+      out.after.last && out.after.last.status === 'OK' &&
+      out.after.claims === 2 && world.calls.every(c => !/parent/i.test(c)),
+      { last: out.after.last, claims: out.after.claims, runs: out.after.runs });
+  }
+
+  /* ---------- N4 串行：两次交卷并发触发结算，pending-list 不并发（先读后领顺序恒成立） ---------- */
+  {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let lists = 0;
+    const { world } = await runScenario(browser, base, {
+      seed: 12,
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list')) {
+          lists++;
+          inFlight++;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await new Promise((r) => setTimeout(r, 120));
+          inFlight--;
+        }
+      },
+    }, {}, async (page, world) => {
+      await page.evaluate(() => Promise.all([window.R5Bridge.runNow(), window.R5Bridge.runNow()]));
+      await awaitSettled(page);
+      return { runs: await page.evaluate(() => window.R5Bridge.settlementRuns()) };
+    });
+    check('N4 并发交卷时结算串行执行（pending-list 最大并发=1），且不重复发奖',
+      maxInFlight === 1 && world.dropsTotal === 2 && world.fragments.frag_common === 2,
+      { maxInFlight, lists, drops: world.dropsTotal, frag: world.fragments.frag_common });
+  }
+
+  /* ---------- N5 失败一次：交卷不抛错、队列保留；下一轮能补领（不重复发奖） ---------- */
+  {
+    let failOnce = true;
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      hook: async (p) => {
+        if (p.endsWith('/fragment/claim') && failOnce) {
+          failOnce = false;
+          throw { status: 500, code: 'R5_CLAIM_UPSTREAM' };
+        }
+      },
+    }, {}, async (page, world) => {
+      const r = await page.evaluate(() => {
+        const t0 = Date.now();
+        return window.R5Bridge.runNow().then(() => ({ done: true, ms: Date.now() - t0 }));
+      });
+      await awaitSettled(page);
+      const failed = {
+        drops: world.dropsTotal,
+        last: await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null)),
+        queued: await page.evaluate(() => JSON.parse(localStorage.getItem('v6-fragment-pending-v2') || '[]').length),
+      };
+      /* 下一轮（模拟 60 秒轮询/重开页面）应能把刚才失败的那条补领回来 */
+      const retry = await page.evaluate(async () => {
+        const rh = await import('/r5/reward-hook.mjs');
+        for (let i = 0; i < 4; i++) { const x = await rh.resumeRewardQueue(); if (!x || x.status === 'EMPTY') break; }
+        return true;
+      });
+      const after = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common,
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+      };
+      return { r, failed, retry, after };
+    });
+    check('N5 领取 500 时交卷仍成功返回（不抛错、不阻塞），失败被记进 lastSettlement',
+      out.r.done === true && out.failed.drops === 0 &&
+      /* resumeRewardQueue 自己 catch 掉网络错 → 返回 RETRY_LATER，不会把异常冒到交卷路径；
+         所以这里判「子步骤失败」而不是整体 FAILED（整体 FAILED 只在模块层抛错时出现）。 */
+      out.failed.last && out.failed.last.resume &&
+      out.failed.last.resume.status === 'RETRY_LATER' && out.failed.queued >= 1,
+      { done: out.r.done, ms: out.r.ms, failed: out.failed });
+    check('N6 失败记录留在队列里，下一轮补领成功且不重复发奖（余额 2 / 掉落 2）',
+      out.after.drops === 2 && out.after.frag === 2,
+      out.after);
   }
 } finally {
   await browser.close();
