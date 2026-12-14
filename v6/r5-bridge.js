@@ -23,6 +23,20 @@
   var r5RewardMod = null;
   var r5WeeklyMod = null;
   var r5FragmentsPromise = null;
+  var r5CompletionMod = null;
+  var r5CompletionPromise = null;
+
+  /* 完成态派生计划模块（纯函数）。加载失败不抛错，只让本轮跳过派生：
+     完成态写不进去是数据缺失，不能顺手把上传主流程打挂。 */
+  function r5LoadCompletionModule() {
+    if (!r5CompletionPromise) {
+      r5CompletionPromise = import('./r5/completion-derive.mjs').then(function (m) {
+        r5CompletionMod = m || null;
+        return r5CompletionMod;
+      }).catch(function () { return null; });
+    }
+    return r5CompletionPromise;
+  }
   var R5_FRAGMENT_RECORD = /^(?:v6c-[A-Za-z0-9_-]{3,80}-complete-(?:语文|数学|英语|科学|cn|ma|en|sc)-d(?:[1-9]|[1-5][0-9]|60)(?:-[0-9]{6,20})?|v6-[a-f0-9]{16}-course-(?:[1-9]|[12][0-9]|30)-(?:cn|ma|en|sc))$/;
   function r5LoadFragmentModules() {
     if (!r5FragmentsPromise) {
@@ -701,6 +715,94 @@
     });
   }
 
+  /* ------------------------------------------------------------------
+   * 设备通道「当天课程完成态」派生（2026-12-14 P0 最小修复）
+   *
+   * 缺陷：服务端 r5_child_upload_rounds_v2 按设计**不写** course-complete
+   *      （见函数内注释「V5 的完成态由核验通过的整轮直接派生」），完成态必须
+   *      另外调用既有 r5_child_complete_course 派生。家长会话路径会调，
+   *      孩子设备的 deviceUpload() 从前从不调 ⇒ 完成态自 2026-11-20 起断流，
+   *      月测整月覆盖（r5_course_day_covered_basis 第一口径 = course-complete）冻结。
+   *
+   * 边界（与工单约束一一对应）：
+   *   · 只用既有设备令牌 + 既有接口 POST /v1/child/complete-course，不新增接口、不扩权；
+   *   · 只对「服务端回显 attempt_date = 上海当天」的整轮派生，往日补传一律跳过；
+   *   · 每条整轮用它自己的 subject / learning_day（用服务端回显，不用本机推测）；
+   *   · 先把待派生队列持久化，再发请求；失败留队列，刷新后同一台设备还能重试；
+   *   · 队列里非当天的条目自动作废（不追发历史完成态，也不追发历史奖励）；
+   *   · 不触碰奖励：不入队碎片、不领取、不改 60% / 每日 2 / 保底 5。
+   * ------------------------------------------------------------------ */
+  async function deriveTodayCompletions(out, todaySh) {
+    var mod = await r5LoadCompletionModule();
+    if (!mod) { out.completions = { skipped: 'MODULE_UNAVAILABLE' }; return out.completions; }
+
+    var planned = mod.planToday(out && out.verified, todaySh);
+    var queue = mod.enqueue(mod.pruneQueue(readCompletionQueue(), todaySh), planned);
+    var report = {
+      planned: planned.length, queued: queue.length,
+      derived: 0, already: 0, remaining: 0, persisted: true, failed: [],
+    };
+
+    if (!queue.length) { out.completions = report; return report; }
+
+    /* 先落盘再发请求：存储写不进去时照样发（服务端按 record_id 幂等，
+       重复调用只会返回 inserted=false），但如实记 persisted=false。 */
+    report.persisted = writeCompletionQueue(queue);
+
+    /* 快照后再遍历：settle() 会重写队列，直接按 queue.length 循环会漏掉后面的科目。 */
+    var items = queue.slice();
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      var res = null;
+      try {
+        res = await gatewayCall('/v1/child/complete-course', {
+          subject: String(item.subject),
+          day: Number(item.day),
+          attempt_id: String(item.attempt_id),
+        });
+      } catch (e) {
+        report.failed.push({
+          subject: String(item.subject),
+          code: String(e && (e.code || e.message) || 'UNKNOWN'),
+        });
+        continue;                                  /* 留在队列，同一台设备当天可重试 */
+      }
+      if (res && res.ok === true && res.completed === true && res.record_id) {
+        if (res.inserted === false) report.already++;
+        else report.derived++;
+        queue = mod.settle(queue, item.attempt_id);
+        writeCompletionQueue(queue);
+      } else {
+        report.failed.push({
+          subject: String(item.subject),
+          code: String((res && (res.reason || res.error)) || 'COMPLETE_REJECTED'),
+        });
+      }
+    }
+    report.remaining = queue.length;
+    out.completions = report;
+    return report;
+  }
+
+  function readCompletionQueue() {
+    try {
+      var mod = r5CompletionMod;
+      var key = (mod && mod.PENDING_KEY) || 'v6-r5-complete-pending-v1';
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v && Array.isArray(v.items) ? v.items : [];
+    } catch (e) { return []; }
+  }
+
+  function writeCompletionQueue(items) {
+    try {
+      var mod = r5CompletionMod;
+      var key = (mod && mod.PENDING_KEY) || 'v6-r5-complete-pending-v1';
+      if (!items || !items.length) { localStorage.removeItem(key); return true; }
+      localStorage.setItem(key, JSON.stringify({ v: 1, items: items }));
+      return true;
+    } catch (e) { return false; }   /* 存储不可用：不影响上传，也不影响服务端幂等 */
+  }
+
   /**
    * 设备身份上传：家长会话过期也能把成绩送到云端。
    * 只传答题记录；「学完」由服务端按真实答题派生，客户端不能直接断言。
@@ -770,6 +872,14 @@
           out.errors.push('rounds:' + (e.code || e.message));
         }
       }
+    }
+
+    /* ---- 1.5) 当天完成态派生：只对「服务端核验通过且日期=上海今天」的整轮 ----
+     * 缺这一段时孩子设备永远不会有 course-complete，月测整月覆盖就一直冻结。
+     * 放在往日补传之前，保证 out.verified 里只有今天这一批（补传轮次日期不符，本来也会被滤掉）。 */
+    if (uploadRounds.length && out.verified.length) {
+      try { await deriveTodayCompletions(out, todaySh); }
+      catch (e) { out.errors.push('complete:' + String(e && (e.code || e.message) || 'UNKNOWN')); }
     }
 
     /* ---- 2) 往日补传：独立批次，原日期原学习日；不触发完成态/奖励 ---- */

@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261214-v6-monthly-ux-entry';
+const VERSION='20261214-v6-completion-derive';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -38,6 +38,8 @@ const CORE_FILES=[
 './r5/fragment-contract.mjs','./r5/fragment-reward.mjs','./r5/member-fragments.mjs','./r5/reward-hook.mjs','./r5/weekly-goal.mjs',
 /* 成绩上传策略与本机补救：必须和 family-auto-sync.js 一起更新，不能落后一个版本。 */
 './r5/attempt-upload-policy.mjs','./r5/attempt-recovery.mjs','./r5/sync-health.mjs',
+/* 完成态派生计划（设备通道调用既有 /child/complete-course 前的纯计算）：必须随桥接器一起更新。 */
+'./r5/completion-derive.mjs',
 './assets/cars/frag_common_01-thumb.png','./assets/cars/frag_rare_01-thumb.png'
 ];
 self.addEventListener('install',event=>{
