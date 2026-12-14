@@ -20,6 +20,8 @@
  *   3) installLockNotice：在拦截发生的那一刻把原因显示出来（此前是静默 preventDefault）。
  */
 
+import { explainThirtyDayLock } from './monthly-30day-lock.mjs';
+
 const NAV_SEL = 'a[data-v6-nav],button[data-v6-nav]';
 
 /** 身份失败码 → 人话（与 v6-family-identity 的码表一致；不新增码） */
@@ -72,7 +74,13 @@ export function explainLock(ctx = {}) {
     };
   }
 
-  // ③ 课程闸门：课程没完成 → 明确「先继续原日课」，绝不放行开卷
+  // ③ PROGRAM-30DAY-GATE 的三个人话提示（`7694467436` A 段）：
+  //    PROGRESS_NOT_30 / DAY30_NOT_COMPLETED / DAY30_DONE_UNLOCK_NEXT_DAY，含未知/旧 reason 的安全兜底。
+  //    只写文案，不放行：本分支返回的 state 恒为 allowed=false。
+  const thirty = explainThirtyDayLock(ctx.qual, { subjectName: name, source: ctx.qualSource });
+  if (thirty.handled) return thirty;
+
+  // ④ 课程闸门：课程没完成 → 明确「先继续原日课」，绝不放行开卷
   const mode = (init.mode && init.mode.mode) || init.mode || 'LEARNING_DAY';
   const lock = (init.mode && init.mode.lock) || init.lock || {};
   const unlocked = lock.monthlyUnlocked === true || lock.locked === false || lock.reason === 'UNLOCKED';
@@ -87,7 +95,7 @@ export function explainLock(ctx = {}) {
     };
   }
 
-  // ④ 已达标：允许进，但只读查看（不覆盖已达标成绩）
+  // ⑤ 已达标：允许进，但只读查看（不覆盖已达标成绩）
   if (paper && paper.status === 'PASS') {
     return {
       allowed: true, level: 'passed', code: 'PASSED_VIEW_ONLY',
@@ -97,7 +105,7 @@ export function explainLock(ctx = {}) {
     };
   }
 
-  // ⑤ 未达标 / 缺考：可进入重考或补考
+  // ⑥ 未达标 / 缺考：可进入重考或补考
   return {
     allowed: true, level: paper ? 'retest' : 'missing', code: paper ? 'BELOW_80' : 'NOT_SUBMITTED',
     title: name + (paper ? '未达 80% · 可重考' : '还没交卷 · 可以开始'),

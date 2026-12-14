@@ -56,6 +56,7 @@ import { installWiring } from './monthly-flow-wiring.mjs';
 import { renderHubAfterInit, installRenderGate } from './monthly-flow-render.mjs';
 import { installNavGuard } from './monthly-nav-guard.mjs';
 import { installLockNotice, paintCard, explainLock } from './monthly-lock-notice.mjs';
+import { readThirtyDayQual } from './monthly-30day-lock.mjs';
 import { evaluatePapers, monthly80Decision, retestEntry, MONTHLY_80_RULE } from './monthly-80-gate.mjs';
 import { ensureFamilyIdForPage } from './v6-family-identity.mjs';
 import { pickMonthlyTransport } from './r5/monthly-records-client.mjs';
@@ -248,15 +249,19 @@ renderHubAfterInit({ doc: document, wiring, initPromise: wiring.hubInit,
   try {
     const papers = (m80 && m80.papers) || { subjects: {} };
     const cards = {};
+    /* 30/30 门槛（指令 7694467436 A 段）：只读取证——服务端资格回执优先，其次是桥接进度；没有就为 null，
+       仍走原来的笼统措辞。传进 explainLock 只影响**文案**，不放行任何入口。 */
+    const qualGot = readThirtyDayQual();
     ['cn', 'ma', 'en', 'sc'].forEach((id) => {
       const st = explainLock({ fam, init: r, paper: papers.subjects && papers.subjects[id],
+        qual: qualGot.qual, qualSource: qualGot.source,
         subjectName: (D && D.subjects && D.subjects[id] && D.subjects[id].name) || id });
       cards[id] = st;
       const el = document.querySelector('.card a[data-v6-subject="' + id + '"]');
       const card = el ? el.closest('.card') : null;
       paintCard(card, st);
     });
-    window.__V6_MONTHLY_HUB_STATE__ = { cards, fallback: explainLock({ fam, init: r, subjectName: '四科' }),
+    window.__V6_MONTHLY_HUB_STATE__ = { cards, fallback: explainLock({ fam, init: r, qual: qualGot.qual, qualSource: qualGot.source, subjectName: '四科' }), qualSource: qualGot.source || null,
       action: 'monthly-entry-explain', famCode: (fam && fam.code) || null, initReason: (r && r.reason) || null };
   } catch (e) { window.__V6_MONTHLY_HUB_STATE__ = { cards: {}, fallback: null, error: String(e && e.message || e) }; }
   // REVIEW-J: 渲染成功后，按 renderHubAfterInit 暴露的真实 init 授权上下文逐链接授权

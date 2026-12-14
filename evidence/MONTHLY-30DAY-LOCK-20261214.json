@@ -1,0 +1,207 @@
+{
+  "round": "AGO-WB-REAL-002 / MONTHLY-30DAY-LOCK（指令 7694467436 A 段）",
+  "startedAt": "2026-12-14T10:13:07.218Z",
+  "finishedAt": "2026-12-14T10:13:21.628Z",
+  "total": 20,
+  "passed": 20,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "S1.1",
+      "name": "入口卡存在且读到桥接进度 18",
+      "pass": true,
+      "detail": "📝 四科月末测评中心 · 目前学习第 18/30 天，还差 12 天 · 四科月测已锁定"
+    },
+    {
+      "id": "S1.2",
+      "name": "文案写明「还差 12 天」",
+      "pass": true,
+      "detail": "📝 四科月末测评中心 · 目前学习第 18/30 天，还差 12 天 · 四科月测已锁定"
+    },
+    {
+      "id": "S1.3",
+      "name": "标注 PROGRESS_NOT_30 与来源 client_derived",
+      "pass": true,
+      "detail": {
+        "sub": "PROGRESS_NOT_30",
+        "source": "client_derived"
+      }
+    },
+    {
+      "id": "S1.4",
+      "name": "原因写进 title（一句话可读，正文保持一行）",
+      "pass": true,
+      "detail": "月底测评按「连续学习进度日 1/30 → 30/30」开放：孩子真实完成第 30 天当天安排的课程后，**第二天**开放四科测评。当前进度是学习第 18/30 天，还差 12 天，继续当日课程即可，不需要补历史日子。"
+    },
+    {
+      "id": "S1.5",
+      "name": "入口链接保持原指向（本模块只写说明，不改 href / 不设 aria-disabled）",
+      "pass": true,
+      "detail": {
+        "has": true,
+        "href": "./monthly-assessment-hub.html",
+        "ariaDisabled": null,
+        "text": "进入四科月末测评中心 →"
+      }
+    },
+    {
+      "id": "S2.1",
+      "name": "SW 已激活且缓存名含本轮版本 20261214-v6-monthly-30day-lock",
+      "pass": true,
+      "detail": {
+        "supported": true,
+        "scope": "http://localhost:8794/",
+        "active": true,
+        "controlled": true,
+        "names": [
+          "little-growth-v6-pwa-core-20261214-v6-monthly-30day-lock"
+        ]
+      }
+    },
+    {
+      "id": "S2.2",
+      "name": "SW 接管前后模块字节一致（缓存不致旧版脚本）",
+      "pass": true,
+      "detail": {
+        "len": 12536,
+        "same": true,
+        "shaA": "a0bc7fa3dcd927b481db0634c6c6b5b7a4c7990720a5b67d0a6cdea928713df0",
+        "shaB": "a0bc7fa3dcd927b481db0634c6c6b5b7a4c7990720a5b67d0a6cdea928713df0"
+      }
+    },
+    {
+      "id": "S2.4",
+      "name": "首页无未捕获脚本错误",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "S3.1",
+      "name": "进度 30 时客户端不声称「已完成 / 明天开放」",
+      "pass": true,
+      "detail": {
+        "text": "📝 四科月末测评中心 · 未识别家庭身份：月测成绩不读取、不放行下月",
+        "sub": null
+      }
+    },
+    {
+      "id": "S4.PROGRESS_NOT_30",
+      "name": "PROGRESS_NOT_30 文案命中要点",
+      "pass": true,
+      "detail": {
+        "title": "目前学习第 18/30 天，还差 12 天 · 数学月测已锁定",
+        "miss": []
+      }
+    },
+    {
+      "id": "S4.PROGRESS_NOT_30.lock",
+      "name": "PROGRESS_NOT_30 仍为锁定态（allowed=false + 🔒 + aria-disabled）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "badge": "🔒 已锁定",
+        "aria": "true",
+        "cardAllowed": "0"
+      }
+    },
+    {
+      "id": "S4.DAY30_NOT_COMPLETED",
+      "name": "DAY30_NOT_COMPLETED 文案命中要点",
+      "pass": true,
+      "detail": {
+        "title": "已到第 30/30 天 · 当天课程还没完成，数学月测已锁定",
+        "miss": []
+      }
+    },
+    {
+      "id": "S4.DAY30_NOT_COMPLETED.lock",
+      "name": "DAY30_NOT_COMPLETED 仍为锁定态（allowed=false + 🔒 + aria-disabled）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "badge": "🔒 已锁定",
+        "aria": "true",
+        "cardAllowed": "0"
+      }
+    },
+    {
+      "id": "S4.DAY30_DONE_UNLOCK_NEXT_DAY",
+      "name": "DAY30_DONE_UNLOCK_NEXT_DAY 文案命中要点",
+      "pass": true,
+      "detail": {
+        "title": "第 30/30 天已完成 · 2026-12-27 开放四科月测",
+        "miss": []
+      }
+    },
+    {
+      "id": "S4.DAY30_DONE_UNLOCK_NEXT_DAY.lock",
+      "name": "DAY30_DONE_UNLOCK_NEXT_DAY 仍为锁定态（allowed=false + 🔒 + aria-disabled）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "badge": "🔒 已锁定",
+        "aria": "true",
+        "cardAllowed": "0"
+      }
+    },
+    {
+      "id": "S4.UNKNOWN_REASON",
+      "name": "UNKNOWN_REASON 文案命中要点",
+      "pass": true,
+      "detail": {
+        "title": "数学月测已锁定 · BRAND_NEW_REASON_2027",
+        "miss": []
+      }
+    },
+    {
+      "id": "S4.UNKNOWN_REASON.lock",
+      "name": "UNKNOWN_REASON 仍为锁定态（allowed=false + 🔒 + aria-disabled）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "badge": "🔒 已锁定",
+        "aria": "true",
+        "cardAllowed": "0"
+      }
+    },
+    {
+      "id": "S5.1",
+      "name": "qual 缺失时仍走原「课程未完成」措辞（行为不变）",
+      "pass": true,
+      "detail": {
+        "level": "course-incomplete",
+        "code": "PREV_MONTH_COURSE_REMAINING",
+        "allowed": false,
+        "reason": "四科月末测评要求本月该科排课日全部完成。完成之后月测自动解锁，不需要刷新或清缓存。"
+      }
+    },
+    {
+      "id": "S5.2",
+      "name": "hub 无未捕获脚本错误",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "S2.3",
+      "name": "刷新（SW 接管态）后同一回执的文案逐字一致",
+      "pass": true,
+      "detail": {
+        "before": "第 30/30 天已完成 · 2026-12-27 开放四科月测",
+        "after": "第 30/30 天已完成 · 2026-12-27 开放四科月测",
+        "allowed": false
+      }
+    }
+  ],
+  "notes": [
+    {
+      "label": "first-load-d18",
+      "line": {
+        "text": "📝 四科月末测评中心 · 目前学习第 18/30 天，还差 12 天 · 四科月测已锁定",
+        "sub": "PROGRESS_NOT_30",
+        "source": "client_derived",
+        "title": "月底测评按「连续学习进度日 1/30 → 30/30」开放：孩子真实完成第 30 天当天安排的课程后，**第二天**开放四科测评。当前进度是学习第 18/30 天，还差 12 天，继续当日课程即可，不需要补历史日子。"
+      }
+    }
+  ],
+  "note": "本地静态站 + 真实 Chromium（iPhone 形态）；零生产请求、零记录写入；文案判定不参与任何放行。"
+}
