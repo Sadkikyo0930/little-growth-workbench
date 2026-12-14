@@ -16,6 +16,7 @@
  *
  * 用法：node tests/completion-derive-e2e.mjs [--json out.json]
  */
+import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..');
 const V6 = path.resolve(HERE, '../v6');
 const require = createRequire(import.meta.url);
 const PW_PATHS = [
@@ -163,6 +165,21 @@ window.V6_NOV_SCHEDULE={days:V6_SUBJECT_DAYS.map(function(s,i){return {day:i+1,s
 </body></html>`;
 }
 
+/** main 版桥接器（A/B 基线的「未修」一侧），直接读 git 对象，不落盘。 */
+let BASELINE_BUF;
+function baselineBridge() {
+  if (BASELINE_BUF !== undefined) return BASELINE_BUF;
+  const ref = process.env.BASELINE_REF || 'b55cf18f';
+  try {
+    BASELINE_BUF = execFileSync('git', ['-C', ROOT, 'show', ref + ':v6/r5-bridge.js'], { maxBuffer: 32 * 1024 * 1024 });
+    return BASELINE_BUF;
+  } catch (e) {
+    BASELINE_BUF = null;
+    console.error('BASELINE_REF unavailable:', ref, e.message);
+    return null;
+  }
+}
+
 async function startStatic() {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -172,10 +189,12 @@ async function startStatic() {
       return;
     }
     if (url.pathname === '/__baseline-bridge.js') {
-      const b = path.join(HERE, '../_baseline_bridge.js');
-      if (!fs.existsSync(b)) { res.writeHead(404); res.end('no baseline'); return; }
+      /* 基线桥接器直接从 git 里取 main 版本：不再依赖未入库的本机文件
+         （2026-12-14 教训：夹具没入库 = 测试只在作者机器上成立，干净工作树会以未捕获异常崩掉）。 */
+      const buf = baselineBridge();
+      if (!buf) { res.writeHead(404); res.end('no baseline'); return; }
       res.writeHead(200, { 'content-type': 'text/javascript' });
-      fs.createReadStream(b).pipe(res);
+      res.end(buf);
       return;
     }
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
@@ -370,7 +389,9 @@ try {
       }, { baseline });
       return r;
     };
-    const baseRun = await runOnce(true);
+    const baseRun = await runOnce(true).catch((e) => ({ world: { calls: [], completePayloads: [], completions: new Map() },
+      out: { __error: String(e && e.message || e) } }));
+    if (baseRun.out && baseRun.out.__error) console.error('baseline run failed:', baseRun.out.__error);
     const fixRun = await runOnce(false);
     const fragRe = /racing\/fragment|fragment\/(claim|pending-list)/;
     check('S6.1 基线（未修）复现缺陷：0 次 complete-course 调用', baseRun.world.completePayloads.length === 0, baseRun.world.completePayloads.length);

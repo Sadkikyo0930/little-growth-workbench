@@ -1,14 +1,14 @@
 {
  "task": "OWNER-RULING-COURSE-DAYS-NO-MAKEUP-20261214",
  "instruction_comment_id": 7691739472,
- "started_at": "2026-12-14T08:14:25.563Z",
- "finished_at": "2026-12-14T08:14:26.964Z",
+ "started_at": "2026-12-14T08:18:24.792Z",
+ "finished_at": "2026-12-14T08:18:26.168Z",
  "today_sh": "2026-12-14",
  "current_month": "2026-12",
  "sql_candidate": "db/candidates/20261214_r5_course_day_binding.sql",
  "sql_rollback": "db/candidates/20261214_r5_course_day_binding_rollback.sql",
  "candidate_sha256": {
-  "fix": "58146ecb3d1e6280fc88823c0e79e487dae4411fb77c47d46156142ee04d4619",
+  "fix": "7dff83233e9200017fc2647fed5be2dd62a96b007db1cc88e2ac660871dc22eb",
   "rollback": "f84f3a4a5d7e0f8c5bb4e0b2240f519e5886622afda9a729189b854f56f71953"
  },
  "production_writes": 0,
@@ -251,7 +251,7 @@
    "name": "不动考试规则：本文件不含 0.8/80/20 题/覆盖 UPDATE、不改 weekly 取最佳、不动碎片表",
    "pass": true,
    "detail": {
-    "len": 16535
+    "len": 16110
    }
   },
   {
