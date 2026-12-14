@@ -1,0 +1,214 @@
+{
+  "api": "subject-alias-fix-isolated",
+  "instruction_comment_id": "7683847124",
+  "started_at": "2026-12-14T01:11:30.961Z",
+  "finished_at": "2026-12-14T01:11:32.432Z",
+  "engine": "PGlite (WASM PostgreSQL) — 零生产连接",
+  "executed_in_production": false,
+  "tested_files": {
+    "fix": "db/candidates/20261214_r5_subject_alias_fix.sql",
+    "rollback": "db/candidates/20261214_r5_subject_alias_fix_rollback.sql"
+  },
+  "hashes": {
+    "fix_sha256": "d54aad09acc90a9cf303b2fc087e5111a41352f01f717e8d474f4ead679b11c6",
+    "rollback_sha256": "945fc3fd65f4da1d46b8ca8aacea7d19cf8de154b9ae29bdca8ea6723db95203"
+  },
+  "summary": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "A1",
+      "name": "缺陷复现：中文历史记录 + 代码调用 → 覆盖 basis=null、资格 COURSE_INCOMPLETE、交卷 MONTH_NOT_QUALIFIED（零写入）",
+      "pass": true,
+      "detail": {
+        "basis": null,
+        "qual": {
+          "qualified": false,
+          "reason": "COURSE_INCOMPLETE",
+          "covered": 0,
+          "scheduled": 17
+        },
+        "submit": {
+          "status": "MONTH_NOT_QUALIFIED",
+          "reason": "COURSE_INCOMPLETE"
+        },
+        "monthlyRows": 0
+      }
+    },
+    {
+      "id": "B0",
+      "name": "前滚可用且零破坏：3 个函数被重定义、无新增对象、可执行语句零 DROP/DELETE/UPDATE/CREATE TABLE",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "before": {
+          "functions": 9,
+          "relations": 9
+        },
+        "after": {
+          "functions": 9,
+          "relations": 9
+        }
+      }
+    },
+    {
+      "id": "B1",
+      "name": "覆盖恢复：代码入参 / 中文入参都命中同一历史日（basis=course-complete），资格 qualified=true 两口径一致",
+      "pass": true,
+      "detail": {
+        "bCode": "course-complete",
+        "bCn": "course-complete",
+        "bFirst": "course-complete",
+        "qualCode": {
+          "qualified": true,
+          "covered": 17,
+          "scheduled": 17
+        },
+        "qualCn": {
+          "qualified": true,
+          "subject": "ma",
+          "input": "数学"
+        }
+      }
+    },
+    {
+      "id": "C1",
+      "name": "证据恢复：历史作答行 subject=数学 时交卷不再 EVIDENCE_MISSING → RECORDED / 100 分 / passed=true",
+      "pass": true,
+      "detail": {
+        "status": "RECORDED",
+        "score": 100,
+        "passed": true,
+        "subject": "ma"
+      }
+    },
+    {
+      "id": "C2",
+      "name": "成绩行科目统一写代码（不写中文、不混科），历史中文记录原样保留",
+      "pass": true,
+      "detail": {
+        "rows": [
+          {
+            "subject": "ma",
+            "record_id": "v6-assess-monthly-synthetic-family-main-001-2026-11-ma-20of20"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D1",
+      "name": "缺课仍拒：语文只差最后一天 → COURSE_INCOMPLETE 且 missing_days 恰好是那一天；科学无记录 → 整月缺",
+      "pass": true,
+      "detail": {
+        "cn": {
+          "reason": "COURSE_INCOMPLETE",
+          "missing": [
+            30
+          ],
+          "covered": 16,
+          "scheduled": 17
+        },
+        "sc": {
+          "reason": "COURSE_INCOMPLETE",
+          "missing": 9
+        }
+      }
+    },
+    {
+      "id": "D2",
+      "name": "不混科：拿数学记录查语文同一天 = null（别名只在同科内映射）；未来月仍 MONTH_NOT_CURRENT",
+      "pass": true,
+      "detail": {
+        "crossBasis": null,
+        "crossMa": "course-complete",
+        "future": "MONTH_NOT_CURRENT"
+      }
+    },
+    {
+      "id": "D3",
+      "name": "未知科目仍显式拒绝：qualified=BAD_SUBJECT（不猜、不退化成「全科放行」）",
+      "pass": true,
+      "detail": {
+        "out": {
+          "reason": "BAD_SUBJECT",
+          "qualified": false
+        }
+      }
+    },
+    {
+      "id": "E1",
+      "name": "6 题 5 对 → 83.33 分达标（passed=true，比例 0.8333），阈值仍是 80% 不是别的数",
+      "pass": true,
+      "detail": {
+        "status": "RECORDED",
+        "score": 83.33,
+        "ratio": 0.8333,
+        "passed": true
+      }
+    },
+    {
+      "id": "E2",
+      "name": "20 题 16 对=80% 达标线边界不变 / 15 对=75% 记未达标且不覆盖已达标 best（best 仍 100，attempts=2）",
+      "pass": true,
+      "detail": {
+        "low": {
+          "score": 75,
+          "passed": false
+        },
+        "best": {
+          "paper": "month-2026-11",
+          "score": 100,
+          "total": 20,
+          "passed": true,
+          "correct": 20,
+          "record_id": "v6-assess-monthly-synthetic-family-main-001-2026-11-ma-20of20",
+          "record_type": "monthly-exam",
+          "recorded_at": "2026-12-14T09:11:32"
+        },
+        "attempts": 2
+      }
+    },
+    {
+      "id": "E3",
+      "name": "16/20 恰好 80% 判达标；同分重放 → ALREADY_RECORDED 零写入",
+      "pass": true,
+      "detail": {
+        "at16": {
+          "status": "RECORDED",
+          "score": 80,
+          "passed": true
+        },
+        "replay": "ALREADY_RECORDED"
+      }
+    },
+    {
+      "id": "F1",
+      "name": "跨家庭仍拒：另一家账号交本家月测 → FORBIDDEN_FAMILY 零写入（修复不改身份边界）",
+      "pass": true,
+      "detail": {
+        "status": "FORBIDDEN_FAMILY"
+      }
+    },
+    {
+      "id": "F2",
+      "name": "安全回退：3 个函数定义逐字回到原文（5 个只读函数指纹全等）、业务行数与科目值一字未改、缺陷如实复现",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "restored": true,
+        "rows": [
+          48,
+          48
+        ],
+        "subjectsSame": true,
+        "defectBack": null
+      }
+    }
+  ],
+  "notes": []
+}

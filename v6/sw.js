@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261213-v6-monthly-release';
+const VERSION='20261214-v6-monthly-ux-entry';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -15,6 +15,9 @@ const CORE_FILES=[
    必须与 index.html 里的 ?v= 同步升版，否则家庭设备会拿旧模块跑旧规则。 */
 './monthly-assessment.html','./monthly-assessment-hub.html','./monthly-assessment-core.js',
 './monthly-assessment-data.js','./november-subject-schedule.js','./v6-monthly-hub-entry.mjs','./monthly-80-gate.mjs',
+/* 2026-12-14（`7683883662` / `7683947141` / `7683950865`）：月测入口移到「测评」页 + 锁定原因解释层。
+   两者必须与 index.html / hub 的 ?v= 同步升版并进预缓存，否则已装设备跑旧入口或点了仍无解释。 */
+'./monthly-lock-notice.mjs',
 /* 三科朗读（7606070744 授权增量）：语音桥 + 朗读模块必须在首屏缓存内，否则离线时按钮点了没声。 */
 './v6-voice.js','./v6-monthly-audio.js',
 /* PLAN-A 7608613057：身份入口 + 月测同步适配器 + 补测真实题库（此前漏打包导致 404）。 */
