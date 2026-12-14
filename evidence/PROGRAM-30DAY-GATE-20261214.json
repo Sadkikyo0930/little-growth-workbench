@@ -1,0 +1,302 @@
+{
+  "task": "AGO-WB-REAL-002 / PROGRAM-30DAY-GATE",
+  "instruction": "OWNER-RULING-SIMPLE-30DAY-GATE-20261214 7691820639",
+  "ack": "7692230237",
+  "startedAt": "2026-12-14T09:10:11.896Z",
+  "finishedAt": "2026-12-14T09:10:13.236Z",
+  "runner": "PGlite (real Postgres engine, isolated)",
+  "candidate": "db/candidates/20261214_r5_month_gate_30day.sql",
+  "rollback": "db/candidates/20261214_r5_month_gate_30day_rollback.sql",
+  "baseline": "db/candidates/20261214_r5_subject_alias_fix.sql",
+  "checks": [
+    {
+      "id": "A1",
+      "name": "候选只重定义 1 个函数（r5_month_course_qualification），零 DROP/DELETE/UPDATE/CREATE TABLE/INSERT",
+      "pass": true,
+      "detail": {
+        "staticBad": false,
+        "funcs": [
+          "r5_month_course_qualification"
+        ]
+      }
+    },
+    {
+      "id": "A2",
+      "name": "前滚可执行（PGlite 真引擎）：单函数 CREATE OR REPLACE 成功，签名/ACL 与现网一致",
+      "pass": true,
+      "detail": {
+        "error": null
+      }
+    },
+    {
+      "id": "A3",
+      "name": "SECURITY DEFINER + STABLE + 入参 (text,text,text) + 仅 service_role 可执行（ACL 不含 anon/authenticated/PUBLIC）",
+      "pass": true,
+      "detail": {
+        "args": "p_family text, p_month text, p_subject text",
+        "acl": "postgres=X/postgres"
+      }
+    },
+    {
+      "id": "B1",
+      "name": "第 18/30 天（生产真值）：不开，sub_reason=PROGRESS_NOT_30，remaining_days=12",
+      "pass": true,
+      "detail": {
+        "q": false,
+        "sub": "PROGRESS_NOT_30",
+        "prog": 18,
+        "remain": 12
+      }
+    },
+    {
+      "id": "B2",
+      "name": "第 29/30 天：不开（差 1 天），remaining_days=1",
+      "pass": true,
+      "detail": {
+        "sub": "PROGRESS_NOT_30",
+        "prog": 29
+      }
+    },
+    {
+      "id": "B3",
+      "name": "进度 30/30 但第 30 天无任何真实完成 → DAY30_NOT_COMPLETED（不因进度到位就放行）",
+      "pass": true,
+      "detail": {
+        "sub": "DAY30_NOT_COMPLETED",
+        "need": [
+          "数学",
+          "语文"
+        ],
+        "missing": [
+          "数学",
+          "语文"
+        ]
+      }
+    },
+    {
+      "id": "B4",
+      "name": "第 30 天只完成语文（1/2 科）→ 仍不开，缺数学；已完成的科目如实回显",
+      "pass": true,
+      "detail": {
+        "sub": "DAY30_NOT_COMPLETED",
+        "have": [
+          "语文"
+        ],
+        "missing": [
+          "数学"
+        ]
+      }
+    },
+    {
+      "id": "B5",
+      "name": "第 30 天两科当天全部真实完成 → 当天仍不开（DAY30_DONE_UNLOCK_NEXT_DAY，unlock_on=明天）",
+      "pass": true,
+      "detail": {
+        "sub": "DAY30_DONE_UNLOCK_NEXT_DAY",
+        "unlock": "2026-12-15",
+        "done": "2026-12-14"
+      }
+    },
+    {
+      "id": "B6",
+      "name": "四科同口径：en/sc 与 cn/ma 在第 30 天完成当天同样锁定（不因第 30 天没排这科就提前开）",
+      "pass": true,
+      "detail": {
+        "en": "DAY30_DONE_UNLOCK_NEXT_DAY",
+        "sc": "DAY30_DONE_UNLOCK_NEXT_DAY"
+      }
+    },
+    {
+      "id": "B7",
+      "name": "第 30 天完成后的第二天：四科全部 qualified=true / PROGRAM_30DAY_COMPLETE / four_subjects_open",
+      "pass": true,
+      "detail": {
+        "cn": "PROGRAM_30DAY_COMPLETE",
+        "ma": "PROGRAM_30DAY_COMPLETE",
+        "en": "PROGRAM_30DAY_COMPLETE",
+        "sc": "PROGRAM_30DAY_COMPLETE",
+        "unlock": "2026-12-14"
+      }
+    },
+    {
+      "id": "C1",
+      "name": "不再要求补做历史缺口：11 月 41 天缺口不进门槛（结果里无 scheduled/covered 判定字段，waived_history_days=true）",
+      "pass": true,
+      "detail": {
+        "waived": true,
+        "sched": null,
+        "cov": null
+      }
+    },
+    {
+      "id": "C2",
+      "name": "不读 12 月月计划：本次隔离库**没有任何** r5_course_month_plan 行，仍能判定开/不开（旧口径必 PLAN_MISSING）",
+      "pass": true,
+      "detail": {
+        "now": "PROGRAM_30DAY_COMPLETE",
+        "day18": "COURSE_INCOMPLETE"
+      }
+    },
+    {
+      "id": "C3",
+      "name": "不伪造：只有整轮 attempt、无服务端派生 course-complete → DAY30_NOT_COMPLETED（家长放行不算完成）",
+      "pass": true,
+      "detail": {
+        "sub": "DAY30_NOT_COMPLETED",
+        "have": []
+      }
+    },
+    {
+      "id": "C4",
+      "name": "第 29 天完成 ≠ 第 30 天完成：仍 DAY30_NOT_COMPLETED",
+      "pass": true,
+      "detail": {
+        "sub": "DAY30_NOT_COMPLETED"
+      }
+    },
+    {
+      "id": "D1",
+      "name": "重复请求幂等：同一状态连续 5 次结果逐字节相同，且零新增 course-complete 行（STABLE，无副作用）",
+      "pass": true,
+      "detail": {
+        "distinct": 1,
+        "rowsBefore": 6,
+        "rowsAfter": 6
+      }
+    },
+    {
+      "id": "D2",
+      "name": "跨零点边界：完成日 = 今天-3/-2/-1 → 全开；完成日 = 今天 → 仅「第二天」锁（恰在 +1 天翻转）",
+      "pass": true,
+      "detail": {
+        "m3": "PROGRAM_30DAY_COMPLETE",
+        "m2": "PROGRAM_30DAY_COMPLETE",
+        "m1": "PROGRAM_30DAY_COMPLETE",
+        "d0": "DAY30_DONE_UNLOCK_NEXT_DAY"
+      }
+    },
+    {
+      "id": "D3",
+      "name": "时区无关：UTC/+14/-11/-8 四个会话时区下结果逐字节相同（判定日期恒取 Asia/Shanghai）",
+      "pass": true,
+      "detail": {
+        "distinct": 1
+      }
+    },
+    {
+      "id": "D4",
+      "name": "家庭隔离：A（30/30 已完成）开、B（只有 attempt/29 天）不开，互不借用完成行",
+      "pass": true,
+      "detail": {
+        "a": "PROGRAM_30DAY_COMPLETE",
+        "b": "DAY30_NOT_COMPLETED"
+      }
+    },
+    {
+      "id": "D5",
+      "name": "无 r5_family_progress 行（进度未初始化）：fail-closed，sub_reason=PROGRESS_UNINITIALIZED",
+      "pass": true,
+      "detail": {
+        "sub": "PROGRESS_UNINITIALIZED"
+      }
+    },
+    {
+      "id": "D6",
+      "name": "模板缺 day30 时用该家日计划（day_index=30）兜底：仍判定开，且不读月计划",
+      "pass": true,
+      "detail": {
+        "q": true,
+        "need": [
+          "语文",
+          "数学"
+        ]
+      }
+    },
+    {
+      "id": "D7",
+      "name": "月卷归属：解锁后不许回头补考任意历史月（2026-09 → HISTORY_MONTH_CLOSED），但 30/30 完成当月可进",
+      "pass": true,
+      "detail": {
+        "bad": "HISTORY_MONTH_CLOSED",
+        "okMonth": "2026-10",
+        "ok": true
+      }
+    },
+    {
+      "id": "D8",
+      "name": "护栏不变：未来月 FUTURE_MONTH / 非法月 BAD_MONTH / 未知科目 BAD_SUBJECT / 空家庭 BAD_FAMILY",
+      "pass": true,
+      "detail": {
+        "future": "FUTURE_MONTH"
+      }
+    },
+    {
+      "id": "D9",
+      "name": "科目别名读时等价：ma / 数学 / \" ma \" 判定完全一致（仅 subject_input 回显不同）",
+      "pass": true,
+      "detail": {
+        "results": [
+          [
+            "ma",
+            true,
+            "PROGRAM_30DAY_COMPLETE"
+          ],
+          [
+            "数学",
+            true,
+            "PROGRAM_30DAY_COMPLETE"
+          ],
+          [
+            " ma ",
+            true,
+            "PROGRAM_30DAY_COMPLETE"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "E1",
+      "name": "回退逐字生效：rollback 后资格函数指纹 == 现网等价基线指纹（文本级逐字回退）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "hBase": "a5853b1108c40ae662f421b3ca4fd565",
+        "hAfterRollback": "a5853b1108c40ae662f421b3ca4fd565"
+      }
+    },
+    {
+      "id": "E2",
+      "name": "回退脚本零破坏性语句（无 DROP TABLE/DELETE/UPDATE/CREATE）",
+      "pass": true,
+      "detail": {
+        "rbStatic": false
+      }
+    }
+  ],
+  "passed": 25,
+  "total": 25,
+  "fixtures": {
+    "sh_today": "2026-12-14",
+    "family_progress": {
+      "A": 30,
+      "B": 30,
+      "noprog": null
+    },
+    "day30_subjects": [
+      "语文",
+      "数学"
+    ],
+    "productionReadonly": {
+      "authoritative_day": 18,
+      "day30_template": [
+        "语文",
+        "数学"
+      ]
+    }
+  },
+  "sha256": {
+    "fix": "3d6ba71b9c8a5a6fee9be210ef6d09f962913e52b61dda6f125de1fab91e95a5",
+    "rollback": "2982e2c93ca36e373ea5cd2a288f73c5db1601f23a4cb2ad12a2d27a6466ed34"
+  }
+}
