@@ -1,0 +1,280 @@
+{
+ "task": "OWNER-RULING-COURSE-DAYS-NO-MAKEUP-20261214",
+ "instruction_comment_id": 7691739472,
+ "started_at": "2026-12-14T08:14:25.563Z",
+ "finished_at": "2026-12-14T08:14:26.964Z",
+ "today_sh": "2026-12-14",
+ "current_month": "2026-12",
+ "sql_candidate": "db/candidates/20261214_r5_course_day_binding.sql",
+ "sql_rollback": "db/candidates/20261214_r5_course_day_binding_rollback.sql",
+ "candidate_sha256": {
+  "fix": "58146ecb3d1e6280fc88823c0e79e487dae4411fb77c47d46156142ee04d4619",
+  "rollback": "f84f3a4a5d7e0f8c5bb4e0b2240f519e5886622afda9a729189b854f56f71953"
+ },
+ "production_writes": 0,
+ "plan_ma_2026_11": [
+  2,
+  3,
+  5,
+  6,
+  9,
+  10,
+  12,
+  13,
+  16,
+  17,
+  19,
+  20,
+  23,
+  24,
+  26,
+  27,
+  30
+ ],
+ "plan_cn_2026_11": [
+  2,
+  4,
+  6,
+  7,
+  9,
+  11,
+  13,
+  14,
+  16,
+  18,
+  20,
+  21,
+  23,
+  25,
+  27,
+  28,
+  30
+ ],
+ "checks": [
+  {
+   "id": "A1",
+   "name": "v1 缺陷①：11 月第 5 课在当月补完（整轮日期=当月）→ record_data 无 month、record_id 无月份，11 月覆盖仍 null",
+   "pass": true,
+   "detail": {
+    "record_id": "v6c-r5dev_22222222222222222222222222222222-complete-数学-d5",
+    "keys": [
+     "total",
+     "policy",
+     "correct",
+     "device_id",
+     "attempt_id",
+     "completed_at",
+     "derived_from"
+    ],
+    "basisNovDay5": null
+   }
+  },
+  {
+   "id": "A2",
+   "name": "v1 缺陷②：12 月第 5 课与 11 月第 5 课 record_id 相同 → inserted=false（跨月整条被吞）",
+   "pass": true,
+   "detail": {
+    "inserted": false,
+    "rid": "v6c-r5dev_22222222222222222222222222222222-complete-数学-d5"
+   }
+  },
+  {
+   "id": "B0",
+   "name": "前滚可用：3 个函数新增/重定义、4 参数 v1 仍在位（不破坏旧调用）、可执行语句零 DROP TABLE/DELETE/UPDATE",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "error": null,
+    "sigs": [
+     "r5_child_assessment_best(text,text,text,text)",
+     "r5_child_complete_course(text,text,integer,text)",
+     "r5_child_complete_course(text,text,integer,text,text)",
+     "r5_child_record_assessment(text,text,text,text,text,integer,jsonb)",
+     "r5_course_day_covered(text,text,text,integer)",
+     "r5_course_day_covered_basis(text,text,text,integer)",
+     "r5_month_course_qualification(text,text,text)"
+    ]
+   }
+  },
+  {
+   "id": "B1",
+   "name": "跨月不互相吞：11 月第 5 课与当月第 5 课各 1 行，month 分别 2026-11 / 当月，record_id 各含月份",
+   "pass": true,
+   "detail": {
+    "rows": [
+     {
+      "record_id": "v6c-r5dev_22222222222222222222222222222222-complete-2026-11-数学-d5",
+      "m": "2026-11",
+      "d": 5
+     },
+     {
+      "record_id": "v6c-r5dev_22222222222222222222222222222222-complete-2026-12-数学-d5",
+      "m": "2026-12",
+      "d": 5
+     }
+    ]
+   }
+  },
+  {
+   "id": "B2",
+   "name": "按课程日记账：11 月第 5 课覆盖回到 2026-11（basis=course-complete），当月另有一条、不跨科",
+   "pass": true,
+   "detail": {
+    "nov": "course-complete",
+    "dec": "course-complete",
+    "cn": null
+   }
+  },
+  {
+   "id": "B3",
+   "name": "幂等：同整轮重复派生 inserted=false，行数不增",
+   "pass": true,
+   "detail": {
+    "inserted": false
+   }
+  },
+  {
+   "id": "B4",
+   "name": "反串改：未来月 → FUTURE_MONTH；课程日与整轮不符 → ATTEMPT_SUBJECT_DAY_MISMATCH；非法月 → BAD_MONTH",
+   "pass": true,
+   "detail": {
+    "future": "FUTURE_MONTH",
+    "day": "ATTEMPT_SUBJECT_DAY_MISMATCH",
+    "badMonth": "BAD_MONTH"
+   }
+  },
+  {
+   "id": "B5",
+   "name": "不伪造：无 attempt 的「学完」被拒（R5_ATTEMPT_REQUIRED 异常），第 9 课无任何完成行",
+   "pass": true,
+   "detail": {
+    "result": {
+     "error": "R5_ATTEMPT_REQUIRED"
+    },
+    "day9rows": 0
+   }
+  },
+  {
+   "id": "C1",
+   "name": "历史月不再要求补做：11 月数学只做 5/17 → qualified=true，缺口进 waived/pending 而不进门槛",
+   "pass": true,
+   "detail": {
+    "qual": {
+     "q": true,
+     "reason": "COURSE_PROGRESS_OK",
+     "covered": 5,
+     "sched": 17,
+     "progress": 9,
+     "waived": 0,
+     "pending": 12
+    },
+    "perDay": {
+     "2": "course-complete",
+     "3": "course-complete",
+     "5": "course-complete",
+     "6": "course-complete",
+     "9": "course-complete",
+     "10": null,
+     "12": null,
+     "13": null,
+     "16": null,
+     "17": null,
+     "19": null,
+     "20": null,
+     "23": null,
+     "24": null,
+     "26": null,
+     "27": null,
+     "30": null
+    }
+   }
+  },
+  {
+   "id": "C2",
+   "name": "别名与不混科：语文 3 天覆盖（含历史中文行）；数学记录不会命中语文第 5 课",
+   "pass": true,
+   "detail": {
+    "cn": {
+     "q": true,
+     "covered": 3
+    },
+    "crossCnDay5": null
+   }
+  },
+  {
+   "id": "C3",
+   "name": "空档案仍拒：无任何真实课程推进 → COURSE_INCOMPLETE / NO_COURSE_PROGRESS（不放水）",
+   "pass": true,
+   "detail": {
+    "other": {
+     "q": false,
+     "reason": "COURSE_INCOMPLETE",
+     "sub": "NO_COURSE_PROGRESS"
+    }
+   }
+  },
+  {
+   "id": "C4",
+   "name": "当前月仍守「月底」：只做第 1 课 → COURSE_NOT_FINISHED；走到最后课程日 7 → COURSE_PROGRESS_OK",
+   "pass": true,
+   "detail": {
+    "early": {
+     "q": false,
+     "sub": "COURSE_NOT_FINISHED",
+     "last": 7,
+     "progress": 1,
+     "covered": 1,
+     "pending": [
+      3,
+      5,
+      7
+     ]
+    },
+    "done": {
+     "q": true,
+     "progress": 7,
+     "covered": 4
+    }
+   }
+  },
+  {
+   "id": "C5",
+   "name": "边界不变：未来月 FUTURE_MONTH、缺计划 PLAN_MISSING（12 月冻结期仍 fail-closed），均不误开",
+   "pass": true,
+   "detail": {
+    "future": "FUTURE_MONTH",
+    "noPlan": "PLAN_MISSING"
+   }
+  },
+  {
+   "id": "D1",
+   "name": "不动考试规则：本文件不含 0.8/80/20 题/覆盖 UPDATE、不改 weekly 取最佳、不动碎片表",
+   "pass": true,
+   "detail": {
+    "len": 16535
+   }
+  },
+  {
+   "id": "E1",
+   "name": "回退幂等：5 参数重载被 DROP、4 参数 v1 保留、basis/资格指纹回到现网口径，业务行数不变",
+   "pass": true,
+   "detail": {
+    "error": null,
+    "sigs": [
+     "r5_child_assessment_best(text,text,text,text)",
+     "r5_child_complete_course(text,text,integer,text)",
+     "r5_child_record_assessment(text,text,text,text,text,integer,jsonb)",
+     "r5_course_day_covered(text,text,text,integer)",
+     "r5_course_day_covered_basis(text,text,text,integer)",
+     "r5_month_course_qualification(text,text,text)"
+    ],
+    "basisNov": "course-complete",
+    "rowsBefore": 2,
+    "rowsBeforeRollback": 14,
+    "rowsAfterRollback": 14
+   }
+  }
+ ],
+ "passed": 15,
+ "total": 15
+}

@@ -724,19 +724,20 @@
    *      孩子设备的 deviceUpload() 从前从不调 ⇒ 完成态自 2026-11-20 起断流，
    *      月测整月覆盖（r5_course_day_covered_basis 第一口径 = course-complete）冻结。
    *
-   * 边界（与工单约束一一对应）：
+   * 边界（与工单约束一一对应，2026-12-14 老板裁决 `7691739472` 后修正）：
    *   · 只用既有设备令牌 + 既有接口 POST /v1/child/complete-course，不新增接口、不扩权；
-   *   · 只对「服务端回显 attempt_date = 上海当天」的整轮派生，往日补传一律跳过；
-   *   · 每条整轮用它自己的 subject / learning_day（用服务端回显，不用本机推测）；
-   *   · 先把待派生队列持久化，再发请求；失败留队列，刷新后同一台设备还能重试；
-   *   · 队列里非当天的条目自动作废（不追发历史完成态，也不追发历史奖励）；
+   *   · **取消「必须课程当天」**：课程日按序号（learning_day）识别，完成时间不等于课程日日期也记账；
+   *   · 每条整轮用它自己的 subject / learning_day / 所属月（全部取服务端回显，不用本机推测）；
+   *   · 所属月 = 该整轮 attempt_date 的月，绝不改写成今天的课程日/月；
+   *   · 先把待派生队列持久化，再发请求；失败留队列（账龄 3 天内）可重试；
+   *   · 只对「服务端核验通过」的整轮派生；家长密码放行 / 手动跳过不产生完成态；
    *   · 不触碰奖励：不入队碎片、不领取、不改 60% / 每日 2 / 保底 5。
    * ------------------------------------------------------------------ */
-  async function deriveTodayCompletions(out, todaySh) {
+  async function deriveCompletions(out, todaySh) {
     var mod = await r5LoadCompletionModule();
     if (!mod) { out.completions = { skipped: 'MODULE_UNAVAILABLE' }; return out.completions; }
 
-    var planned = mod.planToday(out && out.verified, todaySh);
+    var planned = mod.planDerive(out && out.verified, todaySh);
     var queue = mod.enqueue(mod.pruneQueue(readCompletionQueue(), todaySh), planned);
     var report = {
       planned: planned.length, queued: queue.length,
@@ -759,6 +760,7 @@
           subject: String(item.subject),
           day: Number(item.day),
           attempt_id: String(item.attempt_id),
+          month: String(item.month || ''),
         });
       } catch (e) {
         report.failed.push({
@@ -874,13 +876,7 @@
       }
     }
 
-    /* ---- 1.5) 当天完成态派生：只对「服务端核验通过且日期=上海今天」的整轮 ----
-     * 缺这一段时孩子设备永远不会有 course-complete，月测整月覆盖就一直冻结。
-     * 放在往日补传之前，保证 out.verified 里只有今天这一批（补传轮次日期不符，本来也会被滤掉）。 */
-    if (uploadRounds.length && out.verified.length) {
-      try { await deriveTodayCompletions(out, todaySh); }
-      catch (e) { out.errors.push('complete:' + String(e && (e.code || e.message) || 'UNKNOWN')); }
-    }
+    /* ---- 1.5) 完成态派生置后：见步骤 2.5（要同时覆盖今天批次与往日补传批次） ---- */
 
     /* ---- 2) 往日补传：独立批次，原日期原学习日；不触发完成态/奖励 ---- */
     if (backfillRounds.length) {
@@ -918,6 +914,15 @@
           }
         }
       }
+    }
+
+    /* ---- 2.5) 完成态派生：对**本批所有服务端核验通过**的整轮（今天 + 往日补传） ----
+     * 老板裁决 `7691739472`：课程日按序号记账，不要求完成时间等于课程日日期；
+     * 因此往日补传里核验通过的整轮同样派生，但用**它自己的日期/月份/学习日**，
+     * 绝不改写成今天。缺这一段时孩子设备永远不会有 course-complete，整月覆盖一直冻结。 */
+    if (out.verified.length) {
+      try { await deriveCompletions(out, todaySh); }
+      catch (e) { out.errors.push('complete:' + String(e && (e.code || e.message) || 'UNKNOWN')); }
     }
 
     if (!out.uploaded && !out.backfill_uploaded && !out.errors.length && !out.rejected.length) return out;

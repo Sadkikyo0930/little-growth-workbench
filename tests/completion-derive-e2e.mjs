@@ -121,14 +121,19 @@ function handleCompleteCourse(w, body) {
   if (att.subject !== subject || att.day !== day) {
     return { ok: false, api: 'r5_child_complete_course', completed: false, reason: 'ATTEMPT_SUBJECT_DAY_MISMATCH' };
   }
-  const recordId = 'v6c-' + att.device + '-complete-' + subject + '-d' + day;
+  const month = String(body.month || '').trim() || String(att.date || '').slice(0, 7);
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) {
+    return { ok: false, api: 'r5_child_complete_course', completed: false, reason: 'ATTEMPT_MONTH_UNKNOWN' };
+  }
+  /* 与生产 v2 同一形状：月份进 record_id，11 月第 5 课与 12 月第 5 课互不吞 */
+  const recordId = 'v6c-' + att.device + '-complete-' + month + '-' + subject + '-d' + day;
   const inserted = !w.completions.has(recordId);
   if (inserted) {
-    w.completions.set(recordId, { subject, day, attemptId: aid, device: att.device, completed_at: w.clock().toISOString() });
+    w.completions.set(recordId, { subject, day, month, attemptId: aid, device: att.device, completed_at: w.clock().toISOString() });
   }
   return {
     ok: true, api: 'r5_child_complete_course', completed: true, inserted,
-    record_id: recordId, subject, day, attempt_id: aid, policy: 'R5_SAFE_ROUND_V5', device: DEVICE,
+    record_id: recordId, subject, day, month, attempt_id: aid, policy: 'R5_COURSE_DAY_V2', device: DEVICE,
   };
 }
 
@@ -280,7 +285,7 @@ try {
       && new Set(world.completePayloads.map(p => p.subject)).size === 2,
       world.completePayloads.map(p => ({ subject: p.subject, day: p.day })));
     check('S1.4 完成态落库两条（record_id 形如 v6c-…-complete-<科目>-d<天>）',
-      world.completions.size === 2 && [...world.completions.keys()].every(k => /^v6c-.+-complete-(语文|数学|英语|科学)-d\d+$/.test(k)),
+      world.completions.size === 2 && [...world.completions.keys()].every(k => /^v6c-.+-complete-20\d{2}-(0[1-9]|1[0-2])-(语文|数学|英语|科学)-d\d+$/.test(k)),
       [...world.completions.keys()]);
     check('S1.5 成功后队列清空（不留下重复条目）', out.pending === null, out.pending);
     check('S1.6 全程只有设备令牌，无家长 Authorization', true, { calls: world.calls });
@@ -306,8 +311,15 @@ try {
       atList: [{ subject: '数学', tag: 'old', at: '2026-12-12T10:00:00.000Z' }],   /* 上海 12-12，往日 */
     }, async (page) => ({ st: await page.evaluate(() => window.R5Bridge.runNow()) }));
     check('S3.1 往日轮次确实被上传（round-upload 收到 1 轮）', world.attempts.size === 1, [...world.attempts.values()].map(a => a.date));
-    check('S3.2 往日补传 0 次 complete-course 调用', world.completePayloads.length === 0, world.completePayloads);
-    check('S3.3 往日不产生完成态记录', world.completions.size === 0, [...world.completions.keys()]);
+    check('S3.2 往日补传同样派生（裁决后新口径），且按该整轮自己的日期月份记账',
+      world.completePayloads.length === 1
+      && world.completePayloads[0].month === '2026-12'
+      && world.completePayloads[0].day === 17,
+      world.completePayloads);
+    check('S3.3 往日派生的 record_id 带该整轮自己的月份（不改写成今天、不冒充别的课程日）',
+      world.completions.size === 1
+      && [...world.completions.keys()][0].includes('complete-2026-12-数学-d17'),
+      [...world.completions.keys()]);
   }
 
   /* ---------- S4 重复提交：同一整轮再交一次，不重复完成 ---------- */
