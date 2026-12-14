@@ -32,7 +32,10 @@ export const KINDS = ['monthly', 'makeup'];
 const MONTH_RE = /^\d{4}-\d{2}$/;
 /* 月测题库是**独立命名空间** month-YYYY-MM（见 db/candidates/20261211_r5_monthly_paper_registry.sql）：
    周测的日期 id（2026-11-15）不是合法月测卷，本地就先拦一道。 */
-const PAPER_RE = /^month-\d{4}-\d{2}$/;
+/* LEARNING-CYCLE-ROUND（老板 7696149446）：月测卷按**学习周期轮次**归属，允许第四种写法 round-N；
+   旧写法 month-YYYY-MM 保留（旧标签只是卷的存储 id，不再代表「某日历月才能考」）。
+   两种写法在服务端解析到同一套卷，因此两者交卷会落到同一个成绩记录上。 */
+const PAPER_RE = /^(month-\d{4}-(0[1-9]|1[0-2])|round-\d{1,2})$/;
 // 补测专用：原课程日卷 day-YYYY-MM-DD（与月测物理分表；服务端同样两个方向都拒）
 const DAY_PAPER_RE = /^day-\d{4}-\d{2}-\d{2}$/;
 const DEVICE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/;

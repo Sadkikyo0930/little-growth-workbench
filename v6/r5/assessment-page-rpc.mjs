@@ -116,7 +116,7 @@ export function payloadOf(question, index) {
  * 镜像失败（core 未装载 / 存储不可写）时 `mirror.ok=false` 且**不写**，页面如实显示，
  * 绝不因为「云端成功」就声称「本机已同步」。
  */
-export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', sourceDay, paperDigest, auth: explicitAuth, storage, nowIso }) {
+export async function submitPicks({ familyId, deviceId, month, subject, paper, picks, kind = 'monthly', round, sourceDay, paperDigest, auth: explicitAuth, storage, nowIso }) {
   const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
   const endpoint = resolveEndpoint(explicit);
   if (!endpoint) {
@@ -159,11 +159,20 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
     answers[String(i + 1)] = payload;   // 题号是 1..N 的规范十进制
   }
   const rdb = makeRdb(auth);
-  // 题卷 id 按类型推导：补测 = 原课程日卷 day-YYYY-MM-DD（不是月测卷），月测 = month-YYYY-MM。
-  // 传进来的 paper 是页面对象（含 questions），所以从 month + sourceDay 拼，而不是从对象 toString。
+  // 题卷 id 按类型推导：补测 = 原课程日卷 day-YYYY-MM-DD（不是月测卷）；
+  // 月测 = 学习周期轮次 round-N（老板 7696149446），旧写法 month-YYYY-MM 仍可交。
+  // 传进来的 paper 是页面对象（含 questions），所以从 round / month 拼，而不是从对象 toString。
+  // 轮次优先：只要页面给出 round，就用 round-N —— 服务端把它解析成**当前这一轮实际使用的卷**，
+  // 页面因此不需要（也不应该）自己知道「卷是几月发布的」。
+  const roundNo = Number(round);
+  const roundId = Number.isInteger(roundNo) && roundNo >= 1 && roundNo <= 99 ? 'round-' + roundNo : null;
   const paperId = kind === 'makeup'
     ? 'day-' + month + '-' + String(sourceDay).padStart(2, '0')
-    : (/^month-\d{4}-\d{2}$/.test(String(paper)) ? String(paper) : 'month-' + month);
+    : (/^(month-\d{4}-\d{2}|round-\d{1,2})$/.test(String(paper))
+        ? String(paper)
+        : (roundId || 'month-' + month));
+  // 成绩读回键必须与交卷键同一套卷：轮次交卷就用轮次读回（服务端解析到同一卷标签）。
+  const bestKey = roundId || month;
   // 卷版本：页面渲染时从 r5_day_paper_public 拿到的 source_digest（补测必填）。
   // 传了就用「渲染时那一版」去判分 —— 服务端当前版本不同即拒，避免旧卷按新卷判分。
   const digest = typeof paperDigest === 'string' && /^[0-9a-f]{64}$/.test(paperDigest)
@@ -176,7 +185,7 @@ export async function submitPicks({ familyId, deviceId, month, subject, paper, p
   let restored = null;
   let mirror = null;
   if (out.ok) {
-    const best = await readBest({ rdb, familyId, month, subject, kind, uploadAllowed: true });
+    const best = await readBest({ rdb, familyId, month: bestKey, subject, kind, uploadAllowed: true });
     if (best.ok) restored = { best: best.best, attempts: best.attempts, gate: best.gate };
     // 镜像用**本次交卷的服务端返回**（correct/total/passed 全部服务端算），
     // 不用本地 picks 推算 —— 本模块不参与算分。
@@ -286,14 +295,16 @@ export async function fetchDayPaper({ familyId, month, subject, sourceDay, auth:
 }
 
 /** 跨设备恢复：只读回服务端「最佳 + 尝试次数」，不猜、不本地补算。 */
-export async function restore({ familyId, month, subject, kind = 'monthly', auth: explicitAuth }) {
+export async function restore({ familyId, month, subject, kind = 'monthly', round, auth: explicitAuth }) {
   const explicit = globalThis.__V6_ASSESSMENT_RPC_BASE__;
   if (!resolveEndpoint(explicit)) {
     return { ok: false, status: explicit ? 'ENDPOINT_NOT_ALLOWED' : 'RPC_DISABLED', best: null, attempts: 0 };
   }
   const auth = resolveAuth(familyId, explicitAuth);
   if (!auth) return { ok: false, status: 'NO_AUTH', best: null, attempts: 0 };
-  return readBest({ rdb: makeRdb(auth), familyId, month, subject, kind, uploadAllowed: true });
+  const roundNo = Number(round);
+  const key = (Number.isInteger(roundNo) && roundNo >= 1 && roundNo <= 99) ? 'round-' + roundNo : month;
+  return readBest({ rdb: makeRdb(auth), familyId, month: key, subject, kind, uploadAllowed: true });
 }
 
 function el(doc, tag, cls, text) {

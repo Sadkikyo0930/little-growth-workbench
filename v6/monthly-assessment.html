@@ -4,7 +4,7 @@
 <section class="card" id="paper"></section><section class="card" id="result" hidden></section></main>
 <script src="./r5/release-flags.js"></script><script src="./november-subject-schedule.js"></script><script src="./monthly-assessment-data.js"></script><script src="./monthly-assessment-core.js"></script><script src="./v6-voice.js"></script><script src="./v6-monthly-audio.js"></script>
 <script src="./v6-family-boot.js"></script>
-<script type="module" src="./r5/assessment-page-rpc.mjs?v=20261213-session-closure"></script>
+<script type="module" src="./r5/assessment-page-rpc.mjs?v=20261214-learning-cycle-round"></script>
 <script>(function(){'use strict';
 const q=new URLSearchParams(location.search),subject=q.get('subject')||'cn',preview=q.get('preview')==='1';
 const D=window.V6_MONTHLY_DATA,C=window.V6MonthlyAssessment;
@@ -15,12 +15,29 @@ const isEnPaper=subject==='en';
 // 与 Issue30 规则冲突。现改为：四科（含英语）一律先过真实 assessmentDayLocked 再决定能否进卷；
 // 英语解锁后仍跳转原卷页（不复制题目、不改英语卷内容）。不涉任何新阈值。
 const lock=C.assessmentDayLocked(new Date(),{schedule:window.V6_NOV_SCHEDULE});
-if(!preview && lock.locked){
+// LEARNING-CYCLE-ROUND（老板 7696149446）：月测开放按「30 天学习周期轮次」，不按日历月份/月末日。
+// 服务端资格回执（qualified / sub_reason / progress_day / round）才是权威：它说 qualified=true 才跳过日历闸门。
+// 没有回执时**保持原样的 fail-closed**（本机不猜「应该到 30 天了」）。
+const QUAL=globalThis.__V6_MONTHLY_QUAL__||null;
+const cycleAllowed=!!(QUAL&&QUAL.qualified===true);
+const cycleRound=(QUAL&&Number.isInteger(QUAL.round)&&QUAL.round>=1)?QUAL.round:null;
+if(!preview && lock.locked && !cycleAllowed){
   document.getElementById('title').textContent=paper.name+'月末测评 · 已锁定';
-  document.getElementById('mode').textContent=lock.reason==='COURSE_NOT_COMPLETE'
-    ?'四科课程尚未全部完成，月测未解锁；请继续学习，完成后于月末测评日再来。'
-    :'当前不是月末测评日，月测未解锁；请继续学习。';
-  document.getElementById('paper').textContent='月测尚未解锁（'+(lock.reason||'LOCKED')+'）。';
+  const sub=QUAL&&QUAL.sub_reason?String(QUAL.sub_reason):'';
+  let why;
+  if(sub==='PAPER_NOT_PUBLISHED'||sub==='PAPER_SUBJECT_MISSING'){
+    why='本轮 30 天测评卷尚未准备（这一轮还没有发布对应试卷），不是课程没学完。';
+  }else if(sub==='PROGRESS_NOT_30'){
+    why='学习第 '+(QUAL&&QUAL.progress_day!=null?QUAL.progress_day:'?')+'/30 天；完成第 30 天当天课程后次日开放。';
+  }else if(sub==='DAY30_DONE_UNLOCK_NEXT_DAY'){
+    why='第 30 天课程已完成，按规则次日开放四科月测'+(QUAL&&QUAL.unlock_on?('（'+QUAL.unlock_on+'）'):'')+'。';
+  }else if(lock.reason==='COURSE_NOT_COMPLETE'){
+    why='四科课程尚未全部完成，月测未解锁；请继续学习，完成第 30 天当天课程后次日开放（不再要求赶在某个日历月末日）。';
+  }else{
+    why='月测尚未解锁；请继续学习。';
+  }
+  // 说明写在 #paper 里：v6-family-boot 会重写 #mode（登录提示），锁定原因不能被它盖掉。
+  document.getElementById('paper').textContent='月测尚未解锁（'+(sub||lock.reason||'LOCKED')+'）。'+why;
   return;
 }
 if(isEnPaper){location.replace(paper.paper||'./english-monthly-assessment.html');return}
@@ -34,7 +51,7 @@ document.getElementById('mode').textContent=(preview?'家长预览：不保存�
  const t=C.createCloudTransport({baseUrl:base,fetchImpl:globalThis.fetch,allowedBases:allowed,familyId:fid,month:'2026-11'});
  C.restoreAndRender(t,localStorage,fid,'2026-11').then(r=>{if(r.ok&&r.restored>0)document.getElementById('mode').textContent+='（已从隔离网关恢复 '+r.restored+' 条）';});
 })();
-window.addEventListener('load',function(){if(globalThis.__V6_ASSESSMENT_RPC__!==true)return;const p2=globalThis.__V6_ASSESSMENT_RPC_PAGE__;if(!p2)return;p2.ensurePageAuth().then(function(id){if(!id||id.ok!==true)return null;return p2.restoreLine({familyId:id.familyId,month:D.month,subject:subject});}).then(function(l){if(l){document.getElementById('mode').textContent+=l;}}).catch(function(){});});
+window.addEventListener('load',function(){if(globalThis.__V6_ASSESSMENT_RPC__!==true)return;const p2=globalThis.__V6_ASSESSMENT_RPC_PAGE__;if(!p2)return;p2.ensurePageAuth().then(function(id){if(!id||id.ok!==true)return null;return p2.restoreLine({familyId:id.familyId,month:D.month,subject:subject,round:cycleRound||1});}).then(function(l){if(l){document.getElementById('mode').textContent+=l;}}).catch(function(){});});
 const host=document.getElementById('paper');let picks=paper.questions.map(()=>-1),done=false;
 paper.questions.forEach((item,i)=>{const box=document.createElement('div');box.className='card';
 const meta=document.createElement('div');meta.className='meta';meta.textContent='课程日 11-'+String(item.day).padStart(2,'0')+' · 第'+item.lesson+'课 · '+item.point;box.append(meta);
@@ -57,7 +74,7 @@ if(globalThis.__V6_ASSESSMENT_RPC__===true&&globalThis.__V6_ASSESSMENT_RPC_PAGE_
  P.ensurePageAuth().then(function(id){
    if(!id||id.ok!==true){rpcFail(P.pageAuthText(id)+'（本次作答仍在页面上，可点「重试交卷」再试）');return null;}
    const rpcdev=P.ensureDeviceId(localStorage)||globalThis.__V6_DEVICE_ID__||'';
-   return P.submitPicks({familyId:id.familyId,deviceId:rpcdev,month:D.month,subject:subject,paper:paper,picks:picks,kind:'monthly'});
+   return P.submitPicks({familyId:id.familyId,deviceId:rpcdev,month:D.month,subject:subject,paper:paper,picks:picks,kind:'monthly',round:cycleRound||1});
  }).then(function(r){
    if(!r)return;
    P.renderResult({doc:document,resultEl:document.getElementById('result'),r:r,paper:paper,picks:picks});

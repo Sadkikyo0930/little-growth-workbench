@@ -74,6 +74,20 @@ export function unlockDateOf(qual) {
   return done ? nextCalendarDay(done) : null;
 }
 
+/** 轮次号（服务端 round 字段）；读不到就是 null（不猜第几轮）。 */
+function roundOf(qual) {
+  const n = intOf(qual && qual.round);
+  return n != null && n >= 1 ? n : null;
+}
+
+/** 「第 N 轮 30 天学习测评」：服务端给了 round_label 就用它，否则按轮次号自拼，都没有就说「本轮」。 */
+function roundTextOf(qual) {
+  const label = qual && typeof qual.round_label === 'string' ? qual.round_label.trim() : '';
+  if (label) return label;
+  const n = roundOf(qual);
+  return n == null ? '本轮' : ('第' + n + '轮30天学习测评');
+}
+
 function lock(state, extra) {
   return Object.assign({
     handled: true, allowed: false, level: 'course-incomplete',
@@ -145,15 +159,43 @@ export function explainThirtyDayLock(qual, ctx = {}) {
     });
   }
 
-  /* ④ 月卷归属受限：只解释，不改规则（规则待老板裁决）。 */
+  /* ④ 本轮**确实没有已发布卷**：这是唯一该说「尚未准备」的场景（老板 7696149446 第 4 条）。
+     不按日历月份说无卷 —— 判定来自服务端轮次解析（r5_assessment_rounds），不是本机日历。 */
+  if (sub === 'PAPER_NOT_PUBLISHED' || reason === 'PAPER_NOT_PUBLISHED') {
+    const roundLabel = roundTextOf(qual);
+    return lock({}, {
+      code: 'PAPER_NOT_PUBLISHED', source, round: roundOf(qual),
+      title: roundLabel + '测评卷尚未准备 · ' + name + '暂不能开考',
+      reason: '这一轮 30 天学习周期还没有**已发布**的测评卷，所以现在没有卷可考。'
+        + '这不是锁住孩子：完成 30/30 后一旦这一轮的卷真实制作并发布，入口会自动出现，'
+        + '不需要补做历史课程、也不需要等某个日历月份。',
+      next: NEXT.lessons,
+    });
+  }
+
+  /* ④b 轮次在、但这一科没有卷：如实说缺这一科（不当成「资格没到」）。 */
+  if (sub === 'PAPER_SUBJECT_MISSING' || reason === 'PAPER_SUBJECT_MISSING') {
+    const roundLabel = roundTextOf(qual);
+    return lock({}, {
+      code: 'PAPER_SUBJECT_MISSING', source, round: roundOf(qual),
+      title: roundLabel + '缺少' + name + '卷 · 该科暂不能开考',
+      reason: '这一轮测评卷已发布，但' + name + '这一科还没有卷；其余科目不受影响。'
+        + '请等这一科的卷发布后再来，不要用别的科目的成绩代替。',
+      next: NEXT.lessons,
+    });
+  }
+
+  /* ④c 旧版服务端仍按日历月份拦（HISTORY_MONTH_CLOSED / PAPER_MONTH_NOT_COMPLETION_MONTH）：
+     老板 7696149446 第 3、5 条已废止这类日历护栏。这里**不放行**（服务端才是权威），
+     只如实说明「这是旧口径回执」，避免让家长以为是孩子没学完。 */
   if (sub === 'PAPER_MONTH_NOT_COMPLETION_MONTH' || reason === 'HISTORY_MONTH_CLOSED') {
-    const cm = String(qual.completion_month || '').slice(0, 7);
     return lock({}, {
       code: 'PAPER_MONTH_NOT_COMPLETION_MONTH', source,
-      title: name + '月测已锁定 · 该月份不在可参加范围',
-      reason: '完成 ' + gate + '/' + gate + ' 后可参加的是「当前月」或「完成当月」' + (cm ? '（' + cm + '）' : '')
-        + '的月卷；历史月份的月卷不回头开放。这个范围规则还在等老板裁决，暂不改动。',
-      next: NEXT.papers,
+      title: name + '月测已锁定 · 服务端返回旧日历口径',
+      reason: '服务端仍在用「当前月 / 完成当月」这类日历范围判断（旧口径）。'
+        + '按最新裁决，月测按学习周期轮次走、不再按日历月份，这一判定应当被移除；'
+        + '在服务端口径更新前本页不会放行，也不会把它显示成「课程没学完」。',
+      next: NEXT.retry,
     });
   }
 
@@ -255,4 +297,6 @@ export const MONTHLY_30DAY_SUB_REASONS = [
   'PROGRESS_NOT_30', 'DAY30_NOT_COMPLETED', 'DAY30_DONE_UNLOCK_NEXT_DAY',
   'PROGRESS_UNINITIALIZED', 'DAY30_PLAN_UNKNOWN', 'DAY30_EVIDENCE_INVALID',
   'PAPER_MONTH_NOT_COMPLETION_MONTH',
+  'PAPER_NOT_PUBLISHED',
+  'PAPER_SUBJECT_MISSING',
 ];
