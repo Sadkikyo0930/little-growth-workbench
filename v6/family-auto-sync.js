@@ -114,6 +114,10 @@ function build(s,b){
  });
  Object.keys(s.weeklyExams||{}).forEach(function(week){var exam=s.weeklyExams[week];
   if(!exam||!exam.finishedAt||!Number.isFinite(Date.parse(exam.finishedAt))||Date.parse(exam.finishedAt)<Date.parse(b.start))return;
+  // 2026-12-15（Issue #15）卷周键从 key() 改为 examDate-7 后，旧的未完成轮次会以“别名”方式
+  // 同时挂在旧键与新键下（同一对象，不删除旧进度）。这里只按轮次自己的 week 上报一次，
+  // 避免同一 attempt 被当成两周的周测重复上传。
+  if(exam.week&&exam.week!==week)return;
   arr.push({record_id:"v6-"+prefix+"-weekly-"+week,record_type:"weekly-exam",subject:"四科周测",learning_day:dayIndex(week),record_data:{version:1,source:"v6",week:week,finished_at:exam.finishedAt,answers:exam.answers||{}}})
  });
  if(course.englishMonthlyExam&&course.englishMonthlyExam.finishedAt&&Date.parse(course.englishMonthlyExam.finishedAt)>=Date.parse(b.start)){
