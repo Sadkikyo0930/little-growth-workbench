@@ -60,6 +60,10 @@ sc:[
 ]};
 const $=id=>document.getElementById(id);
 const screen=$('weeklyExam');if(!screen)return;
+/* 2026-12-16（指令 7758291176）：正式考试日/卷周/已发布题库统一规则唯一事实源；
+   规则脚本缺失时 fail-closed，不开放周测，绝不回落旧题库。 */
+const RULES=window.V6WeeklyPaperRules;
+if(!RULES||typeof RULES.officialExamOk!=='function')return;
 // Retire the temporary English inspection page; formal English course and monthly exam remain intact.
 if($('englishPreviewMenu'))$('englishPreviewMenu').remove();
 if($('englishPreviewHomeBtn'))$('englishPreviewHomeBtn').parentElement.remove();
@@ -135,47 +139,73 @@ sc:[
 ['从冰块变成液态水，水经历了什么变化？',['融化','凝结','燃烧'],0,'固态冰吸热转成液态水，称为融化。']
 ]};
 
+
+/* 2026-12-16（指令 7758291176）：2026-12-20（第 5 次正式周测，卷周 2026-12-13）真实新卷。
+   依据真实课程：语文第 18/20/21/23 日课（借书登记、影子观察、寄信、古诗复习）；
+   数学第 17-24 日课（立体方块计数、凑十/拆十巧算、乘法分组、人民币找零、对称图形）；
+   英语第 10-14 课拼读（th / sh / ing / ight / ake / at）；科学第 5-7 课
+   （磁铁小实验、天气观察站、漂浮与下沉）。题目与选项顺序必须与服务端可信答案
+   r5_weekly_answer_key_all() 的 '2026-12-13' 键逐字一致（隔离候选 SQL 见
+   db/candidates/20261216_r5_weekly_dec_paper_20261213.sql）。 */
+/* @weekly-dec-paper:begin */
+const WEEK4_QUESTIONS={
+cn:[
+['《动物的家》故事中，小宇在书架上最初看到了什么？',['一个空空的位置','一把蓝色雨伞','一串脚印'],0,'小宇想借的《动物的家》一开始位置是空的，后来靠线索找回。'],
+['小宇和小美在桌上发现了什么线索？',['借书卡','红色细线','银杏叶书签'],0,'桌上的借书卡写着名字，是重要的寻找线索。'],
+['后来大家决定用什么办法方便管理借书？',['借书登记表','风筝飞行图','影子比赛表'],0,'故事结尾大家用借书登记表来登记借阅。'],
+['小宇和小美在哪里观察影子？',['学校操场','博物馆','邮局'],0,'他们先在学校操场观察一天中影子的变化。'],
+['按照老师的解释，影子是怎样形成的？',['身体挡住了阳光','影子从书包里跑出来','地上原本画着黑线'],0,'光被不透明物体挡住的地方会形成影子。'],
+['小宇和妈妈到哪里给爷爷寄信？',['邮局','池塘边','博物馆'],0,'小宇把画装进信封，和妈妈到邮局寄给爷爷。']
+],
+ma:[
+['三列方块分别叠了2层、3层、2层，一共有几块？',['6块','7块','8块'],1,'2＋3＋2＝7，每一列的方块都要数进去。'],
+['计算8＋7时，先把8凑成10，再加5，结果是？',['14','15','16'],1,'8＋2＝10，7分成2和5，10＋5＝15。'],
+['计算15－8时，可以先算10－8＝2，再算2＋5，结果是？',['6','7','8'],1,'15分成10和5，10－8＝2，2＋5＝7。'],
+['每排有4辆赛车，3排一共有多少辆？',['10辆','11辆','12辆'],2,'3个4相加：4＋4＋4＝12，也可以用乘法三四十二。'],
+['用10元买一件6元的赛车玩具，应找回几元？',['3元','4元','5元'],1,'用付的钱减去商品价格：10－6＝4元。'],
+['下面哪种图形沿一条直线对折后两边能完全重合？',['正方形','任意三角形','不规则四边形'],0,'正方形是轴对称图形，沿对称轴对折两边完全重合。']
+],
+en:[
+['Which word has the "th" sound?',['thin','ship','cake'],0,'thin 开头 th 发清音，ship 是 sh，cake 是 ake。'],
+['Choose the word that begins with "sh".',['shell','thin','lake'],0,'shell 以拼读块 sh 开头，thin 以 th 开头。'],
+['Which word has the "ing" ending?',['sing','sight','make'],0,'sing 结尾是 ing，sight 含 ight，make 含 ake。'],
+['Which word rhymes with "light"?',['night','lake','ship'],0,'light 和 night 都含 ight 拼读块，读音相押。'],
+['Choose the word with the "ake" sound.',['cake','cat','can'],0,'cake 含 ake 拼读块，cat 和 can 含 at/an。'],
+['Which word has the "at" sound?',['hat','hot','hit'],0,'hat 含 at 拼读块，hot 和 hit 分别是 ot、it。']
+],
+sc:[
+['两个磁铁相同的磁极靠近时会怎样？',['互相排斥','变成水','一定粘住'],0,'相同磁极互相排斥，不同磁极互相吸引。'],
+['什么工具能测量气温？',['温度计','尺子','放大镜'],0,'温度计可以测量气温，尺子量长度，放大镜帮助观察。'],
+['想比较三天的天气，最好怎样做？',['每天同一时间记录','只记今天','只听别人猜'],0,'在同一时间记录云量、气温、风等，才方便比较。'],
+['橡皮泥捏成小船后，可能怎样？',['比球形更容易浮起','一定变成木头','不受水影响'],0,'改变形状可以让同一团橡皮泥排开更多水，更容易浮起。'],
+['为什么空塑料瓶常常能浮在水面上？',['里面有空气且整体密度较小','因为颜色鲜艳','因为名字叫瓶子'],0,'空瓶内有空气，整体密度比水小，所以容易浮。'],
+['水边做浮沉实验时应注意什么？',['大人陪同并远离深水','独自去河边','趴在水池边'],0,'做水边实验要有大人陪同，并远离深水区域。']
+]};
+/* @weekly-dec-paper:end */
+
 const ids=['cn','ma','en','sc'];
 let practice=false,current=null,viewAttempt=null;
-const FIRST_SUNDAY='2026-11-15',SECOND_SUNDAY='2026-11-22',THIRD_SUNDAY='2026-11-29';
 // 隔离测试钩子：只有本机页面可覆盖“今天”，生产域名永不生效（与 weeklyCfg 的隔离口径一致）。
 function shToday(){
  const test=window.__V6_WEEKLY_TEST_TODAY__;
  if(test&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return String(test);
  try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date())}catch(e){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
-function dayString(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function sunday(){const t=Date.parse(shToday()+'T12:00:00Z');return Number.isFinite(t)&&new Date(t).getUTCDay()===0}
-function key(){const t=Date.parse(shToday()+'T12:00:00Z');const d=new Date(t);d.setUTCDate(d.getUTCDate()-d.getUTCDay());return dayString(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())))}
-// 11/15 was missed because the old baseline entry intercepted the weekly exam.
-// The parent elected to defer the *first* official paper to Sunday 11/22.
-// There is no Monday makeup and later weekly papers shift by one Sunday.
-const OFFICIAL_FIRST_DATE='2026-11-22',OFFICIAL_SECOND_DATE='2026-11-29',OFFICIAL_THIRD_DATE='2026-12-06';
-/* 2026-12-15（Issue #15）：正式周测轮次表 —— 唯一事实源。
-   - 卷周 paper_week 与服务端 public.r5_weekly_paper_for_exam(date) 逐字同规则：
-     三个历史特判（11/22→11/15、11/29→11/22、12/06→11/29），其余一律取 examDate-7。
-     客户端此前用 key() 返回考试当天所在周日（12/13→'2026-12-13'），与服务端的 '2026-12-06' 不一致，
-     导致 12/13 起的正式周测即使显示修好了，上传也必然被云端判为“无此卷”。
-   - 已发布可信题库 = 生产 r5_weekly_answer_key_all() 的键，当前只有 3 个（实测 2026-12-15 只读）。
-     服务端增卷后必须同步本表，否则新卷会被当成“未发布”而挡住，属于 fail-closed 的预期行为。 */
-const PUBLISHED_WEEKLY_PAPERS=['2026-11-15','2026-11-22','2026-11-29'];
-const OFFICIAL_ROUND_ANCHOR=OFFICIAL_FIRST_DATE; // 2026-11-22 = 第 1 次正式周测
+function dayString(d){return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')}
+/* 2026-12-15（Issue #15）/ 2026-12-16（指令 7758291176）：
+   正式考试日、卷周映射、已发布可信题库统一由 v6/weekly-paper-rules.js 提供，
+   与 family-auto-sync.js、family-sync.html 共用同一份规则，不再各自复制。 */
+const FIRST_SUNDAY=RULES.FIRST_SUNDAY,SECOND_SUNDAY=RULES.SECOND_SUNDAY,THIRD_SUNDAY=RULES.THIRD_SUNDAY;
+const OFFICIAL_FIRST_DATE=RULES.OFFICIAL_FIRST_DATE,OFFICIAL_SECOND_DATE=RULES.OFFICIAL_SECOND_DATE,OFFICIAL_THIRD_DATE=RULES.OFFICIAL_THIRD_DATE;
+const PUBLISHED_WEEKLY_PAPERS=RULES.PUBLISHED_WEEKLY_PAPERS;
+const OFFICIAL_ROUND_ANCHOR=RULES.OFFICIAL_ROUND_ANCHOR;
 /* @weekly-round-logic:begin */
-function paperWeekForExam(examDate){
- if(examDate===OFFICIAL_FIRST_DATE)return FIRST_SUNDAY;
- if(examDate===OFFICIAL_SECOND_DATE)return SECOND_SUNDAY;
- if(examDate===OFFICIAL_THIRD_DATE)return THIRD_SUNDAY;
- const t=Date.parse(String(examDate)+'T12:00:00Z');
- return Number.isFinite(t)?dayString(new Date(t-7*86400000)):String(examDate);
-}
-function roundNoForExam(examDate){
- const a=Date.parse(OFFICIAL_ROUND_ANCHOR+'T12:00:00Z'),t=Date.parse(String(examDate)+'T12:00:00Z');
- if(!Number.isFinite(a)||!Number.isFinite(t)||t<a)return null;
- return Math.round((t-a)/604800000)+1;
-}
-function weeklyPaperPublished(paperWeek){return PUBLISHED_WEEKLY_PAPERS.indexOf(paperWeek)>=0}
-function bankOfPaper(paperWeek){
- return paperWeek===FIRST_SUNDAY?'base':paperWeek===SECOND_SUNDAY?'week2':paperWeek===THIRD_SUNDAY?'week3':'none';
-}
+function paperWeekForExam(examDate){return RULES.paperWeekForExam(examDate)}
+function roundNoForExam(examDate){return RULES.roundNoForExam(examDate)}
+function weeklyPaperPublished(paperWeek){return RULES.weeklyPaperPublished(paperWeek)}
+function bankOfPaper(paperWeek){return RULES.bankOfPaper(paperWeek)}
+function officialExamOk(examDate,paperWeek){return RULES.officialExamOk(examDate,paperWeek)}
+function isSundayDate(date){return RULES.isSundayDate(date)}
 function monthDayText(date){
  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date||''));
  return m?(Number(m[2])+'月'+Number(m[3])+'日'):(String(date||'')||'—');
@@ -199,27 +229,56 @@ function legacyWeekKey(examDate){
  const d=new Date(t);d.setUTCDate(d.getUTCDate()-d.getUTCDay());
  return dayString(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())));
 }
+/* 2026-12-16（指令 7758291176）：轮次身份必须核验，不再用“槽位有东西就返回”。
+   碰撞场景：旧代码把 12/13 的轮次存在旧键 '2026-12-13'；新卷周规则下
+   12/20 的卷周也恰好是 '2026-12-13'。旧轮次（examDate=2026-12-13）绝不能被
+   当成 12/20 的轮次，也不能被覆盖；新轮次在槽位被占用时存到
+   '2026-12-13@2026-12-20' 日期限定槽，旧键对象原样保留。 */
+function roundSlotKey(paperWeek,examDate){return String(paperWeek)+'@'+String(examDate)}
+function roundBelongsTo(round,paperWeek,examDate){
+ if(!round||typeof round!=='object'||!examDate)return false;
+ if(round.examDate!==examDate)return false;
+ return paperWeek===paperWeekForExam(examDate);
+}
 function localRoundOf(paperWeek,examDate){
+ if(!examDate||!isSundayDate(examDate)||paperWeek!==paperWeekForExam(examDate))return null;
  const s=store();
- if(s[paperWeek])return s[paperWeek];
- const lk=legacyWeekKey(examDate||'');
- if(lk!==paperWeek&&s[lk]&&typeof s[lk]==='object'){
+ const dk=roundSlotKey(paperWeek,examDate);
+ if(s[dk]&&roundBelongsTo(s[dk],paperWeek,examDate))return s[dk];
+ if(s[paperWeek]&&roundBelongsTo(s[paperWeek],paperWeek,examDate))return s[paperWeek];
+ const lk=legacyWeekKey(examDate);
+ if(lk!==paperWeek&&s[lk]&&roundBelongsTo(s[lk],paperWeek,examDate)){
   const legacy=s[lk];
-  if(!legacy.examDate)legacy.examDate=examDate;
-  s[paperWeek]=legacy; // 同一对象补登记：旧键保留，不搬家、不删除。
+  // 同一对象补登记到不与其它考试冲突的槽：优先原卷周键；被别的考试占用时用日期限定槽。
+  const target=s[paperWeek]?dk:paperWeek;
+  if(!s[target])s[target]=legacy;
   return legacy;
  }
  return null;
 }
-function saveExam(){if(!practice){store()[current.week]=current;save()}}
+function roundSlotOf(exam){
+ if(!exam||!exam.week)return null;
+ const s=store(),wk=exam.week,ed=String(exam.examDate||'');
+ const dk=roundSlotKey(wk,ed);
+ if(ed&&s[dk]===exam)return dk;
+ if(s[wk]===exam)return wk;
+ if(ed&&s[wk]&&s[wk].examDate&&s[wk].examDate!==ed)return dk;
+ return wk;
+}
+function putRound(exam){const k=roundSlotOf(exam);if(k)store()[k]=exam}
+function saveExam(){if(!practice&&current)putRound(current);if(!practice)save()}
 
 /* ---- 2026-11-22：正式周测支持同一周内多次挑战（每轮独立 attempt_id，成绩取四科最佳） ---- */
 // 本机保留已交卷轮次，避免“再挑战”覆盖上一次的 21/24 与四科明细；云端另有完整历史。
 const WEEKLY_LOCAL_HISTORY_MAX=24;
 function weeklyHistory(){return state.weeklyAttempts||(state.weeklyAttempts={})}
+/* 历史桶按考试日（examDate）归档：旧数据的桶键 = 旧周测的周日 = examDate，
+   因此历史全部保留；相邻周共享卷周键时不会把两场考试的最佳成绩混在一起。 */
+function historyBucket(week,examDate){return String(examDate||week)}
 function archiveWeeklyAttempt(exam){
  if(practice||!exam||!exam.attemptId||!exam.finishedAt)return;
- const h=weeklyHistory(),list=h[exam.week]||(h[exam.week]=[]);
+ const k=historyBucket(exam.week,exam.examDate||shToday());
+ const h=weeklyHistory(),list=h[k]||(h[k]=[]);
  if(list.some(x=>x.attemptId===exam.attemptId))return;
  list.push({week:exam.week,attemptId:exam.attemptId,examDate:exam.examDate||shToday(),
   createdAt:exam.createdAt||null,finishedAt:exam.finishedAt,
@@ -227,13 +286,14 @@ function archiveWeeklyAttempt(exam){
   answers:exam.answers||{}});
  while(list.length>WEEKLY_LOCAL_HISTORY_MAX)list.shift();
 }
-function weeklyAttemptsOf(week){
- const list=(weeklyHistory()[week]||[]).slice();
- if(!practice&&current&&current.week===week&&current.finishedAt&&!list.some(x=>x.attemptId===current.attemptId))list.push(current);
+function weeklyAttemptsOf(week,examDate){
+ const bucket=examDate||week;
+ const list=(weeklyHistory()[bucket]||[]).filter(x=>!examDate||!x.examDate||x.examDate===examDate).slice();
+ if(!practice&&current&&current.week===week&&(!examDate||current.examDate===examDate)&&current.finishedAt&&!list.some(x=>x.attemptId===current.attemptId))list.push(current);
  return list;
 }
-function weeklyBestLocal(week){
- const list=weeklyAttemptsOf(week),best={};ids.forEach(id=>{best[id]=0});
+function weeklyBestLocal(week,examDate){
+ const list=weeklyAttemptsOf(week,examDate),best={};ids.forEach(id=>{best[id]=0});
  list.forEach(a=>ids.forEach(id=>{
   const c=Object.values(a.answers||{}).filter(x=>x.subject===id&&x.correct).length;
   if(c>best[id])best[id]=c;
@@ -242,11 +302,11 @@ function weeklyBestLocal(week){
 }
 // 本机历史 + 云端历史合并：换设备或清缓存后，仍按云端四科最佳展示。
 function weeklyBestView(week,examDate){
- const local=weeklyBestLocal(week);
+ const local=weeklyBestLocal(week,examDate);
  const best={},count=local.count;
  ids.forEach(id=>{best[id]=local.best[id]||0});
  let cloud=false;
- const st=(weeklyMeta(week)||{}).status;
+ const st=(weeklyMeta(week,examDate)||{}).status;
  if(st&&Array.isArray(st.subjects)&&st.subjects.length===4&&(!examDate||!st.exam_date||st.exam_date===examDate)){
   st.subjects.forEach(s=>{const id=ids.find(x=>SUBJECTS[x]===s.subject);if(id)best[id]=Math.max(best[id],Number(s.correct)||0)});
   cloud=true;
@@ -259,16 +319,16 @@ function bestLineText(v){return '本周最佳（四科分别取最佳）：'+v.t
 function bestNoteText(v){return v.passed?'✅ 本周四科测评已达标（再挑战不会降低该结果）':'⏳ 还有学科未达到每科 80%，可以当天继续挑战。'}
 function retryWeekly(){
  if(practice||!current||!officialAllowed())return;
- // 未发布卷不重开新一轮：旧题库复习卷不能变成“正式第 N 次”记录。
- if(!weeklyPaperPublished(current.week))return;
+ // 未发布卷/身份不匹配不重开新一轮：旧题库复习卷不能变成“正式第 N 次”记录。
+ if(!officialExamOk(current.examDate,current.week))return;
  archiveWeeklyAttempt(current);
  const week=current.week,fresh=build(week);
  fresh.examDate=shToday();
- store()[week]=fresh;
+ putRound(fresh);
  current=fresh;practice=false;viewAttempt=null;
  saveExam();save();
  // 新一轮必须使用全新 attempt_id，不能复用上一轮云端状态。
- const prev=weeklyMeta(week)||{};
+ const prev=weeklyMeta(week,fresh.examDate)||{};
  saveWeeklyMeta(week,{seq:Number(prev.seq)||0,attemptId:fresh.attemptId,examDate:fresh.examDate,
   paperWeek:week,state:'LOCAL_PENDING',previousAttempt:prev.attemptId||null});
  $('weeklyResult').hidden=true;$('weeklyPlay').hidden=false;
@@ -289,9 +349,24 @@ function weeklyCfg(){
   device:(test&&test.device)||localStorage.getItem('r5_device')||''
  };
 }
-function weeklyMetaKey(week){return 'v6-weekly-upload-v1:'+week}
-function weeklyMeta(week){try{return JSON.parse(localStorage.getItem(weeklyMetaKey(week))||'null')}catch(e){return null}}
-function saveWeeklyMeta(week,meta){try{localStorage.setItem(weeklyMetaKey(week),JSON.stringify(meta))}catch(e){}}
+/* 元数据同样带考试日身份：卷周相同的两场考试不会共用同步状态/节流序号。
+   旧键（无 examDate）只在记录的 examDate 缺失或相等时回读，避免旧考试状态串到新考试。 */
+function weeklyMetaKey(week,examDate){return 'v6-weekly-upload-v1:'+String(week)+(examDate?'@'+String(examDate):'')}
+function weeklyMeta(week,examDate){
+ try{
+  const v=JSON.parse(localStorage.getItem(weeklyMetaKey(week,examDate))||'null');
+  if(v)return v;
+  if(examDate){
+   const legacy=JSON.parse(localStorage.getItem(weeklyMetaKey(week))||'null');
+   if(legacy&&(!legacy.examDate||legacy.examDate===examDate))return legacy;
+  }
+ }catch(e){}
+ return null;
+}
+function saveWeeklyMeta(week,meta){
+ const ed=meta&&meta.examDate?meta.examDate:'';
+ try{localStorage.setItem(weeklyMetaKey(week,ed),JSON.stringify(meta))}catch(e){}
+}
 function newAttemptId(){
  try{if(crypto&&crypto.randomUUID)return crypto.randomUUID()}catch(e){}
  return 'wk-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
@@ -302,7 +377,7 @@ function weeklyRounds(exam){
  for(let i=0;i<exam.questions.length;i++){
   const ref=exam.questions[i],ans=exam.answers[i];
   if(!ref||!ans)continue;
-  const pool=ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;
+  const pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;
   const row=pool[ref.id][ref.idx];
   const idx=counts[ref.id]++;
   const chosenText=ans.chosen!==undefined?ans.chosen:ans.selected;
@@ -322,24 +397,31 @@ async function weeklyPost(path,body){
  if(!res.ok||!json||json.error)throw new Error((json&&json.error)||('HTTP_'+res.status));
  return json;
 }
+/* 同步前置校验：与 family-auto-sync / family-sync 同一规则。未发布卷、
+   旧键复习卷、卷周/考试日不匹配的轮次一律不上传、不查询云端，也不写任何云端记录；
+   本机成绩与 attempt_id 原样保留。 */
+function weeklyExamUploadable(exam){
+ if(!exam||!exam.finishedAt||!exam.attemptId)return false;
+ return officialExamOk(exam.examDate,exam.week);
+}
 async function uploadWeeklyExam(exam){
  if(practice||!exam||!exam.finishedAt||!exam.attemptId)return;
- // 未发布正式卷（服务端无可信题库）一律不上传：既避免必然被拒的 SYNC_FAILED 噪声，
- // 也不把“旧题库复习卷”冒充成云端正式成绩。本机成绩与 attempt_id 原样保留。
- if(!weeklyPaperPublished(exam.week)){
-  const m=weeklyMeta(exam.week)||{};
-  m.attemptId=exam.attemptId;m.examDate=exam.examDate||shToday();m.paperWeek=exam.week;
-  m.state='PAPER_NOT_PUBLISHED';m.error='正式卷未发布：成绩保留在本机，未上传云端';
+ if(!weeklyExamUploadable(exam)){
+  const ed=exam.examDate||shToday();
+  const m=weeklyMeta(exam.week,ed)||{};
+  m.attemptId=exam.attemptId;m.examDate=ed;m.paperWeek=exam.week;
+  m.state='PAPER_NOT_PUBLISHED';m.error='正式卷未发布或考试身份无效：成绩保留在本机，未上传云端';
   saveWeeklyMeta(exam.week,m);refreshWeeklySyncUi();return;
  }
  const cfg=weeklyCfg();if(!cfg.device)return;
- const meta=weeklyMeta(exam.week)||{};
+ const ed=exam.examDate||shToday();
+ const meta=weeklyMeta(exam.week,ed)||{};
  meta.seq=(Number(meta.seq)||0)+1;
- meta.attemptId=exam.attemptId;meta.examDate=exam.examDate||shToday();meta.paperWeek=exam.week;meta.state='SYNCING';
+ meta.attemptId=exam.attemptId;meta.examDate=ed;meta.paperWeek=exam.week;meta.state='SYNCING';
  saveWeeklyMeta(exam.week,meta);
  try{
   const out=await weeklyPost('/v1/child/weekly-assessment-upload',{
-   attempt_id:exam.attemptId,exam_date:meta.examDate,paper_week:exam.week,
+   attempt_id:exam.attemptId,exam_date:ed,paper_week:exam.week,
    at:exam.finishedAt,device_id:cfg.device,rounds:weeklyRounds(exam)});
   meta.state='SYNCED';meta.status=out.status;meta.syncedAt=new Date().toISOString();meta.duplicate=!!out.duplicate;
   saveWeeklyMeta(exam.week,meta);
@@ -351,14 +433,15 @@ async function uploadWeeklyExam(exam){
 }
 async function refreshWeeklyStatus(exam){
  if(practice||!exam||!exam.attemptId)return;
- // 未发布卷既不上传也不查询云端状态：本机复习卷没有云端记录，查询只会造出“未同步”的假告警。
- if(!weeklyPaperPublished(exam.week))return;
- const meta=weeklyMeta(exam.week)||{};
+ // 未发布/身份不匹配的轮次既不上传也不查询云端状态：本机复习卷没有云端记录。
+ if(!weeklyExamUploadable(exam))return;
+ const ed=exam.examDate||shToday();
+ const meta=weeklyMeta(exam.week,ed)||{};
  if(meta.state==='SYNCING')return;
  const seq=Number(meta.seq)||0;
  try{
-  const out=await weeklyPost('/v1/child/weekly-assessment',{exam_date:meta.examDate||exam.examDate||shToday()});
-  const latest=weeklyMeta(exam.week)||{};
+  const out=await weeklyPost('/v1/child/weekly-assessment',{exam_date:meta.examDate||ed});
+  const latest=weeklyMeta(exam.week,ed)||{};
   if((Number(latest.seq)||0)!==seq)return;
   latest.status=out;latest.lastCheckedAt=new Date().toISOString();
   if(out.state==='NOT_STARTED'&&latest.state==='SYNCED')latest.state='SYNC_PENDING';
@@ -368,7 +451,7 @@ async function refreshWeeklyStatus(exam){
 }
 function refreshWeeklySyncUi(){
  const box=$('weeklySync');if(!box||!current)return;
- const meta=weeklyMeta(current.week)||{};const st=meta.status;
+ const meta=weeklyMeta(current.week,current.examDate)||{};const st=meta.status;
  const reason=st&&st.state==='NOT_STARTED'?'本机已交卷，但云端还没有记录（未同步）'
   :st&&st.state==='BELOW_THRESHOLD'?'云端已记录：有学科未达到每科 80%'
   :st&&st.state==='PASSED'?'云端已确认本周测评通过 ✅'
@@ -386,7 +469,8 @@ function refreshWeeklySyncUi(){
 
 function build(week,examDate){
  const bank=bankOfPaper(week),picked={};
- if(bank==='week3'){ids.forEach(id=>{picked[id]=WEEK3_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week3'}))});}
+ if(bank==='week4'){ids.forEach(id=>{picked[id]=WEEK4_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week4'}))});}
+ else if(bank==='week3'){ids.forEach(id=>{picked[id]=WEEK3_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week3'}))});}
  else if(bank==='week2'){
   ids.forEach(id=>{picked[id]=WEEK2_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week2'}))});
  }else{
@@ -400,7 +484,7 @@ function open(){
  if(!officialAllowed()){home();return}
  openScreen('weeklyExam');
  const week=officialPaperWeek(),completed=localRoundOf(officialPaperWeek(),shToday()),canStart=officialAllowed();
- const published=weeklyPaperPublished(week),legacy=!!(completed&&!completed.finishedAt);
+ const published=officialExamOk(shToday(),week),legacy=!!(completed&&!completed.finishedAt);
  const roundNo=roundNoForExam(shToday()),dayText=monthDayText(shToday());
  $('weeklyActions').hidden=false;$('weeklyPlay').hidden=true;$('weeklyResult').hidden=true;
  $('weeklyIntro').textContent=!canStart
@@ -420,7 +504,7 @@ function enter(preview,requestedWeek){
  practice=preview;viewAttempt=null;const week=preview?(requestedWeek||THIRD_SUNDAY):officialPaperWeek();
  const stored=preview?null:localRoundOf(week,shToday());
  // 正式卷未发布时只允许继续本机已有的未完成轮次（保留 attempt_id/examDate），不允许新开一轮旧题。
- if(!preview&&!weeklyPaperPublished(week)&&!stored){open();return}
+ if(!preview&&!officialExamOk(shToday(),week)&&!stored){open();return}
  current=preview?build(week,shToday()):(stored||build(week,shToday()));
  if(!practice&&current){
   if(!current.examDate)current.examDate=shToday();
@@ -429,7 +513,7 @@ function enter(preview,requestedWeek){
  saveExam();$('weeklyActions').hidden=true;
  current.finishedAt?renderResult():render();
 }
-function question(i){const ref=current.questions[i],pool=ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;return {ref,row:pool[ref.id][ref.idx]}}
+function question(i){const ref=current.questions[i],pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;return {ref,row:pool[ref.id][ref.idx]}}
 function answeredCount(){return Object.keys(current.answers).length}
 function revealWeeklyNext(){
  const btn=$('weeklyNext');if(!btn||btn.hidden)return;
@@ -440,7 +524,7 @@ function revealWeeklyNext(){
 }
 function render(){const n=answeredCount();if(n>=current.questions.length){finish();return}
  const {ref,row}=question(n);$('weeklyPlay').hidden=false;$('weeklyResult').hidden=true;
- $('weeklyProgress').textContent=examHeaderText(current.examDate)+' · 第 '+(n+1)+' / '+current.questions.length+' 题'+(practice?' · 家长试做':(weeklyPaperPublished(current.week)?' · 本周正式测评':' · 复习卷（正式卷未发布）'));
+ $('weeklyProgress').textContent=examHeaderText(current.examDate)+' · 第 '+(n+1)+' / '+current.questions.length+' 题'+(practice?' · 家长试做':(officialExamOk(current.examDate,current.week)?' · 本周正式测评':' · 复习卷（正式卷未发布）'));
  $('weeklyBar').style.width=Math.round(n/current.questions.length*100)+'%';$('weeklySubject').textContent=SUBJECTS[ref.id]+' · 知识挑战';$('weeklyQuestion').textContent=row[0];
  $('weeklyFeedback').textContent='';$('weeklyNext').hidden=true;
  $('weeklyListen').style.display='inline-block';$('weeklyListen').onclick=()=>speakPrompt(row[0],ref.id);
@@ -508,7 +592,7 @@ function renderResult(target){const exam=target||current;if(!exam)return;const l
  const h=document.createElement('h2');h.textContent='🏆 '+(exam.examDate?examHeaderText(exam.examDate):exam.week)+' · '+(practice?'家长试做结果':'本周四科测评报告');el.appendChild(h);
  const p=document.createElement('p');p.style.fontSize='23px';p.style.fontWeight='900';p.textContent='本轮成绩：'+score+' / 24（'+Math.round(score/24*100)+'分）';el.appendChild(p);
  const info=document.createElement('p');info.style.cssText='margin:0 0 10px;color:#5b7891;font-size:14px;line-height:1.6';
- const nth=weeklyAttemptsOf(exam.week).findIndex(a=>a.attemptId===exam.attemptId)+1;
+ const nth=weeklyAttemptsOf(exam.week,exam.examDate).findIndex(a=>a.attemptId===exam.attemptId)+1;
  info.textContent=(nth>0?'第 '+nth+' 次挑战 · ':'')+'交卷时间：'+(exam.finishedAt?new Date(exam.finishedAt).toLocaleString('zh-CN'):'—')+(live?'':' · 历史成绩查看');
  el.appendChild(info);
  if(!live){const back=document.createElement('button');back.type='button';back.textContent='← 返回本轮成绩';
@@ -543,7 +627,7 @@ function renderResult(target){const exam=target||current;if(!exam)return;const l
   el.appendChild(tip);
  }
  if(!practice){
-  const all=weeklyAttemptsOf(exam.week);
+  const all=weeklyAttemptsOf(exam.week,exam.examDate);
   if(all.length>1){
    const hs=document.createElement('h3');hs.textContent='📋 本周挑战记录（'+all.length+' 次）';el.appendChild(hs);
    all.forEach((a,i)=>{

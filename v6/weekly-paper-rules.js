@@ -1,0 +1,95 @@
+/* V6 周测正式卷统一规则（2026-12-16，SUPERVISOR-WEEKLY-PARENT-REVIEW 7758291176）。
+ * 所有上传 / 闸门 / 奖励入口（weekly-exam.js、family-auto-sync.js、family-sync.html）
+ * 必须共用本文件校验：正式考试日（周日且不早于 2026-11-22）、卷周（与服务端
+ * r5_weekly_paper_for_exam 同规则）、可信已发布题库（与生产 r5_weekly_answer_key_all()
+ * 的键集合逐字一致）。
+ * 卷周规则：
+ *   exam 2026-11-22 -> paper 2026-11-15
+ *   exam 2026-11-29 -> paper 2026-11-22
+ *   exam 2026-12-06 -> paper 2026-11-29
+ *   其余            -> examDate - 7 天
+ * 注意：PUBLISHED_WEEKLY_PAPERS 是 fail-closed 开关；服务端增卷 SQL 未应用前不得提前加入，
+ * 否则新卷会被误判为已发布并被服务端以 UNKNOWN_PAPER 拒绝。
+ */
+(function (root) {
+  'use strict';
+  var FIRST_SUNDAY = '2026-11-15';
+  var SECOND_SUNDAY = '2026-11-22';
+  var THIRD_SUNDAY = '2026-11-29';
+  var DEC13_PAPER = '2026-12-13';
+  var OFFICIAL_FIRST_DATE = '2026-11-22';
+  var OFFICIAL_SECOND_DATE = '2026-11-29';
+  var OFFICIAL_THIRD_DATE = '2026-12-06';
+  var PUBLISHED_WEEKLY_PAPERS = [FIRST_SUNDAY, SECOND_SUNDAY, THIRD_SUNDAY, DEC13_PAPER];
+  var OFFICIAL_ROUND_ANCHOR = OFFICIAL_FIRST_DATE;
+
+  function dayString(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function paperWeekForExam(examDate) {
+    if (examDate === OFFICIAL_FIRST_DATE) return FIRST_SUNDAY;
+    if (examDate === OFFICIAL_SECOND_DATE) return SECOND_SUNDAY;
+    if (examDate === OFFICIAL_THIRD_DATE) return THIRD_SUNDAY;
+    var t = Date.parse(String(examDate) + 'T12:00:00Z');
+    return Number.isFinite(t) ? dayString(new Date(t - 7 * 86400000)) : String(examDate);
+  }
+
+  function isSundayDate(date) {
+    var s = String(date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var t = Date.parse(s + 'T12:00:00Z');
+    if (!Number.isFinite(t)) return false;
+    var d = new Date(t);
+    if (d.toISOString().slice(0, 10) !== s) return false;
+    return d.getUTCDay() === 0;
+  }
+
+  function roundNoForExam(examDate) {
+    var a = Date.parse(OFFICIAL_ROUND_ANCHOR + 'T12:00:00Z');
+    var t = Date.parse(String(examDate) + 'T12:00:00Z');
+    if (!Number.isFinite(a) || !Number.isFinite(t) || t < a) return null;
+    return Math.round((t - a) / 604800000) + 1;
+  }
+
+  function weeklyPaperPublished(paperWeek) {
+    return PUBLISHED_WEEKLY_PAPERS.indexOf(paperWeek) >= 0;
+  }
+
+  function bankOfPaper(paperWeek) {
+    if (paperWeek === FIRST_SUNDAY) return 'base';
+    if (paperWeek === SECOND_SUNDAY) return 'week2';
+    if (paperWeek === THIRD_SUNDAY) return 'week3';
+    if (paperWeek === DEC13_PAPER) return 'week4';
+    return 'none';
+  }
+
+  /* 统一身份校验：正式考试日 + 卷周映射一致 + 可信已发布题库（bank 不得为 none）。 */
+  function officialExamOk(examDate, paperWeek) {
+    var d = String(examDate || '');
+    if (!isSundayDate(d) || d < OFFICIAL_FIRST_DATE) return false;
+    var pw = paperWeek === undefined ? paperWeekForExam(d) : String(paperWeek || '');
+    if (pw !== paperWeekForExam(d)) return false;
+    return weeklyPaperPublished(pw) && bankOfPaper(pw) !== 'none';
+  }
+
+  var api = {
+    FIRST_SUNDAY: FIRST_SUNDAY,
+    SECOND_SUNDAY: SECOND_SUNDAY,
+    THIRD_SUNDAY: THIRD_SUNDAY,
+    DEC13_PAPER: DEC13_PAPER,
+    OFFICIAL_FIRST_DATE: OFFICIAL_FIRST_DATE,
+    OFFICIAL_SECOND_DATE: OFFICIAL_SECOND_DATE,
+    OFFICIAL_THIRD_DATE: OFFICIAL_THIRD_DATE,
+    OFFICIAL_ROUND_ANCHOR: OFFICIAL_ROUND_ANCHOR,
+    PUBLISHED_WEEKLY_PAPERS: PUBLISHED_WEEKLY_PAPERS.slice(),
+    paperWeekForExam: paperWeekForExam,
+    isSundayDate: isSundayDate,
+    roundNoForExam: roundNoForExam,
+    weeklyPaperPublished: weeklyPaperPublished,
+    bankOfPaper: bankOfPaper,
+    officialExamOk: officialExamOk
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.V6WeeklyPaperRules = api;
+})(typeof window !== 'undefined' ? window : globalThis);

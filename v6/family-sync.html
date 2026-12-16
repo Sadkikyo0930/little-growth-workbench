@@ -15,7 +15,8 @@
 <section class="card"><h2>第四步 · 手动核对或补传</h2><p>待同步：<span class="metric" id="pending">—</span> 条；云端已有：<span class="metric" id="remote">—</span> 条</p>
 <button id="sync" disabled>上传尚未同步的记录</button><p class="muted">首次上传前会检查重复记录。只新增、绝不删除已有记录，也不覆盖云端数据。需要 CloudBase 数据库为授权家庭成员配置仅 INSERT 的 GRANT 与 RLS 策略；未完成权限配置时，页面可能提示拒绝写入。任何角色都不应从此页面修改或删除云端记录。</p></section>
 <p><a href="./">返回 V6 学习台</a> · <a href="./family-dashboard.html">家庭云端查看页</a></p>
-</main><script>(function(){"use strict";
+</main><script src="./weekly-paper-rules.js"></script>
+<script>(function(){"use strict";
 var FAMILY="little-growth-family-001",KEY="growth-workbench-v6-adaptive-2",BASELINE_KEY="v6-family-sync-baseline-20261105",app,auth,db,member,all=[],pending=[],remoteIds=new Set(),signed=false,working=false;
 var $=id=>document.getElementById(id),subjectNames={cn:"语文",ma:"数学",en:"英语",sc:"科学"};
 var cdns=["https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js","https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js","https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"];
@@ -77,8 +78,14 @@ function makeRows(){
   Object.keys(map).forEach(function(name){if(!map[name]||!Number.isFinite(Date.parse(map[name]))||Date.parse(map[name])<Date.parse(baseline.start))return;items.push({record_id:"v6-"+prefix+"-course-"+n+"-"+({"语文":"cn","数学":"ma","英语":"en","科学":"sc"}[name]||encodeURIComponent(name)),record_type:"course-complete",subject:name,learning_day:n,record_data:{version:1,source:"v6",day:n,completed_at:map[name]}})})
  });
  var weekly=s.weeklyExams||{};
- Object.keys(weekly).forEach(function(week){var exam=weekly[week];if(!exam||!exam.finishedAt||Date.parse(exam.finishedAt)<Date.parse(baseline.start))return;
-  items.push({record_id:"v6-"+prefix+"-weekly-"+week,record_type:"weekly-exam",subject:"四科周测",learning_day:dayIndex(week),record_data:{version:1,source:"v6",week:week,finished_at:exam.finishedAt,answers:exam.answers||{}}})
+ // 2026-12-16（指令 7758291176）：手动同步入口与自动同步共用同一套正式考试日/卷周/已发布题库校验。
+ var wrules=window.V6WeeklyPaperRules,seenWeekly={};
+ Object.keys(weekly).forEach(function(week){var exam=weekly[week];if(!exam||!exam.finishedAt||!Number.isFinite(Date.parse(exam.finishedAt))||Date.parse(exam.finishedAt)<Date.parse(baseline.start))return;
+  if(!wrules||typeof wrules.officialExamOk!=="function")return;
+  if(!wrules.officialExamOk(exam.examDate,exam.week))return;
+  var wid="v6-"+prefix+"-weekly-"+exam.week;
+  if(seenWeekly[wid])return;seenWeekly[wid]=1;
+  items.push({record_id:wid,record_type:"weekly-exam",subject:"四科周测",learning_day:dayIndex(exam.week),record_data:{version:1,source:"v6",week:exam.week,exam_date:exam.examDate,attempt_id:exam.attemptId||null,finished_at:exam.finishedAt,answers:exam.answers||{}}})
  });
  if(course.englishMonthlyExam&&course.englishMonthlyExam.finishedAt&&Date.parse(course.englishMonthlyExam.finishedAt)>=Date.parse(baseline.start)){items.push({record_id:"v6-"+prefix+"-monthly-english",record_type:"monthly-exam",subject:"英语",learning_day:30,record_data:{version:1,source:"v6",exam:course.englishMonthlyExam}})}
  $("local").textContent="已找到 "+(s.records||[]).length+" 条答题、"+Object.values(subjs).reduce((n,m)=>n+Object.values(m||{}).filter(Boolean).length,0)+" 项正式课程完成记录、"+Object.values(weekly).filter(x=>x&&x.finishedAt).length+" 份已完成周测。\n可同步记录："+items.length+" 条。";

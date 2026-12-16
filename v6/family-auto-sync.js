@@ -112,13 +112,17 @@ function build(s,b){
    arr.push({record_id:id,record_type:"course-complete",subject:name,learning_day:pos.day,record_data:data})
   })
  });
+ // 2026-12-16（指令 7758291176）：所有上传入口统一校验正式考试日、卷周与可信已发布题库。
+ // 未发布的本机复习卷、旧键 12/13 轮次、卷周/考试日不匹配的轮次一律不进入
+ // growth_learning_records 写入路径；规则脚本缺失时 fail-closed。
+ var wrules=window.V6WeeklyPaperRules,seenWeekly={};
  Object.keys(s.weeklyExams||{}).forEach(function(week){var exam=s.weeklyExams[week];
   if(!exam||!exam.finishedAt||!Number.isFinite(Date.parse(exam.finishedAt))||Date.parse(exam.finishedAt)<Date.parse(b.start))return;
-  // 2026-12-15（Issue #15）卷周键从 key() 改为 examDate-7 后，旧的未完成轮次会以“别名”方式
-  // 同时挂在旧键与新键下（同一对象，不删除旧进度）。这里只按轮次自己的 week 上报一次，
-  // 避免同一 attempt 被当成两周的周测重复上传。
-  if(exam.week&&exam.week!==week)return;
-  arr.push({record_id:"v6-"+prefix+"-weekly-"+week,record_type:"weekly-exam",subject:"四科周测",learning_day:dayIndex(week),record_data:{version:1,source:"v6",week:week,finished_at:exam.finishedAt,answers:exam.answers||{}}})
+  if(!wrules||typeof wrules.officialExamOk!=="function")return;
+  if(!wrules.officialExamOk(exam.examDate,exam.week))return;
+  var wid="v6-"+prefix+"-weekly-"+exam.week;
+  if(seenWeekly[wid])return;seenWeekly[wid]=1;
+  arr.push({record_id:wid,record_type:"weekly-exam",subject:"四科周测",learning_day:dayIndex(exam.week),record_data:{version:1,source:"v6",week:exam.week,exam_date:exam.examDate,attempt_id:exam.attemptId||null,finished_at:exam.finishedAt,answers:exam.answers||{}}})
  });
  if(course.englishMonthlyExam&&course.englishMonthlyExam.finishedAt&&Date.parse(course.englishMonthlyExam.finishedAt)>=Date.parse(b.start)){
   arr.push({record_id:"v6-"+prefix+"-monthly-english",record_type:"monthly-exam",subject:"英语",learning_day:30,record_data:{version:1,source:"v6",exam:course.englishMonthlyExam}})

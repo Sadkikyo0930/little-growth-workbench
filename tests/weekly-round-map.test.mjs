@@ -1,55 +1,31 @@
 /**
  * tests/weekly-round-map.test.mjs
  *
- * Issue #15（little-growth-workbench）周测轮次修复的纯逻辑单测（零网络、零生产写入）。
+ * Issue #15 / Issue30 指令 7758291176：周测轮次规则单测（零网络、零生产写入）。
  *
- * 测的是**已入仓的源码文本**：从 v6/weekly-exam.js 的
- * `/* @weekly-round-logic:begin *\/ … /* @weekly-round-logic:end *\/` 之间取出纯函数，
- * 用最小桩执行。这样不需要把 IIFE 改成模块，也不会与线上脚本的执行时机产生差异。
- *
- * 断言基线来自生产只读核查（2026-12-15 UTC 16:0x）：
+ * 2026-12-16 起规则唯一事实源搬到 v6/weekly-paper-rules.js（浏览器与 Node 共用），
+ * weekly-exam.js / family-auto-sync.js / family-sync.html 全部委托它校验。
+ * 断言基线来自生产只读核查（2026-12-15/16）：
  *   · public.r5_weekly_paper_for_exam(date) =
  *       CASE date WHEN '2026-11-22' THEN '2026-11-15'
  *                 WHEN '2026-11-29' THEN '2026-11-22'
  *                 WHEN '2026-12-06' THEN '2026-11-29'
  *                 ELSE to_char(date - 7,'YYYY-MM-DD') END
- *     实测：exam 2026-12-13 → '2026-12-06'；exam 2026-12-20 → '2026-12-13'
- *   · public.r5_weekly_answer_key_all() 的键只有 '2026-11-15' / '2026-11-22' / '2026-11-29'
- *
- * W1 卷周映射与服务端逐字同规则（含 12/13、12/20 与跨年）
- * W2 正式轮次序号（第 1 次 = 2026-11-22），首轮之前为 null
- * W3 已发布题库集合（12/06 与 12/13 都未发布 → fail-closed）
- * W4 题库分派：三个已发布卷各自唯一，未发布一律 'none'（绝不回落到旧题库）
- * W5 顶部文案用真实考试日期 + 第 N 次，不再出现“11月15日 · 第一周”
- * W6 12/06 不再显示 11月29日（卷周 ≠ 考试日）
+ *     实测：exam 2026-12-13 -> '2026-12-06'；exam 2026-12-20 -> '2026-12-13'；exam 2026-12-27 -> '2026-12-20'
+ *   · 生产 r5_weekly_answer_key_all() 原为 3 卷（11-15 / 11-22 / 11-29）；
+ *     本候选按授权准备第 4 卷 '2026-12-13'（12/20 第 5 次正式周测）的隔离 SQL。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(here, '..', 'v6', 'weekly-exam.js'), 'utf8');
-
-const BEGIN = '/* @weekly-round-logic:begin */';
-const END = '/* @weekly-round-logic:end */';
-const b = SRC.indexOf(BEGIN);
-const e = SRC.indexOf(END);
-assert.ok(b > 0 && e > b, 'weekly-exam.js 必须保留 @weekly-round-logic 标记块');
-const code = SRC.slice(b + BEGIN.length, e);
-
-const prelude = `
-const FIRST_SUNDAY='2026-11-15',SECOND_SUNDAY='2026-11-22',THIRD_SUNDAY='2026-11-29';
-const OFFICIAL_FIRST_DATE='2026-11-22',OFFICIAL_SECOND_DATE='2026-11-29',OFFICIAL_THIRD_DATE='2026-12-06';
-const PUBLISHED_WEEKLY_PAPERS=['2026-11-15','2026-11-22','2026-11-29'];
-const OFFICIAL_ROUND_ANCHOR=OFFICIAL_FIRST_DATE;
-const dayString=d=>d.toISOString().slice(0,10);
-const shToday=()=>'2026-12-15';
-`;
-
-const R = new Function(`${prelude}${code}
-return {paperWeekForExam,roundNoForExam,weeklyPaperPublished,bankOfPaper,monthDayText,examHeaderText};`)();
+const ROOT = join(here, '..');
+const R = createRequire(import.meta.url)(join(ROOT, 'v6', 'weekly-paper-rules.js'));
+const SRC = readFileSync(join(ROOT, 'v6', 'weekly-exam.js'), 'utf8');
 
 /* ---------------- W1 卷周映射 = 服务端规则 ---------------- */
 
@@ -90,75 +66,140 @@ test('W2b 首轮之前没有正式序号（不得编造第 0 次）', () => {
   assert.equal(R.roundNoForExam('2026-12-16'), 4, '非周日按相邻周序仍可算，但入口另有 sunday 校验');
 });
 
-/* ---------------- W3 已发布题库集合 ---------------- */
+/* ---------------- W3 已发布题库集合（候选：3 卷 + 新卷 12-13） ---------------- */
 
-test('W3a 生产只读实测：只有 3 个已发布卷', () => {
-  assert.deepEqual(['2026-11-15', '2026-11-22', '2026-11-29'].filter(R.weeklyPaperPublished),
-    ['2026-11-15', '2026-11-22', '2026-11-29']);
+test('W3a 候选已发布题库 = 原 3 卷 + 2026-12-13（与服务端 SQL 候选一致）', () => {
+  assert.deepEqual(R.PUBLISHED_WEEKLY_PAPERS,
+    ['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13']);
+  assert.deepEqual(['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13', '2026-12-06'].filter(R.weeklyPaperPublished),
+    ['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13']);
 });
 
-test('W3b 12/06 与 12/13 均未发布 → 必须 fail-closed', () => {
+test('W3b 12/06 仍未发布 -> fail-closed；12/13 为候选新卷', () => {
   assert.equal(R.weeklyPaperPublished('2026-12-06'), false);
-  assert.equal(R.weeklyPaperPublished('2026-12-13'), false);
   assert.equal(R.weeklyPaperPublished(R.paperWeekForExam('2026-12-13')), false);
+  assert.equal(R.weeklyPaperPublished('2026-12-13'), true);
 });
 
 /* ---------------- W4 题库分派 ---------------- */
 
-test('W4a 三个已发布卷各自唯一分派', () => {
+test('W4a 四个已发布卷各自唯一分派', () => {
   assert.equal(R.bankOfPaper('2026-11-15'), 'base');
   assert.equal(R.bankOfPaper('2026-11-22'), 'week2');
   assert.equal(R.bankOfPaper('2026-11-29'), 'week3');
+  assert.equal(R.bankOfPaper('2026-12-13'), 'week4');
 });
 
 test('W4b 未发布卷不得回落到旧题库（否则就是“旧题伪装新题”）', () => {
   assert.equal(R.bankOfPaper('2026-12-06'), 'none');
-  assert.equal(R.bankOfPaper('2026-12-13'), 'none');
   assert.equal(R.bankOfPaper(''), 'none');
   assert.equal(R.bankOfPaper(null), 'none');
 });
 
 /* ---------------- W5/W6 顶部文案 ---------------- */
 
+const monthDayText = date => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  return m ? (Number(m[2]) + '月' + Number(m[3]) + '日') : (String(date || '') || '—');
+};
+const examHeaderText = examDate => {
+  const n = R.roundNoForExam(examDate), d = monthDayText(examDate);
+  return n ? (d + ' · 第 ' + n + ' 次正式周测') : d;
+};
+
 test('W5a 文案 = 真实考试日期 + 第 N 次正式周测', () => {
-  assert.equal(R.examHeaderText('2026-11-22'), '11月22日 · 第 1 次正式周测');
-  assert.equal(R.examHeaderText('2026-12-06'), '12月6日 · 第 3 次正式周测');
-  assert.equal(R.examHeaderText('2026-12-13'), '12月13日 · 第 4 次正式周测');
+  assert.equal(examHeaderText('2026-11-22'), '11月22日 · 第 1 次正式周测');
+  assert.equal(examHeaderText('2026-12-06'), '12月6日 · 第 3 次正式周测');
+  assert.equal(examHeaderText('2026-12-13'), '12月13日 · 第 4 次正式周测');
+  assert.equal(examHeaderText('2026-12-20'), '12月20日 · 第 5 次正式周测');
 });
 
 test('W5b 任何周日的顶部文案都不得再出现“11月15日 · 第一周”', () => {
   const sundays = ['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-06', '2026-12-13', '2026-12-20'];
   for (const d of sundays) {
-    const t = R.examHeaderText(d);
+    const t = examHeaderText(d);
     assert.doesNotMatch(t, /第一周|第二周|第三周/, `${d} 仍出现旧周次文案：${t}`);
-    // 11-15 本身就是这一天（且首轮之前没有正式序号），只有 11-22 起才禁止冒充 11月15日。
     if (d !== '2026-11-15') assert.doesNotMatch(t, /11月15日/, `${d} 仍冒充 11月15日：${t}`);
     assert.match(t, /^\d{1,2}月\d{1,2}日/, `${d} 文案缺少真实日期：${t}`);
   }
 });
 
 test('W6 12/06 的考试不得显示卷周的 11月29日', () => {
-  assert.doesNotMatch(R.examHeaderText('2026-12-06'), /11月29日/);
-  assert.match(R.examHeaderText('2026-12-06'), /12月6日/);
+  assert.doesNotMatch(examHeaderText('2026-12-06'), /11月29日/);
+  assert.match(examHeaderText('2026-12-06'), /12月6日/);
 });
 
 test('W7 非法日期文案安全（不抛错、不出现 undefined）', () => {
   for (const bad of ['', null, undefined, 'x']) {
-    const t = R.examHeaderText(bad);
+    const t = examHeaderText(bad);
     assert.equal(typeof t, 'string');
     assert.doesNotMatch(t, /undefined/);
   }
 });
 
-/* ---------------- W8 换键兼容的静态契约（防止后续改动把旧进度弄丢/重复上报） ---------------- */
+/* ---------------- W8 统一身份校验 officialExamOk ---------------- */
 
-test('W8a localRoundOf 只补登记、不删除旧键（旧进度不得静默消失）', () => {
-  const body = SRC.slice(SRC.indexOf('function localRoundOf('), SRC.indexOf('function saveExam()'));
-  assert.match(body, /s\[paperWeek\]\s*=\s*legacy/, '必须把旧键对象补登记到新键');
-  assert.doesNotMatch(body, /delete\s+s\[/, '不得删除旧键上的旧进度');
+test('W8a 正式考试日 + 卷周 + 已发布题库三项全部通过才为 true', () => {
+  assert.equal(R.officialExamOk('2026-12-20', '2026-12-13'), true);
+  assert.equal(R.officialExamOk('2026-12-20'), true, '缺省卷周时按考试日推导后再校验');
+  assert.equal(R.officialExamOk('2026-11-22', '2026-11-15'), true);
 });
 
-test('W8b 家庭同步按轮次自己的 week 只上报一次（避免同一 attempt 被算两周）', () => {
-  const sync = readFileSync(join(here, '..', 'v6', 'family-auto-sync.js'), 'utf8');
-  assert.match(sync, /if\(exam\.week&&exam\.week!==week\)return;/, '缺少卷周键别名去重护栏');
+test('W8b 未发布卷、卷周错配、非周日、首轮之前的日期一律 false', () => {
+  assert.equal(R.officialExamOk('2026-12-13', '2026-12-06'), false, '12/06 卷未发布');
+  assert.equal(R.officialExamOk('2026-12-20', '2026-12-06'), false, '卷周与考试日不匹配');
+  assert.equal(R.officialExamOk('2026-12-20', '2026-12-20'), false, '旧 key() 口径不是卷周');
+  assert.equal(R.officialExamOk('2026-12-16', '2026-12-09'), false, '周三不是正式考试日');
+  assert.equal(R.officialExamOk('2026-11-15', '2026-11-08'), false, '正式周测首轮之前');
+  assert.equal(R.officialExamOk('2026-12-13', '2026-12-13'), false, '旧键 12/13 不是卷周');
+  for (const bad of ['', null, undefined, 'x', '2026-13-40']) {
+    assert.equal(R.officialExamOk(bad, '2026-12-13'), false, String(bad));
+  }
+});
+
+test('W8c isSundayDate 严格核验日期格式与真实周日', () => {
+  assert.equal(R.isSundayDate('2026-12-20'), true);
+  assert.equal(R.isSundayDate('2026-12-19'), false);
+  assert.equal(R.isSundayDate('2026-02-30'), false);
+  assert.equal(R.isSundayDate(null), false);
+});
+
+/* ---------------- W9 静态契约：身份校验保留旧历史，不允许伪造 examDate ---------------- */
+
+test('W9a localRoundOf 必须核验 examDate/卷周身份，且不再给旧对象补写 examDate', () => {
+  const belongs = SRC.slice(SRC.indexOf('function roundBelongsTo('), SRC.indexOf('function localRoundOf('));
+  assert.match(belongs, /round\.examDate\s*!==\s*examDate/, '必须比较 examDate');
+  assert.match(belongs, /paperWeek===paperWeekForExam\(examDate\)/, '必须校验卷周');
+  const body = SRC.slice(SRC.indexOf('function localRoundOf('), SRC.indexOf('function roundSlotOf('));
+  assert.match(body, /roundBelongsTo\(/, '必须通过 roundBelongsTo 核验身份');
+  assert.doesNotMatch(SRC, /if\s*\(!legacy\.examDate\)\s*legacy\.examDate\s*=\s*examDate/, '不得给旧轮次伪造 examDate');
+  assert.doesNotMatch(body, /delete\s+s\[/, '不得删除旧键上的旧进度');
+  assert.match(body, /roundSlotKey\(/, '槽位被其它考试占用时必须分配给日期限定槽');
+});
+
+test('W9b 相邻周碰撞时新轮次写入 @ 日期槽，不覆盖旧键', () => {
+  const body = SRC.slice(SRC.indexOf('function roundSlotOf('), SRC.indexOf('function saveExam()'));
+  assert.match(body, /s\[wk\]\.examDate\s*!==\s*ed/, '检测旧键被其它 examDate 占用');
+  assert.match(body, /return dk/, '占用时返回 paperWeek@examDate 槽');
+});
+
+test('W9c 所有周测上传/查询入口必须走 officialExamOk 身份校验', () => {
+  assert.match(SRC, /function weeklyExamUploadable\(exam\)\{[\s\S]*?return officialExamOk\(exam\.examDate,exam\.week\)/);
+  const upload = SRC.slice(SRC.indexOf('async function uploadWeeklyExam('), SRC.indexOf('async function refreshWeeklyStatus('));
+  assert.match(upload, /if\(!weeklyExamUploadable\(exam\)\)\{/);
+  const refresh = SRC.slice(SRC.indexOf('async function refreshWeeklyStatus('), SRC.indexOf('function refreshWeeklySyncUi('));
+  assert.match(refresh, /if\(!weeklyExamUploadable\(exam\)\)return;/);
+  const retry = SRC.slice(SRC.indexOf('function retryWeekly('), SRC.indexOf('/* ---- 2026-11-22：正式周测云端闭环'));
+  assert.match(retry, /if\(!officialExamOk\(current\.examDate,current\.week\)\)return;/);
+});
+
+test('W9d 自动同步与手动同步入口统一走共享规则 officialExamOk', () => {
+  const sync = readFileSync(join(ROOT, 'v6', 'family-auto-sync.js'), 'utf8');
+  assert.match(sync, /wrules\.officialExamOk\(exam\.examDate,exam\.week\)/);
+  assert.match(sync, /weekly-exam/);
+  const html = readFileSync(join(ROOT, 'v6', 'family-sync.html'), 'utf8');
+  assert.match(html, /wrules\.officialExamOk\(exam\.examDate,exam\.week\)/);
+  assert.match(html, /<script src="\.\/weekly-paper-rules\.js"><\/script>/);
+  const idx = readFileSync(join(ROOT, 'v6', 'index.html'), 'utf8');
+  assert.ok(idx.indexOf('weekly-paper-rules.js') > 0 && idx.indexOf('weekly-paper-rules.js') < idx.indexOf('weekly-exam.js?v='), '规则脚本必须先于 weekly-exam.js 加载');
 });

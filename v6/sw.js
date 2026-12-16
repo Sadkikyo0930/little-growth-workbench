@@ -1,12 +1,12 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261216-v6-weekly-round-1216';
+const VERSION='20261216-v6-weekly-fix-1220';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
 const ROOT=new URL(self.registration.scope);
 const CORE_FILES=[
 './','./index.html','./manifest.webmanifest','./app-icon.svg',
-'./weekly-exam.js','./clean-art.js','./chinese-attempt.js','./course-attempt.js','./chinese-classroom.js','./family-auto-sync.js','./family-progress-merge.mjs','./pwa.js',
+'./weekly-paper-rules.js','./weekly-exam.js','./clean-art.js','./chinese-attempt.js','./course-attempt.js','./chinese-classroom.js','./family-auto-sync.js','./family-progress-merge.mjs','./pwa.js',
 './chinese-classroom.css','./v6-home-clean.jpg','./v6-assessment-clean.jpg','./family-grades.html',
 './growth_background.png','./english-classroom-fixed.html',
 './science-classroom.html','./math-calendar-preview.html','./attempt-history.js','./science-course-quiz.js','./science-labs.js',
@@ -103,6 +103,7 @@ self.addEventListener('fetch',event=>{
    || url.pathname.endsWith('/science-course-quiz.js')
    || url.pathname.endsWith('/science-labs.js')
    || url.pathname.endsWith('/science-classroom.html')
+   || url.pathname.endsWith('/weekly-paper-rules.js')
    || url.pathname.endsWith('/weekly-exam.js')
    || /\/chinese-day[\w-]*-preview\.html$/.test(url.pathname)
    || url.pathname.endsWith('/chinese-day2-day3-preview.html')
