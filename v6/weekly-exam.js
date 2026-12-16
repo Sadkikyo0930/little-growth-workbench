@@ -188,6 +188,48 @@ sc:[
 ['水边做浮沉实验时应注意什么？',['大人陪同并远离深水','独自去河边','趴在水池边'],0,'做水边实验要有大人陪同，并远离深水区域。']
 ]};
 /* @weekly-dec-paper:end */
+/* 2026-12-27 第 6 次正式周测：卷周 paper_week = '2026-12-20'（隔离候选，未授权不发布）。
+   出题范围：考试日 12/27 前真实已学课程（学习日 24-29，不含学习日 30）：
+   语文 学习日 25/27/28（第 14-16 课）；数学 学习日 24/26/27（第 14-16 课）；
+   英语 学习日 24/25/28/29（第 14-17 课 at/an/ight/sh 复习）；科学 学习日 26/29（第 8-9 课）。
+   题目与选项顺序必须与服务端可信答案 r5_weekly_answer_key_all() 的 '2026-12-20' 键
+   逐字一致（隔离候选 SQL 见 db/candidates/20261216_r5_weekly_dec20_paper_20261220.sql）。 */
+/* @weekly-dec20-paper:begin */
+const WEEK5_QUESTIONS={
+cn:[
+['蓝色雨伞最初在哪里被发现？',['校门口的长椅上','河边的石头上','教室的天花板上'],0,'《校门口的蓝色雨伞》里，蓝色雨伞最初放在校门口的长椅上。'],
+['发现雨伞后，小宇先把它交给谁？',['公园管理员','值班老师','图书管理员'],1,'小宇捡到雨伞后先交给了值班老师。'],
+['小美的书签是用什么叶子制作的？',['荷叶','松针','银杏叶'],2,'《图书馆里消失的书签》里，书签是用银杏叶制作的。'],
+['他们最后在哪里找到了书签？',['河边的泥土里','图书角的失物盒','高高的树枝上'],1,'他们最后在图书角的失物盒里找到了书签。'],
+['小宇在公园发现的白色小绒球是什么？',['蒲公英','一把纸伞','雪做的石头'],0,'《一颗会旅行的种子》里，白色小绒球是蒲公英。'],
+['种子萌发可能需要哪些条件？',['只有漂亮的石头','完全没有空气和水','合适的水分、空气和温度'],2,'种子萌发通常需要合适的水分、空气和温度。'],
+],
+ma:[
+['5 + 5 + 5 = 5 × 几？',['2','3','4'],1,'3 个 5 相加，写成乘法就是 5×3。'],
+['哪个乘法算式表示 4 个 4 相加？',['4×4','4+4','4×3'],0,'4 个 4 相加可以写成 4×4。'],
+['4×4 图形数独中，某行已有 ○、△、□，还缺哪一个？',['○','☆','△'],1,'每行四种图形各出现一次，缺的是 ☆。'],
+['4×4 图形数独中，每行每列的四种图形各出现几次？',['各 4 次','可以重复','各 1 次'],2,'图形数独每行每列四种图形各出现 1 次。'],
+['4×4 数字数独中，某列已有 2、4、1，空格应填几？',['2','3','4'],1,'每列要填 1、2、3、4 各一次，已有 2、4、1，缺 3。'],
+['4×4 数字数独中，下面哪一行符合“1、2、3、4 各出现一次”？',['1、2、2、4','1、3、3、4','1、2、3、4'],2,'每一行不能重复，1、2、3、4 各出现一次才正确。'],
+],
+en:[
+['本课复习 at 词族。下面哪个单词含有 at，而且读作 /æt/？',['hat','pan','ship'],0,'hat 含有 at 拼读块，像 cat、hat、bat 一样。'],
+['哪个单词和 cat 属于同一个 at 词族？',['man','bat','night'],1,'bat 和 cat 都含有 at 拼读块。'],
+['下面哪个单词含有 an 拼读块？',['fan','cat','light'],0,'fan 含有 an 拼读块，像 man、fan、pan 一样。'],
+['哪个单词和 fan 属于同一个 an 词族？',['hat','fish','man'],2,'man 和 fan 都含有 an 拼读块。'],
+['night、light 和 bright 都含有哪个拼读块？',['at','ight','an'],1,'night、light、bright 都含有 ight 拼读块。'],
+['ship 和 fish 都含有哪个字母组合？',['th','at','sh'],2,'ship 和 fish 都含有 sh，sh 通常发 /ʃ/。'],
+],
+sc:[
+['蝴蝶通常有几条腿？',['6 条','4 条','8 条'],0,'昆虫通常有 6 条腿，蝴蝶是昆虫。'],
+['蜘蛛有 8 条腿。蜘蛛是不是昆虫？',['是','不是','有时是'],1,'昆虫通常有 6 条腿、身体分 3 部分；蜘蛛有 8 条腿，不是昆虫。'],
+['昆虫的身体通常分成几个部分？',['2 部分','5 部分','3 部分'],2,'昆虫的身体通常分成 3 部分。'],
+['实验结果和预测不一样时，应该怎样做？',['把数据改成和预测一样','记录真实结果并重新思考','不再做实验'],1,'尊重真实记录、重新思考，是科学探究的重要习惯。'],
+['想知道光对植物的影响，除了光照外，其他条件应该怎样？',['尽量保持相同','全部改成不同','只看一盆植物'],0,'控制变量：除光照外其他条件尽量保持相同。'],
+['科学观察时，下面哪种做法更合适？',['凭印象写下想看到的','只看一次就下结论','认真记录实际观察到的现象'],2,'科学观察要如实记录实际看到的现象。'],
+]
+};
+/* @weekly-dec20-paper:end */
 
 const ids=['cn','ma','en','sc'];
 let practice=false,current=null,viewAttempt=null;
@@ -244,6 +286,7 @@ function roundSlotKey(paperWeek,examDate){return String(paperWeek)+'@'+String(ex
 function paperQuestionPools(paperWeek){
  const bank=bankOfPaper(paperWeek);
  if(bank==='week4')return WEEK4_QUESTIONS;
+ if(bank==='week5')return WEEK5_QUESTIONS;
  if(bank==='week3')return WEEK3_QUESTIONS;
  if(bank==='week2')return WEEK2_QUESTIONS;
  if(bank==='base')return QUESTIONS;
@@ -511,7 +554,7 @@ function weeklyRounds(exam){
  for(let i=0;i<exam.questions.length;i++){
   const ref=exam.questions[i],ans=exam.answers[i];
   if(!ref||!ans)continue;
-  const pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;
+  const pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week5'?WEEK5_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;
   const row=pool[ref.id][ref.idx];
   const idx=counts[ref.id]++;
   const chosenText=ans.chosen!==undefined?ans.chosen:ans.selected;
@@ -606,6 +649,7 @@ function refreshWeeklySyncUi(){
 function build(week,examDate){
  const bank=bankOfPaper(week),picked={};
  if(bank==='week4'){ids.forEach(id=>{picked[id]=WEEK4_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week4'}))});}
+ else if(bank==='week5'){ids.forEach(id=>{picked[id]=WEEK5_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week5'}))});}
  else if(bank==='week3'){ids.forEach(id=>{picked[id]=WEEK3_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week3'}))});}
  else if(bank==='week2'){
   ids.forEach(id=>{picked[id]=WEEK2_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week2'}))});
@@ -649,7 +693,7 @@ function enter(preview,requestedWeek){
  saveExam();$('weeklyActions').hidden=true;
  current.finishedAt?renderResult():render();
 }
-function question(i){const ref=current.questions[i],pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;return {ref,row:pool[ref.id][ref.idx]}}
+function question(i){const ref=current.questions[i],pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week5'?WEEK5_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;return {ref,row:pool[ref.id][ref.idx]}}
 function answeredCount(){return Object.keys(current.answers).length}
 function revealWeeklyNext(){
  const btn=$('weeklyNext');if(!btn||btn.hidden)return;
