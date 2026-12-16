@@ -194,6 +194,7 @@ export function settlePending(reason) {
     const steps = [];
     let resume = { status: 'EMPTY' };
     let failed = false;
+    let capped = false;
     if (reconcile && reconcile.status === 'OK') {
       for (let i = 0; i < 12; i++) {
         const r = await resumeQueueCore();
@@ -203,7 +204,7 @@ export function settlePending(reason) {
         if (st === 'CLAIMED' || st === 'ALREADY_CLAIMED' || st === 'DEFERRED' ||
             st === 'DEFERRED_DROPPED' || st === 'EXPIRED_OR_INVALID') {
           resume = r;
-          if (i === 11) failed = true;   // 防极端循环：未排空不写节流，下次继续
+          if (i === 11) { failed = true; capped = true; }   // 12 轮上限用尽：不视为排空，绝不报 OK
           continue;
         }
         resume = r;
@@ -215,6 +216,7 @@ export function settlePending(reason) {
     }
     let status = 'OK';
     if (!reconcile || reconcile.status !== 'OK') status = String(reconcile && reconcile.status || 'RECONCILE_FAILED');
+    else if (capped) status = 'CAPPED_PENDING';
     else if (failed) status = String(resume && resume.status || 'RETRY_LATER');
     return { reason: reason || 'unknown', status, reconcile, resume, steps };
   });

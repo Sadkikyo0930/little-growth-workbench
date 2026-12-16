@@ -370,9 +370,20 @@ async function runScenario(browser, base, worldOpts, seedOpts, steps) {
       device: DEVICE, completedAt: shDate(world.clock()) + 'T09:00:00.000',
     });
   });
+  (worldOpts.extraRecords || []).forEach(function (r) {
+    world.records.set(r.id, {
+      type: 'course-complete', subject: r.subject, day: r.day, attemptId: 'pre-' + r.day,
+      device: DEVICE, completedAt: shDate(world.clock()) + 'T09:00:00.000',
+    });
+  });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-CN' });
   const page = await ctx.newPage();
   if (worldOpts.installClock) await page.clock.install();
+  /* 混合缓存场景：模拟缓存里仍是旧版 reward-hook.mjs（有 reconcileToday/resumeRewardQueue，
+     没有 settlePending），验证 bridge 的兼容 fallback 绝不误报 OK。 */
+  if (worldOpts.legacyRewardHook) {
+    await page.route('**/r5/reward-hook.mjs*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: worldOpts.legacyRewardHook }));
+  }
   /* 不留任何外网通道：CloudBase SDK 与其它 CDN 全部 abort（真实孩子设备可能就没有） */
   await page.route('**://static.cloudbase.net/**', r => r.abort());
   await page.route('**://imgcache.qq.com/**', r => r.abort());
@@ -1087,6 +1098,156 @@ try {
       out.locksAvailable === false && out.lists === 2 && out.maxInFlight >= 2 &&
       out.drops === 2 && out.frag === 2 && out.claims >= 2,
       out);
+  }
+  /* ==================================================================
+   * P 组：2026-12-16 SUPERVISOR-SHARDS-C2-REVIEW 发布前最小核验（指令 7757043562）
+   *   N13 旧成功节流时间戳不得阻挡新领取失败重试（失败清节流 → online 立即补领）
+   *   N14 12 次循环上限不得误报 OK（13 条待领 → CAPPED_PENDING；重开页面后第 2 轮排空）
+   *   N15 混合缓存旧模块 fallback 不得误报 OK（旧模块缺 settlePending → LEGACY_MODULE_FALLBACK，不写节流）
+   * ================================================================== */
+
+  /* ---------- N13 旧成功节流时间戳 + 新领取失败 → 清节流，online 立即重试 ---------- */
+  {
+    let failNextClaim = false;
+    let claimAttempts = 0;   /* 含失败请求（hook 抛错时 route() 不记录 calls） */
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      preRecords: ['数学'],
+      installClock: true,
+      hook: async (p) => {
+        if (p.endsWith('/fragment/claim')) {
+          claimAttempts++;
+          if (failNextClaim) {
+            failNextClaim = false;
+            throw { status: 500, code: 'R5_CLAIM_UPSTREAM' };
+          }
+        }
+      },
+    }, {}, async (page, world) => {
+      /* 启动结算成功：数学领取 1 片并写入「成功节流时间戳」 */
+      await waitFor(async () => world.dropsTotal === 1 &&
+        (await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at'))) !== null, 5000);
+      await awaitSettled(page);
+      const first = {
+        drops: world.dropsTotal,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        claims: claimAttempts,
+      };
+      /* 新的完成态（英语）由交卷派生路径直连结算（不受节流检查），但领取失败 */
+      failNextClaim = true;
+      await page.evaluate(() => window.R5Bridge.runNow());
+      await awaitSettled(page);
+      await new Promise(r => setTimeout(r, 200));
+      const failedState = {
+        drops: world.dropsTotal,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        last: await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null)),
+        claims: claimAttempts,
+        queued: await page.evaluate(() => JSON.parse(localStorage.getItem('v6-fragment-pending-v2') || '[]').length),
+      };
+      /* 失败后用真实 60 秒定时器触发自动恢复（timer 不走 reward-hook bootstrap 的
+         online/visibility 旁路，只走 r5AutoRecover）：旧成功时间戳不得挡住重试。
+         把自动上传置 off，避免 timer 的 run(false) 再派生一次绕过节流（隔离被测入口）。 */
+      await page.evaluate(() => localStorage.setItem('v6-r5-bridge-off', 'yes'));
+      await page.clock.fastForward(60000);
+      let recoveredTimeout = false;
+      try { await waitFor(() => world.dropsTotal === 2, 2500); } catch { recoveredTimeout = true; }
+      await awaitSettled(page);
+      await new Promise(r => setTimeout(r, 150));
+      const recovered = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        last: await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null)),
+        claims: claimAttempts,
+        timeout: recoveredTimeout,
+      };
+      return { first, failedState, recovered };
+    });
+    check('N13 旧成功节流时间戳不阻挡新领取失败重试（失败清除节流 → 60s 定时器自动重试补领，总计 2 片/3 次 claim）',
+      out.first.drops === 1 && out.first.key !== null && out.first.claims === 1 &&
+      out.failedState.drops === 1 && out.failedState.key === null &&
+      out.failedState.last && out.failedState.last.status !== 'OK' &&
+      out.failedState.queued === 1 && out.failedState.claims === 2 &&
+      out.recovered.drops === 2 && out.recovered.frag === 2 && out.recovered.claims === 3 &&
+      out.recovered.last && out.recovered.last.status === 'OK' && out.recovered.last.reason === 'timer' &&
+      out.recovered.key !== null && out.recovered.timeout === false,
+      out);
+  }
+
+  /* ---------- N14 12 次循环上限：13 条待领不误报 OK，重开页面第 2 轮排空 ---------- */
+  {
+    const extraRecords = [];
+    for (let d = 17; d <= 29; d++) extraRecords.push({ id: `v6c-${DEVICE}-complete-数学-d${d}`, subject: '数学', day: d });
+    const { out, world } = await runScenario(browser, base, { seed: 12, extraRecords }, { noHistory: true }, async (page, world) => {
+      await waitFor(() => world.calls.filter(c => c.endsWith('/fragment/claim')).length >= 12, 6000);
+      await awaitSettled(page);
+      await new Promise(r => setTimeout(r, 150));
+      const first = {
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+        settled: world.drops.size,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        last: await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null)),
+        queued: await page.evaluate(() => JSON.parse(localStorage.getItem('v6-fragment-pending-v2') || '[]').length),
+      };
+      /* 非 OK 不写节流：重开页面（key 为空）自动继续处理剩下的第 13 条 */
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitFor(async () => world.drops.size === 13 &&
+        (await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at'))) !== null, 6000);
+      await awaitSettled(page);
+      await new Promise(r => setTimeout(r, 150));
+      const second = {
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+        settled: world.drops.size,
+        dropsTotal: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        last: await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null)),
+        queued: await page.evaluate(() => JSON.parse(localStorage.getItem('v6-fragment-pending-v2') || '[]').length),
+      };
+      return { first, second };
+    });
+    check('N14 12 次循环上限不误报 OK：13 条待领首轮仅领 12 且 status=CAPPED_PENDING、不写节流；重开页面第 2 轮领完第 13 条才 OK',
+      out.first.claims === 12 && out.first.settled === 12 && out.first.queued === 1 &&
+      out.first.key === null && out.first.last &&
+      out.first.last.status === 'CAPPED_PENDING' && out.first.last.status !== 'OK' &&
+      Array.isArray(out.first.last.steps) && out.first.last.steps.length === 12 &&
+      out.second.claims === 13 && out.second.settled === 13 && out.second.queued === 0 &&
+      out.second.dropsTotal === 2 && out.second.frag === 2 &&
+      out.second.key !== null && out.second.last && out.second.last.status === 'OK',
+      out);
+  }
+
+  /* ---------- N15 混合缓存旧模块 fallback：不得误报 OK ---------- */
+  {
+    const LEGACY_REWARD_HOOK = `
+export const QUEUE_KEY = 'v6-fragment-pending-v2';
+export const SEEN_KEY = 'v6-fragment-claim-seen-v2';
+export function enqueuePending() { return false; }
+export function resumeRewardQueue() { return Promise.resolve({ status: 'EMPTY', legacy: true }); }
+export function reconcileToday() { return Promise.resolve({ status: 'LIST_FAILED', legacy: true }); }
+export function bootstrap() {}
+`;
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      preRecords: ['数学', '英语'],
+      legacyRewardHook: LEGACY_REWARD_HOOK,
+    }, { noHistory: true }, async (page) => {
+      await waitFor(async () => {
+        const last = await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null));
+        return !!(last && last.status);
+      }, 5000);
+      await awaitSettled(page);
+      return {
+        last: await page.evaluate(() => (window.R5Bridge.lastSettlement ? window.R5Bridge.lastSettlement() : null)),
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+      };
+    });
+    check('N15 混合缓存旧模块（无 settlePending）fallback 不误报 OK：status=LEGACY_MODULE_FALLBACK、不写节流、0 掉落',
+      out.last && out.last.status === 'LEGACY_MODULE_FALLBACK' && out.last.status !== 'OK' &&
+      out.key === null && world.dropsTotal === 0 &&
+      world.calls.filter(c => /pending-list|fragment\/claim/.test(c)).length === 0,
+      { out, dropsTotal: world.dropsTotal });
   }
 } finally {
   await browser.close();

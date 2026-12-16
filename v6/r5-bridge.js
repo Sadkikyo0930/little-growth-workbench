@@ -89,14 +89,22 @@
   var r5SettlementChain = Promise.resolve();
   var r5SettlementRuns = 0;
   var r5SettlementLast = null;
+  /* 页面级对账节流键（与 r5AutoRecover 共用；提前声明让所有结算入口都能清理旧成功时间戳） */
+  var R5_RECONCILE_KEY = 'v6-fragment-reconcile-at';
+  function r5ClearReconcileThrottle() {
+    try { localStorage.removeItem(R5_RECONCILE_KEY); } catch (e) { /* 隐私模式 */ }
+  }
   function r5KickSettlement(reason) {
     r5SettlementRuns += 1;
     r5SettlementChain = r5SettlementChain.then(function () {
       return r5SettleFragmentRewards(reason).then(function (r) {
         r5SettlementLast = r;
+        /* 新一次结算失败（领取失败/对账失败/上限未排空等）时清掉上一次成功留下的节流时间戳：
+           否则 10 分钟内 online/前台/定时/启动入口都会被旧成功时间戳挡住、无法重试。 */
+        if (!r || r.status !== 'OK') r5ClearReconcileThrottle();
         return r;
       });
-    }).catch(function () { return null; });
+    }).catch(function () { r5ClearReconcileThrottle(); return null; });
     return r5SettlementChain;
   }
 
@@ -116,7 +124,7 @@
     if (!m) return { reason: reason, status: 'MODULE_UNAVAILABLE' };
     var out = { reason: reason, status: 'OK', reconcile: null, resume: null };
     try {
-      if (m.settlePending) {
+      if (typeof m.settlePending === 'function') {
         /* 2026-12-16 返工：统一入口（reward-hook.settlePending）= 对账 + 顺序逐条领取，
            同一把跨页锁内完成；bridge 不再分别调用 reconcileToday/resumeRewardQueue。 */
         var r = await m.settlePending(reason);
@@ -126,8 +134,20 @@
         out.steps = (r && r.steps) || null;
         if (r && r.error) out.error = r.error;
       } else {
-        if (m.reconcileToday) out.reconcile = await m.reconcileToday();
-        if (m.resumeRewardQueue) out.resume = await m.resumeRewardQueue();
+        /* 混合缓存旧模块兜底（缓存里的旧 reward-hook 没有 settlePending）：
+           仍按旧 API 尝试一次，但无法证明「对账成功且队列排空」，因此绝不报 OK，
+           避免调用方把节流时间戳写成「上次成功」而掩盖失败重试。 */
+        try {
+          if (typeof m.reconcileToday === 'function') out.reconcile = await m.reconcileToday();
+        } catch (e1) {
+          out.reconcile = { status: 'FAILED', error: String(e1 && (e1.code || e1.message) || 'UNKNOWN') };
+        }
+        try {
+          if (typeof m.resumeRewardQueue === 'function') out.resume = await m.resumeRewardQueue();
+        } catch (e2) {
+          out.resume = { status: 'FAILED', error: String(e2 && (e2.code || e2.message) || 'UNKNOWN') };
+        }
+        out.status = 'LEGACY_MODULE_FALLBACK';
       }
     } catch (e) {
       out.status = 'FAILED';
@@ -2966,7 +2986,6 @@
 
   if (diagnostic) return;
 
-  var R5_RECONCILE_KEY = 'v6-fragment-reconcile-at';
   var R5_RECONCILE_TTL = 600000;
   var r5AutoRecoverInFlight = false;
 
