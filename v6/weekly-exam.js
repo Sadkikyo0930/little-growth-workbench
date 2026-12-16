@@ -140,11 +140,17 @@ sc:[
 ]};
 
 
-/* 2026-12-16（指令 7758291176）：2026-12-20（第 5 次正式周测，卷周 2026-12-13）真实新卷。
-   依据真实课程：语文第 18/20/21/23 日课（借书登记、影子观察、寄信、古诗复习）；
-   数学第 17-24 日课（立体方块计数、凑十/拆十巧算、乘法分组、人民币找零、对称图形）；
-   英语第 10-14 课拼读（th / sh / ing / ight / ake / at）；科学第 5-7 课
-   （磁铁小实验、天气观察站、漂浮与下沉）。题目与选项顺序必须与服务端可信答案
+/* 2026-12-16（指令 7758291176 / 7760575183）：2026-12-20（第 5 次正式周测，卷周 2026-12-13）真实新卷。
+   出题范围严格限定为考试日之前已学内容：学习日 24（12/20 周日）是周测日、日常课锁定尚未学习，
+   故只取学习日 17-23 及更早学过的课程（november-subject-schedule.js 与各科真实课程内容核对）：
+   · 语文：学习日 18/20/21/23（语文第 10-13 课）《动物的家》借书登记、操场影子观察、邮局寄信、古诗复习；
+   · 数学：学习日 17/19/20/23（数学第 10-13 课：几个几个数/方块分组、相同数量的几组/4×4数独、
+     认识乘法/积木阵列、2和5的乘法启蒙/模拟购物）+ 更早学过的凑十/破十/20以内混合；
+     不含数学第 17-24 课（立体方块计数/对称/人民币找零等，属学习日 24 之后课程）；
+   · 英语：已学第 1-13 课拼读 at(L1)、ight(L6/7)、ing(L4/5/12)、sh(L11)、th(L10)、ake(L8/13)，
+     不使用学习日 24（第 14 课）新内容；
+   · 科学：学习日 15/19/22（科学第 5-7 课）磁铁小实验、天气观察站、漂浮与下沉。
+   题目与选项顺序必须与服务端可信答案
    r5_weekly_answer_key_all() 的 '2026-12-13' 键逐字一致（隔离候选 SQL 见
    db/candidates/20261216_r5_weekly_dec_paper_20261213.sql）。 */
 /* @weekly-dec-paper:begin */
@@ -158,12 +164,12 @@ cn:[
 ['小宇和妈妈到哪里给爷爷寄信？',['邮局','池塘边','博物馆'],0,'小宇把画装进信封，和妈妈到邮局寄给爷爷。']
 ],
 ma:[
-['三列方块分别叠了2层、3层、2层，一共有几块？',['6块','7块','8块'],1,'2＋3＋2＝7，每一列的方块都要数进去。'],
+['4×4数独的每一行都要填入1、2、3、4且不能重复。第一行已经填了1、2、3，最后一格应该填几？',['4','2','3'],0,'1～4中已经出现1、2、3，缺少的数字就是4。'],
 ['计算8＋7时，先把8凑成10，再加5，结果是？',['14','15','16'],1,'8＋2＝10，7分成2和5，10＋5＝15。'],
 ['计算15－8时，可以先算10－8＝2，再算2＋5，结果是？',['6','7','8'],1,'15分成10和5，10－8＝2，2＋5＝7。'],
 ['每排有4辆赛车，3排一共有多少辆？',['10辆','11辆','12辆'],2,'3个4相加：4＋4＋4＝12，也可以用乘法三四十二。'],
-['用10元买一件6元的赛车玩具，应找回几元？',['3元','4元','5元'],1,'用付的钱减去商品价格：10－6＝4元。'],
-['下面哪种图形沿一条直线对折后两边能完全重合？',['正方形','任意三角形','不规则四边形'],0,'正方形是轴对称图形，沿对称轴对折两边完全重合。']
+['有2排赛车，每排5辆，一共有多少辆？',['7辆','10辆','12辆'],1,'2个5相加：5＋5＝10，也可以用乘法二五一十。'],
+['小明有15张贴纸，送给同学7张，又得到3张，现在有多少张？',['10张','11张','12张'],1,'先算15－7＝8，再算8＋3＝11。']
 ],
 en:[
 ['Which word has the "th" sound?',['thin','ship','cake'],0,'thin 开头 th 发清音，ship 是 sh，cake 是 ake。'],
@@ -235,35 +241,91 @@ function legacyWeekKey(examDate){
    当成 12/20 的轮次，也不能被覆盖；新轮次在槽位被占用时存到
    '2026-12-13@2026-12-20' 日期限定槽，旧键对象原样保留。 */
 function roundSlotKey(paperWeek,examDate){return String(paperWeek)+'@'+String(examDate)}
+function paperQuestionPools(paperWeek){
+ const bank=bankOfPaper(paperWeek);
+ if(bank==='week4')return WEEK4_QUESTIONS;
+ if(bank==='week3')return WEEK3_QUESTIONS;
+ if(bank==='week2')return WEEK2_QUESTIONS;
+ if(bank==='base')return QUESTIONS;
+ return null;
+}
+/* 2026-12-16 指令 7760575183：核验一轮的 24 题确实来自该卷周的正式题库
+   （四科各 6 题、bank 标记与题库分派一致、idx 在题库范围内）。
+   同日期但用错题库的“兼容复习卷”不能冒充正式卷身份。 */
+function questionsMatchPaper(questions,paperWeek){
+ const bank=bankOfPaper(paperWeek),pools=paperQuestionPools(paperWeek);
+ if(!pools)return false;
+ if(!Array.isArray(questions)||questions.length!==24)return false;
+ const counts={};
+ for(const q of questions){
+  if(!q||!SUBJECTS[q.id]||!pools[q.id])return false;
+  const qb=String(q.bank||'');
+  if(bank==='base'){if(qb)return false}
+  else if(qb!==bank)return false;
+  if(!Number.isInteger(q.idx)||q.idx<0||q.idx>=pools[q.id].length)return false;
+  counts[q.id]=(counts[q.id]||0)+1;
+ }
+ return ids.every(id=>counts[id]===6);
+}
 function roundBelongsTo(round,paperWeek,examDate){
  if(!round||typeof round!=='object'||!examDate)return false;
  if(round.examDate!==examDate)return false;
- return paperWeek===paperWeekForExam(examDate);
+ if(round.week!==paperWeek)return false;
+ if(paperWeek!==paperWeekForExam(examDate))return false;
+ if(!isSundayDate(examDate)||!officialExamOk(examDate,paperWeek))return false;
+ return questionsMatchPaper(round.questions,paperWeek);
+}
+/* 2026-12-16 指令 7760575183：兼容复习卷（旧键未完成、未发布周旧题试做）与正式卷区分：
+   仅在考试日一致且不冒充正式身份时允许本机续做；声称正式已发布身份但题目/卷周核验
+   失败（如 12/20 用 11 月题库）不返回、不降级为复习卷、不覆盖原槽。 */
+function reviewRoundCompatible(round,examDate){
+ if(!round||typeof round!=='object'||!examDate)return false;
+ if(round.examDate!==examDate)return false;
+ if(!Array.isArray(round.questions)||round.questions.length!==24)return false;
+ if(officialExamOk(round.examDate,round.week))return false;
+ return true;
 }
 function localRoundOf(paperWeek,examDate){
  if(!examDate||!isSundayDate(examDate)||paperWeek!==paperWeekForExam(examDate))return null;
  const s=store();
  const dk=roundSlotKey(paperWeek,examDate);
- if(s[dk]&&roundBelongsTo(s[dk],paperWeek,examDate))return s[dk];
- if(s[paperWeek]&&roundBelongsTo(s[paperWeek],paperWeek,examDate))return s[paperWeek];
  const lk=legacyWeekKey(examDate);
- if(lk!==paperWeek&&s[lk]&&roundBelongsTo(s[lk],paperWeek,examDate)){
-  const legacy=s[lk];
-  // 同一对象补登记到不与其它考试冲突的槽：优先原卷周键；被别的考试占用时用日期限定槽。
-  const target=s[paperWeek]?dk:paperWeek;
-  if(!s[target])s[target]=legacy;
-  return legacy;
+ const slots=[dk,paperWeek,lk!==paperWeek?lk:null].filter(Boolean);
+ const strictKey=slots.find(k=>s[k]&&roundBelongsTo(s[k],paperWeek,examDate));
+ if(strictKey){
+  const strict=s[strictKey];
+  if(strictKey===lk){
+   // 同一对象补登记到不与其它考试冲突的槽：优先原卷周键；被别的考试占用时用日期限定槽。
+   const target=s[paperWeek]?dk:paperWeek;
+   if(!s[target])s[target]=strict;
+  }
+  return strict;
+ }
+ const reviewKey=slots.find(k=>s[k]&&reviewRoundCompatible(s[k],examDate));
+ if(reviewKey){
+  const review=s[reviewKey];
+  if(reviewKey===lk){
+   const target=s[paperWeek]?dk:paperWeek;
+   if(!s[target])s[target]=review;
+  }
+  return review;
  }
  return null;
 }
+/* 2026-12-16 指令 7760575183：槽位写入保护。
+   · exam 缺 examDate（身份未知的旧对象）永不占用/覆盖正式槽：只有它本来就是该槽对象时返回原槽，否则不落盘；
+   · 占位对象缺 examDate（身份未知的旧槽）同样不可被新考试覆盖，一律改用日期限定槽；
+   · 同 examDate 的轮次继续使用原槽，不产生重复槽。 */
 function roundSlotOf(exam){
  if(!exam||!exam.week)return null;
  const s=store(),wk=exam.week,ed=String(exam.examDate||'');
+ if(!ed)return s[wk]===exam?wk:null;
  const dk=roundSlotKey(wk,ed);
- if(ed&&s[dk]===exam)return dk;
+ if(s[dk]===exam)return dk;
  if(s[wk]===exam)return wk;
- if(ed&&s[wk]&&s[wk].examDate&&s[wk].examDate!==ed)return dk;
- return wk;
+ if(!s[wk])return wk;
+ if(s[wk].examDate===ed)return wk;
+ return dk;
 }
 function putRound(exam){const k=roundSlotOf(exam);if(k)store()[k]=exam}
 function saveExam(){if(!practice&&current)putRound(current);if(!practice)save()}
@@ -272,8 +334,13 @@ function saveExam(){if(!practice&&current)putRound(current);if(!practice)save()}
 // 本机保留已交卷轮次，避免“再挑战”覆盖上一次的 21/24 与四科明细；云端另有完整历史。
 const WEEKLY_LOCAL_HISTORY_MAX=24;
 function weeklyHistory(){return state.weeklyAttempts||(state.weeklyAttempts={})}
-/* 历史桶按考试日（examDate）归档：旧数据的桶键 = 旧周测的周日 = examDate，
-   因此历史全部保留；相邻周共享卷周键时不会把两场考试的最佳成绩混在一起。 */
+/* 历史桶按考试日（examDate）归档：旧正式基线把已完成轮次写在 h[exam.week]（卷周桶，
+   如 11/15 卷 → 11/22 考），条目里带真实 examDate。2026-12-16 指令 7760575183：
+   · 读取时同时合并“新日期桶 h[examDate]”与“旧卷周桶 h[week]”，按实际 examDate + 卷周归属；
+   · 只收 examDate 精确相等且 week 与本次卷周一致的条目，attempt_id 去重；
+   · 不删除、不改写旧记录；相邻周/旧键复习卷不会串入本次正式成绩；
+   · 缺 examDate 或同日期错题库的旧条目保留可查（weeklyAmbiguousAttempts），
+     但永不赋予正式身份、不计入最佳成绩。 */
 function historyBucket(week,examDate){return String(examDate||week)}
 function archiveWeeklyAttempt(exam){
  if(practice||!exam||!exam.attemptId||!exam.finishedAt)return;
@@ -286,11 +353,41 @@ function archiveWeeklyAttempt(exam){
   answers:exam.answers||{}});
  while(list.length>WEEKLY_LOCAL_HISTORY_MAX)list.shift();
 }
+function attemptBelongsToExam(a,week,examDate){
+ if(!a||typeof a!=='object'||!examDate)return false;
+ if(a.examDate!==examDate)return false;
+ if(a.week&&a.week!==week)return false;
+ if(week!==paperWeekForExam(examDate))return false;
+ // 归档条目带题目身份时，必须是该卷周正式题库，不能把同日期错题库的复习卷算进正式成绩。
+ if(Array.isArray(a.questions)&&a.questions.length&&!questionsMatchPaper(a.questions,week))return false;
+ return true;
+}
 function weeklyAttemptsOf(week,examDate){
- const bucket=examDate||week;
- const list=(weeklyHistory()[bucket]||[]).filter(x=>!examDate||!x.examDate||x.examDate===examDate).slice();
- if(!practice&&current&&current.week===week&&(!examDate||current.examDate===examDate)&&current.finishedAt&&!list.some(x=>x.attemptId===current.attemptId))list.push(current);
+ if(!examDate)return [];
+ const h=weeklyHistory(),seen={},list=[];
+ const keys=[String(examDate),String(week)].filter((k,i,arr)=>k&&arr.indexOf(k)===i);
+ keys.forEach(k=>{(Array.isArray(h[k])?h[k]:[]).forEach(a=>{
+  if(!attemptBelongsToExam(a,week,examDate))return;
+  const aid=a.attemptId||'';
+  if(aid){if(seen[aid])return;seen[aid]=1}
+  list.push(a);
+ })});
+ if(!practice&&current&&current.week===week&&current.examDate===examDate&&current.finishedAt&&!list.some(x=>x.attemptId===current.attemptId))list.push(current);
  return list;
+}
+function weeklyAmbiguousAttempts(week,examDate){
+ const h=weeklyHistory(),out=[],seen={};
+ const keys=[String(examDate||''),String(week||'')].filter((k,i,arr)=>k&&arr.indexOf(k)===i);
+ keys.forEach(k=>(Array.isArray(h[k])?h[k]:[]).forEach(a=>{
+  if(!a||typeof a!=='object')return;
+  if(attemptBelongsToExam(a,week,examDate))return;
+  const missing=!a.examDate;
+  const sameDateOtherIdentity=!!examDate&&a.examDate===examDate;
+  if(!missing&&!sameDateOtherIdentity)return;
+  const aid=a.attemptId||'';if(aid){if(seen[aid])return;seen[aid]=1}
+  out.push(a);
+ }));
+ return out;
 }
 function weeklyBestLocal(week,examDate){
  const list=weeklyAttemptsOf(week,examDate),best={};ids.forEach(id=>{best[id]=0});
@@ -358,7 +455,8 @@ function weeklyMeta(week,examDate){
   if(v)return v;
   if(examDate){
    const legacy=JSON.parse(localStorage.getItem(weeklyMetaKey(week))||'null');
-   if(legacy&&(!legacy.examDate||legacy.examDate===examDate))return legacy;
+   // 只有考试日与卷周身份一致的旧元数据才回读；缺 examDate 的旧键不再赋给任意一场考试。
+   if(legacy&&legacy.examDate===examDate&&(!legacy.paperWeek||legacy.paperWeek===week))return legacy;
   }
  }catch(e){}
  return null;
@@ -640,6 +738,16 @@ function renderResult(target){const exam=target||current;if(!exam)return;const l
     else{const btn=document.createElement('button');btn.type='button';btn.textContent='查看';btn.style.cssText='padding:6px 12px;border:1px solid #9bc9e4;border-radius:10px;background:#fff;color:#174d78;font-weight:800';btn.onclick=()=>{viewAttempt=a;renderResult(a)};row.appendChild(btn)}
     el.appendChild(row);
    });
+  }
+ }
+ if(!practice){
+  // 2026-12-16 指令 7760575183：缺 examDate / 身份不一致的旧历史保留可查，不计入正式最佳。
+  const amb=weeklyAmbiguousAttempts(exam.week,exam.examDate);
+  if(amb.length){
+   const wrap=document.createElement('div');wrap.id='weeklyLegacyNote';wrap.style.cssText='margin:10px 0;padding:9px 12px;border-radius:12px;background:#f6f8fa;color:#5b7891;font-size:13px;line-height:1.7';
+   const t=document.createElement('div');t.textContent='旧记录（缺考试日期或身份不一致，仅保留可查，不计入本周最佳）：'+amb.length+' 条';wrap.appendChild(t);
+   amb.forEach((a,i)=>{const c=Object.values(a.answers||{}).filter(x=>x&&x.correct).length;const row=document.createElement('div');row.textContent='旧记录 '+(i+1)+' · '+(a.finishedAt?new Date(a.finishedAt).toLocaleString('zh-CN'):'时间未知')+' · '+c+'/24';wrap.appendChild(row)});
+   el.appendChild(wrap);
   }
  }
  ids.forEach(id=>{const a=ans.filter(x=>x.subject===id),c=a.filter(x=>x.correct).length;const line=document.createElement('p');line.textContent=SUBJECTS[id]+'：'+c+' / 6 · '+Math.round(c/6*100)+'%';el.appendChild(line)});

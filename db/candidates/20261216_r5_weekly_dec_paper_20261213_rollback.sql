@@ -2,6 +2,8 @@
 -- 回滚：恢复 public.r5_weekly_answer_key_all() 到应用前（3 卷：11-15 / 11-22 / 11-29）原定义。
 -- 快照来源：2026-12-16 只读 pg_get_functiondef 抓取（wkfix-1216/r5_weekly_answer_key_all.sql）。
 -- 仅在已应用 20261216_r5_weekly_dec_paper_20261213.sql 且需回退时使用；先复核无新卷上传记录。
+-- 回滚不清除已产生的业务记录（growth_learning_records 保留）；回滚后新 12/20 上传将被
+-- R5_WEEKLY_UNKNOWN_PAPER 拒绝。隔离 PG 已验证回滚定义与生产原快照逐字一致。
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.r5_weekly_answer_key_all()
  RETURNS jsonb

@@ -205,3 +205,78 @@ test('P7 客户端 localRoundOf 碰撞回归契约：12/20 请求不得命中旧
   assert.equal(R.officialExamOk('2026-12-13', legacyKeyForOldRound), false);
   assert.equal(R.officialExamOk('2026-12-20', legacyKeyForOldRound), true);
 });
+
+
+test('P8 出题范围核对（指令 7760575183）：只取考试日 12/20 前已学内容，学习日24（周测日）课程不纳入', () => {
+  const schedSrc = readFileSync(join(ROOT, 'v6', 'november-subject-schedule.js'), 'utf8');
+  const sched = JSON.parse(schedSrc.slice(schedSrc.indexOf('{'), schedSrc.lastIndexOf('}') + 1));
+  const learned = sched.days.filter(d => d.day <= 23);
+  const maxLesson = {};
+  const lessonSet = {};
+  for (const d of learned) for (const [k, v] of Object.entries(d.lesson || {})) {
+    maxLesson[k] = Math.max(maxLesson[k] || 0, v);
+    (lessonSet[k] = lessonSet[k] || new Set()).add(v);
+  }
+  // 考试日 12/20 = 学习日 24（周日周测日，日常课锁定）；其数学第14课/英语第14课未学，不得纳入。
+  const day24 = sched.days.find(d => d.day === 24);
+  assert.deepEqual(day24.lesson, { math: 14, english: 14 });
+  assert.equal(maxLesson.math, 13, '数学只学到第 13 课');
+  assert.equal(maxLesson.english, 13, '英语只学到第 13 课');
+  assert.equal(maxLesson.chinese, 13, '语文只学到第 13 课');
+  assert.equal(maxLesson.science, 7, '科学只学到第 7 课');
+  assert.deepEqual([...lessonSet.science].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7]);
+
+  const bank = clientBank();
+
+  // 数学：不得出现学习日 24 之后才学的课程内容（数学第 17-24 课：立体方块/对称/找零/钟表等）
+  const maText = bank.ma.map(r => r[0] + '|' + r[1].join('|')).join('\n');
+  for (const forbidden of ['立体方块', '对折', '重合', '轴对称', '找零', '人民币', '钟表', '七巧板', '方块分别叠']) {
+    assert.ok(!maText.includes(forbidden), `数学新卷含未学内容关键字：${forbidden}`);
+  }
+  // 数学：覆盖已学第 10-13 课（数独/乘法分组/相同数量几组）与更早的凑十/破十/20以内混合
+  for (const learnedKw of ['数独', '凑成10', '15－8', '每排', '2排', '贴纸']) {
+    assert.ok(maText.includes(learnedKw), `数学新卷缺少已学内容：${learnedKw}`);
+  }
+
+  // 语文：题源取自 chinese-daily-questions.js 的学习日 18/20/21/23（语文第 10-13 课）
+  const cnSrc = readFileSync(join(ROOT, 'v6', 'chinese-daily-questions.js'), 'utf8').replace(/\r\n/g, '\n');
+  for (const day of ['18', '20', '21', '23']) {
+    assert.match(cnSrc, new RegExp('\\n' + day + ':\\['), `中文题库缺少学习日 ${day} 题源`);
+  }
+  for (const kw of ['《动物的家》', '借书登记表', '学校操场', '影子', '邮局', '《画》']) {
+    assert.ok(cnSrc.includes(kw), `中文真实课程缺少关键字：${kw}`);
+  }
+  const cnText = bank.cn.map(r => r[0] + '|' + r[1].join('|')).join('\n');
+  for (const kw of ['《动物的家》', '借书卡', '借书登记表', '学校操场', '影子', '邮局']) {
+    assert.ok(cnText.includes(kw), `语文新卷与课程不对应：${kw}`);
+  }
+
+  // 英语：正确选项单词必须出现在已学第 1-13 课（maxLesson.english=13）的 example words 中
+  const phSrc = readFileSync(join(ROOT, 'v6', 'english-daily-phonics.js'), 'utf8');
+  const li = phSrc.indexOf('const lessons=[');
+  const le = li >= 0 ? phSrc.indexOf('];', li) : -1;
+  assert.ok(li >= 0 && le > li && phSrc.indexOf('const transferSets', le) > le, '无法解析 english-daily-phonics.js lessons');
+  const lessons = vm.runInNewContext(phSrc.slice(phSrc.indexOf('[', li), le + 1), {});
+  assert.ok(lessons.length >= 13);
+  const learnedEnWords = new Set();
+  for (let i = 0; i < maxLesson.english; i++) {
+    for (const w of (lessons[i][1] || [])) learnedEnWords.add(String(w).toLowerCase());
+  }
+  for (const row of bank.en) {
+    const ansWord = String(row[1][row[2]]).toLowerCase();
+    assert.ok(learnedEnWords.has(ansWord), `英语答案词 ${ansWord} 不在已学第 1-${maxLesson.english} 课例词中`);
+  }
+  const enText = bank.en.map(r => r[0] + '|' + r[1].join('|')).join('\n');
+  for (const kw of ['th', 'sh', 'ing', 'ight', 'ake', 'at']) assert.ok(enText.includes(kw), `英语新卷缺少已学拼读块：${kw}`);
+
+  // 科学：新卷题目关键词必须出自科学第 1-7 课真实课程（磁铁/天气/浮沉），不得含第 8 课昆虫等未学内容
+  const sciSrc = readFileSync(join(ROOT, 'v6', 'science-classroom.html'), 'utf8');
+  const sciTitles = ['水的旅行', '种子的秘密', '影子的侦探', '声音的旅行', '磁铁小实验', '天气观察站', '漂浮与下沉'];
+  for (const t of sciTitles) assert.ok(sciSrc.includes(t), `科学课程缺少标题：${t}`);
+  const scText = bank.sc.map(r => r[0] + '|' + r[1].join('|')).join('\n');
+  for (const kw of ['磁极', '温度计', '三天的天气', '橡皮泥', '空塑料瓶', '水边']) assert.ok(scText.includes(kw), `科学新卷缺少已学主题：${kw}`);
+  for (const forbidden of ['蝴蝶', '蜘蛛', '昆虫']) assert.ok(!scText.includes(forbidden), `科学新卷含未学第 8 课内容：${forbidden}`);
+  for (const q of ['两个磁铁相同的磁极靠近时会怎样？', '什么工具能测量气温？', '想比较三天天气，最好怎样做？', '橡皮泥捏成小船后，可能怎样？']) {
+    assert.ok(sciSrc.includes(q), `科学真实课程缺少题干：${q}`);
+  }
+});

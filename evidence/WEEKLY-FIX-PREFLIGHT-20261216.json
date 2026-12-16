@@ -1,0 +1,101 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_id": "7760575183",
+  "ack_comment_id": "7761050169",
+  "item": "weekly-fix-preflight-finalize",
+  "generated_at_utc": "2026-12-16T06:18:03Z",
+  "base_main": "fc45cb2f5a8325059c28102877c59e7e2a78dacf",
+  "branch": "work/ago-real002-20261216-weekly-fix",
+  "parent_candidate": "c696dc97117f68e92fc8764d4f8c04676bf3629a",
+  "production_writes": 0,
+  "merged": false,
+  "deployed": false,
+  "unit": {
+    "command": "node --test tests/weekly-round-map.test.mjs tests/weekly-dec-paper.test.mjs",
+    "result_line": "tests 31 / pass 31 / fail 0",
+    "pass": true,
+    "new_cases": [
+      "W9e 历史兼容契约（旧卷周桶+日期桶合并/去重/不删旧记录）",
+      "W10 UTC getter 跨时区（UTC+14）",
+      "P8 出题范围课程核对（学习日 17-23 已学内容，禁未学词）"
+    ]
+  },
+  "e2e_chromium": {
+    "command": "node tests/weekly-round-e2e.mjs",
+    "result_line": "RESULT 96/96 ALL_OK",
+    "pass": true,
+    "new_cases": [
+      "E11 旧卷周桶历史合并与缺 examDate 元数据不赋身份",
+      "E12 缺 examDate 未知槽保护，新轮写日期限定槽",
+      "E13 同日期错题库不冒充正式卷，仅旧记录区保留可查"
+    ]
+  },
+  "isolated_pg": {
+    "command": "node db/isolated/run-weekly-paper.mjs",
+    "result_line": "RESULT 33/33 ALL_OK",
+    "pass": true,
+    "engine": "PGlite isolated PostgreSQL WASM (no production connection)",
+    "evidence": "evidence/WEEKLY-PG-20261216.json",
+    "covers": [
+      "候选 SQL 仅重定义 r5_weekly_answer_key_all()，无数据操作",
+      "应用前 12/20 合法上传 R5_WEEKLY_UNKNOWN_PAPER 且零写入",
+      "应用后 4 卷，原 3 卷不变，24 题与客户端逐字一致",
+      "12/20 上传判分 24/24；每科 5/6=83.3% 通过；4/6=66.7% 不通过；不采信客户端 declared_correct",
+      "幂等/冲突/题干篡改/卷周错配/未发布周拒绝",
+      "80% 周日闸门通过/不通过/最佳成绩提升，低分记录保留",
+      "回滚定义与生产快照逐字一致，回滚保留已产生记录，回滚后新上传拒绝，可再前滚"
+    ]
+  },
+  "scope_check": {
+    "exam_date": "2026-12-20",
+    "learning_day": 24,
+    "max_lesson_by_subject": {
+      "math": 13,
+      "english": 13,
+      "chinese": 13,
+      "science": 7
+    },
+    "math_replaced_questions": [
+      "Q1 立体方块计数 -> 4×4 数独缺数（数学第 11 课）",
+      "Q5 10 元找零 -> 2 排赛车每排 5 辆（数学第 12/13 课）",
+      "Q6 轴对称/对折 -> 15 张贴纸送出 7 又得 3（20 以内混合加减）"
+    ],
+    "test": "P8 固化课程范围校验（数学禁词/语文对应学习日/英语已学例词/科学已学主题）"
+  },
+  "release_order": {
+    "step1_sql": "db/candidates/20261216_r5_weekly_dec_paper_20261213.sql（先服务端）",
+    "step2_frontend": [
+      "v6/weekly-paper-rules.js",
+      "v6/weekly-exam.js",
+      "v6/family-auto-sync.js",
+      "v6/family-sync.html",
+      "v6/index.html",
+      "v6/sw.js"
+    ],
+    "rollback_sql": "db/candidates/20261216_r5_weekly_dec_paper_20261213_rollback.sql",
+    "rollback_keeps_records": true,
+    "note": "12/13（卷周 12/06）不补卷；不改月测/碎片/80% 规则"
+  },
+  "checksums_sha256": {
+    "v6/weekly-paper-rules.js": "ca14f8f11c1bd13ef56d7df38e885abf3bf44361f3b2b3494b514df7902004fa",
+    "v6/weekly-exam.js": "e4549aa358455fa98d5d83c1fd3c876258aac2b19421811a9438cc46534c197d",
+    "v6/family-auto-sync.js": "54c8826c732d01994660522ad81d5e2bc02a37b091b55aabc1de6838aed681ff",
+    "v6/family-sync.html": "4a379743365c7732bd313afcd9d84ddfb7f284c4323b2fae2eee4de62eda7625",
+    "v6/index.html": "da32c93d0ba71781fa313ac83e34b0f6efe44155fcd50d9fbd7d8b8e8fb9191e",
+    "v6/sw.js": "528d3722923acb016af2eca4a8e98f18dd6e3c057d349e96f696c043e64214b2",
+    "tests/weekly-round-map.test.mjs": "4c01596ff36b4223d3b49206f15b3a5f875f7c3aa3ea044de6af989277425602",
+    "tests/weekly-dec-paper.test.mjs": "59331d86515fca417a3c3b46be3dec9869a3c9cc3e5608984fe5e7824e04772e",
+    "tests/weekly-round-e2e.mjs": "a325d3f2b1ec86ac260fd0617fa08c534afba1d3b221ccf886710395a7876d42",
+    "db/candidates/20261216_r5_weekly_dec_paper_20261213.sql": "6c684b689eddd9b8239713b523bc963a693c57f8d54e2de94f24064cdb02376c",
+    "db/candidates/20261216_r5_weekly_dec_paper_20261213_rollback.sql": "8f7789be57d907112587449aceeca5086b54640cc6b3ffdc193a6b07a41d1ae9",
+    "db/isolated/run-weekly-paper.mjs": "da14686648c964f3418f7034c67af2226d42b105c0bc42d47e572c6da161a979",
+    "evidence/WEEKLY-PG-20261216.json": "73beac99dd5f75e4f85aa874535bcf4575a6ab502c11e3843b2ff95276f3a9b6",
+    "docs/v6-weekly-fix-20261216.md": "0de720857e5ead8d63654d5fb6fc8c8fc4d16bdd2f7ebafa87df6b5983548b84"
+  },
+  "limitations": [
+    "未合并 main、未部署、未写生产库/权威数据（需主管一次发布授权）",
+    "隔离 PG 仅在隔离库覆盖 clock_timestamp 模拟上海日期；r5_gate_status_core 为最小桩",
+    "未做真实三设备/家长真机验收（null）",
+    "指令 7758291176 第 2 项家长换地图隔离核查本轮未执行，下一轮继续"
+  ]
+}

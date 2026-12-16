@@ -32,6 +32,29 @@ for (const sub of ['cn', 'ma', 'en', 'sc']) {
 }
 
 const require = createRequire('file:///E:/塔防/work/frag-20261213/');
+const SUBJ = ['cn', 'ma', 'en', 'sc'];
+function bankQ(bank) {
+  return Array.from({ length: 24 }, (_, i) => ({ id: SUBJ[i % 4], idx: Math.floor(i / 4), bank: bank === 'base' ? '' : bank }));
+}
+function ansBySubject(correctCounts) {
+  const out = {};
+  for (let i = 0; i < 24; i++) {
+    const sid = SUBJ[i % 4];
+    const ordinal = Math.floor(i / 4);
+    out[i] = { subject: sid, selected: 0, correct: ordinal < (correctCounts[sid] || 0), question: 'q' + i, chosen: 'x', answer: 'x', explanation: '' };
+  }
+  return out;
+}
+function histAttempt(id, week, examDate, questions, answers, finishedAt) {
+  const a = { week, attemptId: id, createdAt: finishedAt, finishedAt, questions, answers: answers || {} };
+  if (examDate !== undefined) a.examDate = examDate;
+  return a;
+}
+function allCorrectAns(n) {
+  const out = {};
+  for (let i = 0; i < n; i++) out[i] = { subject: SUBJ[i % 4], selected: 0, correct: true, question: 'q' + i, chosen: 'x', answer: 'x', explanation: '' };
+  return out;
+}
 const PW = ['C:/Users/Administrator/AppData/Local/npm-cache/_npx/bbb8a2c4738e2b0c/node_modules/playwright',
   'C:/Users/Administrator/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright'];
 let playwright = null;
@@ -357,6 +380,117 @@ for (const [day, want] of [['2026-11-22', '11月22日 · 第 1 次正式周测']
     return we['2026-12-13'] && we['2026-12-13'].attemptId === 'legacy-unpub-1213' && we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId === 'valid-1220-aaaa';
   }), '');
   chk('E9 无脚本错误', errors.filter(e => !/Failed to fetch|NetworkError/i.test(e)).length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E11 旧卷周桶历史合并（指令 7760575183）：按 examDate 归属、去重、缺 examDate/错题库仅可查 ---------------- */
+{
+  const day = '2026-11-29';
+  const q2 = bankQ('week2');
+  const q3 = bankQ('week3');
+  const L1 = histAttempt('legacy-paperweek-L1', '2026-11-22', '2026-11-29', q2, ansBySubject({ cn: 6, ma: 5, en: 5, sc: 5 }), '2026-11-29T03:00:00.000Z');
+  const N1 = histAttempt('date-bucket-N1', '2026-11-22', '2026-11-29', q2, ansBySubject({ cn: 2 }), '2026-11-29T04:00:00.000Z');
+  const wrongBank = histAttempt('wrongbank-samedate', '2026-11-29', '2026-11-29', q3, allCorrectAns(24), '2026-11-29T05:00:00.000Z');
+  const missing = histAttempt('missing-examdate', '2026-11-29', undefined, q2, allCorrectAns(24), '2026-11-29T06:00:00.000Z');
+  const otherDate = histAttempt('other-date-1206', '2026-11-29', '2026-12-06', q3, allCorrectAns(24), '2026-12-06T03:00:00.000Z');
+  const seed = {
+    records: [], finished: {}, sessions: {}, started: null,
+    weeklyAttempts: {
+      '2026-11-29': [N1, wrongBank, missing, otherDate],
+      '2026-11-22': [L1]
+    }
+  };
+  const legacyMetaNoDate = JSON.stringify({ attemptId: 'ghost-meta', status: { state: 'PASSED', subjects: [{ subject: '语文', correct: 6 }, { subject: '数学', correct: 6 }, { subject: '英语', correct: 6 }, { subject: '科学', correct: 6 }], round_count: 9 } });
+  const { ctx, page, posts, errors } = await openDay(day, seed, { extraStorage: { 'v6-weekly-upload-v1:2026-11-22': legacyMetaNoDate } });
+  await goExam(page);
+  chk('E11 11/29 可正常开始正式卷', (await txt(page, '#weeklyStart')).includes('开始本周测评'), await txt(page, '#weeklyStart'));
+  await page.evaluate(() => document.getElementById('weeklyStart').click());
+  await page.waitForTimeout(300);
+  await answerAll(page, () => 0);
+  await page.waitForTimeout(500);
+  const result = await txt(page, '#weeklyResult');
+  const bestLine = await txt(page, '#weeklyBestLine');
+  chk('E11 合并旧卷周桶+新日期桶+本次共 3 次挑战', result.includes('第 3 次挑战') && result.includes('本周挑战记录（3 次）'), result.slice(0, 220));
+  chk('E11 旧卷周桶 21/24 计入正式最佳（四科分别取最佳得 22/24：6/5/5/6）', !!bestLine && bestLine.includes('22 / 24') && /语文 6\/6/.test(bestLine) && /数学 5\/6/.test(bestLine) && /英语 5\/6/.test(bestLine) && /科学 6\/6/.test(bestLine), bestLine);
+  chk('E11 缺 examDate 旧云端元数据不赋给本次考试（不出现云端历史）', !!bestLine && !bestLine.includes('含云端历史'), bestLine);
+  const legacyNote = await txt(page, '#weeklyLegacyNote');
+  chk('E11 缺 examDate / 同日期错题库旧记录保留可查（2 条）', legacyNote.includes('2 条') && legacyNote.includes('不计入本周最佳'), legacyNote);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}').weeklyAttempts || {});
+  chk('E11 旧桶记录原样保留、缺 examDate 不被补写', !!kept['2026-11-22'] && kept['2026-11-22'][0].attemptId === 'legacy-paperweek-L1' && kept['2026-11-29'].some(x => x.attemptId === 'missing-examdate' && !('examDate' in x)) && kept['2026-11-29'].some(x => x.attemptId === 'wrongbank-samedate' && x.week === '2026-11-29'), JSON.stringify({ old: kept['2026-11-22'] && kept['2026-11-22'].map(x => x.attemptId), dates: kept['2026-11-29'] && kept['2026-11-29'].map(x => x.attemptId) }));
+  chk('E11 旧日期桶条目数不变（仅动态计入本次，不删旧记录）', (kept['2026-11-29'] || []).length === 4, (kept['2026-11-29'] || []).length);
+  const ups = posts.filter(p => p.url.includes('/v1/child/weekly-assessment-upload'));
+  chk('E11 本次正式上传 1 次且只带本次 attempt', ups.length === 1 && JSON.parse(ups[0].body).exam_date === '2026-11-29' && JSON.parse(ups[0].body).paper_week === '2026-11-22', ups.map(u => u.body && JSON.parse(u.body).attempt_id).join(','));
+  chk('E11 无脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E12 缺 examDate 的未知身份旧槽受保护（指令 7760575183） ---------------- */
+{
+  const unknownLegacy = {
+    week: '2026-12-13', attemptId: 'unknown-nodate-slot', createdAt: '2026-12-13T11:00:00.000Z',
+    questions: bankQ('base'), answers: {}, finishedAt: null
+  };
+  const seed = { records: [], finished: {}, sessions: {}, started: null, weeklyExams: { '2026-12-13': unknownLegacy } };
+  const { ctx, page, errors } = await openDay('2026-12-20', seed);
+  await goExam(page);
+  chk('E12 未知身份旧槽不阻塞 12/20 新卷开始', (await txt(page, '#weeklyStart')).includes('开始本周测评'), await txt(page, '#weeklyStart'));
+  await page.evaluate(() => document.getElementById('weeklyStart').click());
+  await page.waitForTimeout(300);
+  const prog = await txt(page, '#weeklyProgress');
+  chk('E12 新卷为 12月20日第 5 次正式周测', prog.startsWith('12月20日 · 第 5 次正式周测') && prog.includes('本周正式测评'), prog);
+  const st = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}');
+    const we = s.weeklyExams || {};
+    return { old: we['2026-12-13'], fresh: we['2026-12-13@2026-12-20'] };
+  });
+  chk('E12 未知身份旧槽原样保留（未覆盖、未补写 examDate）', !!st.old && st.old.attemptId === 'unknown-nodate-slot' && !('examDate' in st.old) && Object.keys(st.old.answers || {}).length === 0, JSON.stringify(st.old && { attemptId: st.old.attemptId, hasDate: 'examDate' in st.old }));
+  chk('E12 新轮次写入日期限定槽且为新卷题库/日期', !!st.fresh && st.fresh.examDate === '2026-12-20' && st.fresh.week === '2026-12-13' && st.fresh.attemptId !== 'unknown-nodate-slot' && Array.isArray(st.fresh.questions) && st.fresh.questions.length === 24 && st.fresh.questions.every(q => q.bank === 'week4'), JSON.stringify(st.fresh && { attemptId: st.fresh.attemptId, examDate: st.fresh.examDate, bank: st.fresh.questions && st.fresh.questions[0] && st.fresh.questions[0].bank }));
+  chk('E12 无脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E13 同日期错题库复习卷不冒充正式卷（指令 7760575183） ---------------- */
+{
+  const wrongRound = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'wrongbank-round-samedate', createdAt: '2026-12-20T01:00:00.000Z',
+    questions: bankQ('week3'), answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: null
+  };
+  const wrongHist = histAttempt('wrongbank-hist-samedate', '2026-12-13', '2026-12-20', bankQ('week3'), allCorrectAns(24), '2026-12-20T02:00:00.000Z');
+  const seed = {
+    records: [], finished: {}, sessions: {}, started: null,
+    weeklyExams: { '2026-12-13@2026-12-20': wrongRound },
+    weeklyAttempts: { '2026-12-20': [wrongHist] }
+  };
+  const { ctx, page, posts, errors } = await openDay('2026-12-20', seed);
+  await goExam(page);
+  chk('E13 同日期错题库轮次不被当作可继续正式卷', (await txt(page, '#weeklyStart')).includes('开始本周测评'), await txt(page, '#weeklyStart'));
+  await page.evaluate(() => document.getElementById('weeklyStart').click());
+  await page.waitForTimeout(300);
+  const prog = await txt(page, '#weeklyProgress');
+  chk('E13 新开轮次使用 12/20 正式题库', prog.includes('本周正式测评') && prog.startsWith('12月20日'), prog);
+  // 全部选错：若错题库历史被计入，最佳会显示 24/24；正确行为应排除它并显示 0/24。
+  const ans = await answerAll(page, (i, q) => {
+    const row = KEY_BY_Q.get(q);
+    return row ? ((row.answer + 1) % 3) : 0;
+  });
+  chk('E13 24 题流程完成', ans.ok === true, JSON.stringify(ans));
+  await page.waitForTimeout(500);
+  const result = await txt(page, '#weeklyResult');
+  const bestLine = await txt(page, '#weeklyBestLine');
+  const legacyNote = await txt(page, '#weeklyLegacyNote');
+  chk('E13 错题库历史 24 题不计入正式最佳（最佳 0/24）', !!bestLine && bestLine.includes('0 / 24') && !bestLine.includes('24 / 24'), bestLine);
+  chk('E13 错题库历史仅在旧记录区保留可查（1 条）', legacyNote.includes('1 条'), legacyNote);
+  const st = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}');
+    const we = s.weeklyExams || {};
+    return { old: we['2026-12-13@2026-12-20'], fresh: we['2026-12-13'], hist: (s.weeklyAttempts || {})['2026-12-20'] };
+  });
+  chk('E13 错题库旧槽原样保留', !!st.old && st.old.attemptId === 'wrongbank-round-samedate' && st.old.finishedAt === null && st.old.questions.every(q => q.bank === 'week3'), JSON.stringify(st.old && { id: st.old.attemptId, fin: st.old.finishedAt }));
+  chk('E13 新正式轮次使用 week4 题库', !!st.fresh && st.fresh.attemptId !== 'wrongbank-round-samedate' && st.fresh.examDate === '2026-12-20' && st.fresh.questions.every(q => q.bank === 'week4'), JSON.stringify(st.fresh && { id: st.fresh.attemptId, d: st.fresh.examDate }));
+  chk('E13 错题库历史条目未被删除/改写', !!st.hist && st.hist.some(x => x.attemptId === 'wrongbank-hist-samedate' && x.week === '2026-12-13'), JSON.stringify(st.hist && st.hist.map(x => x.attemptId)));
+  const ups = posts.filter(p => p.url.includes('/v1/child/weekly-assessment-upload'));
+  chk('E13 上传仅来自新正式轮次', ups.length === 1 && JSON.parse(ups[0].body).attempt_id === st.fresh.attemptId && JSON.parse(ups[0].body).exam_date === '2026-12-20' && JSON.parse(ups[0].body).paper_week === '2026-12-13', ups.map(u => u.body && JSON.parse(u.body).attempt_id).join(','));
+  chk('E13 无脚本错误', errors.length === 0, errors.join('|'));
   await ctx.close();
 }
 

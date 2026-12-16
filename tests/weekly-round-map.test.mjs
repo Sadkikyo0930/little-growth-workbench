@@ -166,10 +166,13 @@ test('W8c isSundayDate 严格核验日期格式与真实周日', () => {
 
 /* ---------------- W9 静态契约：身份校验保留旧历史，不允许伪造 examDate ---------------- */
 
-test('W9a localRoundOf 必须核验 examDate/卷周身份，且不再给旧对象补写 examDate', () => {
+test('W9a localRoundOf 必须核验 examDate/卷周/正式卷身份，且不再给旧对象补写 examDate', () => {
   const belongs = SRC.slice(SRC.indexOf('function roundBelongsTo('), SRC.indexOf('function localRoundOf('));
   assert.match(belongs, /round\.examDate\s*!==\s*examDate/, '必须比较 examDate');
-  assert.match(belongs, /paperWeek===paperWeekForExam\(examDate\)/, '必须校验卷周');
+  assert.match(belongs, /round\.week\s*!==\s*paperWeek/, '必须比较 round.week');
+  assert.match(belongs, /paperWeek\s*!==\s*paperWeekForExam\(examDate\)/, '必须校验卷周');
+  assert.match(belongs, /officialExamOk\(examDate,paperWeek\)/, '必须是已发布的正式考试');
+  assert.match(belongs, /questionsMatchPaper\(round\.questions,paperWeek\)/, '必须核验题目来自该卷周正式题库');
   const body = SRC.slice(SRC.indexOf('function localRoundOf('), SRC.indexOf('function roundSlotOf('));
   assert.match(body, /roundBelongsTo\(/, '必须通过 roundBelongsTo 核验身份');
   assert.doesNotMatch(SRC, /if\s*\(!legacy\.examDate\)\s*legacy\.examDate\s*=\s*examDate/, '不得给旧轮次伪造 examDate');
@@ -177,10 +180,25 @@ test('W9a localRoundOf 必须核验 examDate/卷周身份，且不再给旧对�
   assert.match(body, /roundSlotKey\(/, '槽位被其它考试占用时必须分配给日期限定槽');
 });
 
-test('W9b 相邻周碰撞时新轮次写入 @ 日期槽，不覆盖旧键', () => {
+test('W9b 相邻周碰撞时新轮次写入 @ 日期槽，不覆盖旧键；缺 examDate 的未知身份旧槽受保护', () => {
   const body = SRC.slice(SRC.indexOf('function roundSlotOf('), SRC.indexOf('function saveExam()'));
-  assert.match(body, /s\[wk\]\.examDate\s*!==\s*ed/, '检测旧键被其它 examDate 占用');
-  assert.match(body, /return dk/, '占用时返回 paperWeek@examDate 槽');
+  assert.match(body, /if\(!ed\)return s\[wk\]===exam\?wk:null/, '缺 examDate 的新对象不得覆盖正式槽');
+  assert.match(body, /return dk/, '旧槽被其它考试或未知身份对象占用时返回 paperWeek@examDate 槽');
+  assert.doesNotMatch(body, /s\[wk\]\.examDate&&s\[wk\]\.examDate!==ed/, '未知身份（缺 examDate）旧槽也必须走日期限定槽');
+});
+
+test('W9e 历史读取合并旧卷周桶与日期桶、按实际 examDate+卷周归属并去重，缺 examDate 旧记录保留可查不赋正式身份', () => {
+  const hist = SRC.slice(SRC.indexOf('function attemptBelongsToExam('), SRC.indexOf('function weeklyBestLocal('));
+  assert.match(hist, /a\.examDate!==examDate/, '旧条目必须按实际 examDate 归属');
+  assert.match(hist, /a\.week&&a\.week!==week/, '旧条目卷周不一致不得混入');
+  assert.match(hist, /week!==paperWeekForExam\(examDate\)/, '查询卷周必须是该考试日的正式卷周');
+  assert.match(hist, /questionsMatchPaper\(a\.questions,week\)/, '同日期错题库的历史条目不得计入正式成绩');
+  assert.match(hist, /\[String\(examDate\),String\(week\)\]/, '必须同时读取日期桶与旧卷周桶');
+  assert.match(hist, /if\(seen\[aid\]\)return/, 'attempt_id 去重');
+  assert.match(hist, /function weeklyAmbiguousAttempts\(/, '缺 examDate/身份不一致旧历史必须有只读查询入口');
+  assert.match(hist, /const missing=!a\.examDate/, '缺 examDate 的旧条目必须被识别为身份未知');
+  assert.doesNotMatch(hist, /delete\s+h\[/, '不得删除旧历史桶');
+  assert.match(SRC, /id='weeklyLegacyNote'/, '缺身份旧记录必须在结果页仅作可查展示');
 });
 
 test('W9c 所有周测上传/查询入口必须走 officialExamOk 身份校验', () => {
@@ -202,4 +220,26 @@ test('W9d 自动同步与手动同步入口统一走共享规则 officialExamOk'
   assert.match(html, /<script src="\.\/weekly-paper-rules\.js"><\/script>/);
   const idx = readFileSync(join(ROOT, 'v6', 'index.html'), 'utf8');
   assert.ok(idx.indexOf('weekly-paper-rules.js') > 0 && idx.indexOf('weekly-paper-rules.js') < idx.indexOf('weekly-exam.js?v='), '规则脚本必须先于 weekly-exam.js 加载');
+});
+
+/* ---------------- W10 共享规则 UTC getter：跨时区不偏移 ---------------- */
+
+test('W10 paperWeekForExam 在 UTC+14 本地时区（本地 getter 会跳到次日）仍返回 UTC 日期 -7 天', async () => {
+  const vm = await import('node:vm');
+  const src = readFileSync(join(ROOT, 'v6', 'weekly-paper-rules.js'), 'utf8');
+  const RealDate = Date;
+  const SHIFT = 14 * 3600000;
+  class LocalPlus14Date extends RealDate {
+    getFullYear() { return new RealDate(this.getTime() + SHIFT).getUTCFullYear(); }
+    getMonth() { return new RealDate(this.getTime() + SHIFT).getUTCMonth(); }
+    getDate() { return new RealDate(this.getTime() + SHIFT).getUTCDate(); }
+  }
+  const sandbox = { Date: LocalPlus14Date };
+  const api = vm.runInNewContext(src + ';this.V6WeeklyPaperRules', sandbox);
+  // 旧实现用本地 getter：2026-12-13T12:00Z 在 UTC+14 是 12-14 02:00 -> 会错返回 2026-12-14
+  assert.equal(api.paperWeekForExam('2026-12-20'), '2026-12-13');
+  assert.equal(api.paperWeekForExam('2026-12-13'), '2026-12-06');
+  assert.equal(api.paperWeekForExam('2027-01-03'), '2026-12-27');
+  assert.equal(api.paperWeekForExam('2026-11-22'), '2026-11-15');
+  assert.equal(api.isSundayDate('2026-12-20'), true);
 });

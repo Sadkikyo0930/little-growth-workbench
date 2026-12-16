@@ -49,7 +49,61 @@
 
 ## 3. 限制 / 未做
 
-- 本机无 PostgreSQL 可用（`psql/pg_ctl/postgres` 不存在），候选 SQL 只做了文本/JSON 结构与判分逻辑模拟验证，**未在隔离 PG 实例实跑**，未应用生产；服务端真实函数仍为 3 卷。
+- 2026-12-16 预检收尾（指令 7760575183）已用本机既有 PGlite 真 PostgreSQL 引擎在隔离库实跑候选 SQL 与回滚（33/33 ALL_OK，见第 4 节与 `evidence/WEEKLY-PG-20261216.json`）；此前“无 PG 未实跑”的限制已解除。生产库仍未应用，服务端真实函数仍为 3 卷。
 - 未做真实三设备/真机验收；12/13 卷周 12/06 未准备新卷（12/13 已过，需主管决定是否补卷）。
 - 未合并、未部署、未改 main、未写生产库/历史记录。
 - 与指令 7758291176 第 2 项（家长换地图）相关核查未在本轮展开，待下一轮执行。
+
+
+## 4. 2026-12-16 发布前收尾（指令 `7760575183`，SUPERVISOR-WEEKLY-FIX-PREFLIGHT-20261216）
+
+### 4.1 修复/加强内容（仅增量，不重复已通过项）
+
+1. **旧卷周桶历史兼容合并**（`weeklyAttemptsOf` / `attemptBelongsToExam` / `weeklyAmbiguousAttempts`）
+   - 读取历史时同时合并新日期桶 `h[examDate]` 与旧卷周桶 `h[exam.week]`；条目必须 `examDate` 精确相等、卷周等于本次正式卷周、归档题目（若带）属于该卷周正式题库；按 `attemptId` 去重；不删除/不改写旧记录；相邻周与旧键复习卷不串入正式最佳成绩。
+   - 缺 `examDate` 或同日期错题库的旧条目进入 `weeklyAmbiguousAttempts()`：结果页 `#weeklyLegacyNote` 只读展示条数与分数，**保留可查但不计入正式最佳/次数**；不补写 `examDate`。
+   - `weeklyMeta` 旧键回读收紧：仅 `legacy.examDate === examDate && (!legacy.paperWeek || legacy.paperWeek === week)` 才采用；缺 `examDate` 的旧云端元数据不再赋给任意考试。
+2. **未知身份旧槽保护**（`roundSlotOf`）
+   - 待写入对象缺 `examDate` 时：只有它本来就是该槽对象才返回原槽，否则返回 `null` 不落盘；
+   - 占位对象缺 `examDate`（未知身份旧槽）或属于其它 `examDate` 时，一律写入日期限定槽 `paperWeek@examDate`，原槽对象原样保留。
+3. **`roundBelongsTo` 区分真实卷身份与兼容复习卷**（`questionsMatchPaper` / `reviewRoundCompatible`）
+   - 真实正式卷归属必须同时满足：`round.examDate === examDate`、`round.week === paperWeek`、`paperWeek === paperWeekForExam(examDate)`、`officialExamOk`（正式周日 + 已发布可信题库）、24 题题库身份匹配（四科各 6 题、bank 标记与题库分派一致、idx 范围合法）。
+   - 同日期但用错题库（如 12/20 用 week3 题）既不算正式卷，也不降级为兼容复习卷；原槽保留、新开正式卷写入新槽。
+   - 兼容复习卷（旧键未完成、未发布周旧题）仅在 `examDate` 一致且不冒充正式身份时允许本机续做/别名补登记，仍 zero upload、不计正式成绩（E7 保留）。
+4. **共享规则 UTC getter**（`v6/weekly-paper-rules.js`）
+   - `dayString()` 改用 `getUTCFullYear/getUTCMonth/getUTCDate`，避免与 `Date.parse('...T12:00:00Z')` 混用后在 UTC+13/+14 时区偏移一天；新增 `vm` 注入 UTC+14 本地 getter 的跨时区回归测试（W10，旧实现会返回 12-14）。
+5. **出题范围核对与修正**（12/20 正式卷，按真实课程；学习日 24 = 12/20 周日为周测日、日常课锁定，只取学习日 17-23 及更早已学）
+   - 语文：学习日 18/20/21/23（语文第 10-13 课）《动物的家》借书卡/借书登记表、操场影子观察、邮局寄信、古诗复习（《画》）——与 `chinese-daily-questions.js` 对应日一致，保留。
+   - 数学：原含数学第 17-24 课未学内容（立体方块计数、人民币购物找零、轴对称），已替换 3 题：
+     - Q1 立体方块计数 → 4×4 数独缺数（数学第 11 课 / 学习日 19，12/15 已学）；
+     - Q5 10 元找零 → 2 排赛车每排 5 辆（数学第 12/13 课 认识乘法/积木阵列/2 和 5 的乘法启蒙，学习日 20/23）；
+     - Q6 轴对称/对折 → 15 张贴纸送出 7 张又得 3 张（20 以内混合加减，数学第 8 课学习日 13，更早已学）；
+     - 保留 Q2 8+7 凑十、Q3 15-8 破十/拆十、Q4 每排 4 辆 3 排（数学第 10-13 课已学内容）。
+   - 英语：第 1-13 课已学拼读 th(L10)、sh(L11)、ing(L12/L4/5)、ight(L6/7/12)、ake(L13/L8)、at(L1)；未使用学习日 24（第 14 课 at 混合复习）新内容，答案词均在已学第 1-13 课例词中。
+   - 科学：学习日 15/19/22（科学第 5-7 课）磁铁小实验（含同极排斥）、天气观察站、漂浮与下沉；未含第 8 课昆虫内容。
+   - 同步更新客户端 `WEEK4_QUESTIONS` 与服务端候选 SQL `'2026-12-13'` 答案键（24 题逐字一致，仍不含未学内容）；单测 P8 固化课程范围校验。
+6. **发布顺序与回滚保护**
+   - 必须先应用 SQL 候选（服务端出现 `'2026-12-13'` 可信题库）再发布前端；隔离 PG 证明应用前 12/20 合法上传被 `R5_WEEKLY_UNKNOWN_PAPER` 拒绝、应用前零记录写入。
+   - 回滚 SQL 恢复 3 卷原函数定义与生产快照逐字一致（`pg_get_functiondef` 字符串相等）；回滚不删除已上传业务记录，回滚后新 12/20 上传被 `R5_WEEKLY_UNKNOWN_PAPER` 拒绝。
+   - 12/13（卷周 12/06）不补卷；月测、碎片、80% 规则均未改。
+
+### 4.2 新增/更新测试（全部隔离、零生产写入）
+
+- 单测：`node --test tests/weekly-round-map.test.mjs tests/weekly-dec-paper.test.mjs` → **31/31 通过**（W9a/W9b 适配新实现 + W9e 历史兼容契约 + W10 UTC+14 跨时区 + P8 课程范围）。
+- 真实 Chromium e2e：`node tests/weekly-round-e2e.mjs` → **96/96 ALL_OK**（新增 E11 旧卷周桶历史合并与缺身份旧记录可查、E12 未知身份旧槽保护、E13 同日期错题库不冒充正式卷/不计最佳）。
+- 隔离 PG（PGlite 真引擎，`db/isolated/run-weekly-paper.mjs`）→ **33/33 ALL_OK**，证据 `evidence/WEEKLY-PG-20261216.json`：
+  - 应用前 3 卷；未应用 SQL 时 12/20 合法上传 `R5_WEEKLY_UNKNOWN_PAPER` 且零记录；
+  - 应用后 4 卷，原 3 卷 JSON 深比较未变，服务端 24 题与客户端逐字一致；
+  - 12/20 真实上传判分 24/24 PASSED；每科 5/6 判 83.3% 通过（客户端谎报 `declared_correct=true` 不采信）；4/6=66.7% 判 BELOW_THRESHOLD；
+  - 同 attempt 幂等 duplicate、内容冲突 `R5_WEEKLY_ATTEMPT_CONFLICT`、题干篡改 `R5_WEEKLY_QUESTION_MISMATCH`、卷周错配 `R5_WEEKLY_PAPER_DATE_MISMATCH`、未发布 12/13 `R5_WEEKLY_UNKNOWN_PAPER`；
+  - 周日闸门：未测评 `WEEKLY_ASSESSMENT_NOT_STARTED` 不放行 → 66.7% `WEEKLY_ASSESSMENT_BELOW_THRESHOLD` 不放行 → 提升 83.3% 后按四科最佳 `WEEKLY_ASSESSMENT_PASSED` 放行，低分旧记录保留；非周日不附加周测分支；
+  - 回滚定义逐字一致、3 卷恢复、已上传记录保留、回滚后新上传被拒绝、可再次前滚。
+  - 隔离夹具声明：仅隔离库覆盖 `pg_catalog.clock_timestamp()` 模拟 12/13 与 12/20 上海日期；`r5_gate_status_core` 为非周测核心最小桩；周测相关函数均为生产 `pg_get_functiondef` 原定义（`db/isolated/weekly_fixtures/`）。
+
+### 4.3 发布清单（最小增量，待主管授权后执行；本轮未合并/未部署/未写生产）
+
+- 基线：`little-growth-workbench` main `fc45cb2f5a8325059c28102877c59e7e2a78dacf`；候选分支 `work/ago-real002-20261216-weekly-fix`（新 HEAD 见交付回执）。
+- 步骤 1（服务端先）：在隔离快照备份后应用 `db/candidates/20261216_r5_weekly_dec_paper_20261213.sql`（仅重定义 `r5_weekly_answer_key_all()`，不改 ACL/其它函数/数据），只读复核 4 卷与 24 题。
+- 步骤 2（前端后，5 个运行时文件同批）：`v6/weekly-paper-rules.js`、`v6/weekly-exam.js`、`v6/family-auto-sync.js`、`v6/family-sync.html`、`v6/index.html`、`v6/sw.js`（缓存版本已在候选分支更新）+ 新增 `v6/weekly-paper-rules.js` 预缓存；合并 main 后等待 Pages 成功并核对线上文件 SHA 与 main blob 一致。
+- 回滚：`db/candidates/20261216_r5_weekly_dec_paper_20261213_rollback.sql` 恢复原 3 卷函数；前端 git revert 候选合并提交；回滚不清除已上传 12/20 记录。
+- 验收只读检查：`SELECT jsonb_object_keys(public.r5_weekly_answer_key_all()) ORDER BY 1;` 期望 4 行；`2026-12-13` 四科各 6；`r5_weekly_paper_for_exam(DATE '2026-12-20')='2026-12-13'`；未发布 12/13 维持 `R5_WEEKLY_UNKNOWN_PAPER`。

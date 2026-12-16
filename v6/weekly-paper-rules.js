@@ -23,8 +23,10 @@
   var PUBLISHED_WEEKLY_PAPERS = [FIRST_SUNDAY, SECOND_SUNDAY, THIRD_SUNDAY, DEC13_PAPER];
   var OFFICIAL_ROUND_ANCHOR = OFFICIAL_FIRST_DATE;
 
+  /* 2026-12-16 指令 7760575183：统一用 UTC getter 输出日期，
+     避免与 Date.parse('...T12:00:00Z') 的上海/UTC 运算混用后在非 UTC+8 时区偏移一天。 */
   function dayString(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
   }
 
   function paperWeekForExam(examDate) {

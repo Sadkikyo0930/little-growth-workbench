@@ -1,0 +1,315 @@
+{
+  "generated_at": "2026-12-16T06:17:19.171Z",
+  "candidate": "db/candidates/20261216_r5_weekly_dec_paper_20261213.sql",
+  "rollback": "db/candidates/20261216_r5_weekly_dec_paper_20261213_rollback.sql",
+  "engine": "PGlite (isolated PostgreSQL, no production connection)",
+  "isolation_notes": [
+    "pg_catalog.clock_timestamp() overridden only inside isolated DB to simulate 2026-12-13 / 2026-12-19 / 2026-12-20 (Asia/Shanghai)",
+    "r5_gate_status_core is a minimal stub for non-weekly core fields; r5_weekly_gate_status is production definition",
+    "all weekly functions are exact production pg_get_functiondef snapshots (db/isolated/weekly_fixtures/)",
+    "minimal business-table column subsets created for isolated DB only"
+  ],
+  "total": 33,
+  "passed": 33,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "A1",
+      "name": "候选 SQL 只重定义 1 个函数，无 DROP/DELETE/UPDATE/ALTER/INSERT/GRANT/REVOKE",
+      "pass": true,
+      "detail": {
+        "createFn": 1
+      }
+    },
+    {
+      "id": "A2",
+      "name": "回滚 SQL 只重定义同一个函数、无数据操作",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "B1",
+      "name": "应用前生产函数为 3 卷（11-15/11-22/11-29）",
+      "pass": true,
+      "detail": [
+        "2026-11-15",
+        "2026-11-22",
+        "2026-11-29"
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "应用前 12/20 虽映射到 2026-12-13，但可信题库无该键（UNKNOWN）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "C1",
+      "name": "未应用新卷 SQL 时，12/20 合法上传被 R5_WEEKLY_UNKNOWN_PAPER 拒绝（先服务端后前端）",
+      "pass": true,
+      "detail": "R5_WEEKLY_UNKNOWN_PAPER"
+    },
+    {
+      "id": "C2",
+      "name": "拒绝后零业务记录写入",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "D1",
+      "name": "应用后可信题库为 4 卷（新增 2026-12-13）",
+      "pass": true,
+      "detail": [
+        "2026-11-15",
+        "2026-11-22",
+        "2026-11-29",
+        "2026-12-13"
+      ]
+    },
+    {
+      "id": "D2",
+      "name": "原 3 卷逐项未变（JSON 深比较）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "D3",
+      "name": "2026-12-13 四科各 6 题",
+      "pass": true,
+      "detail": [
+        {
+          "sub": "cn",
+          "n": 6
+        },
+        {
+          "sub": "en",
+          "n": 6
+        },
+        {
+          "sub": "ma",
+          "n": 6
+        },
+        {
+          "sub": "sc",
+          "n": 6
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "name": "服务端 24 题（题干/选项顺序/答案索引）与客户端 WEEK4_QUESTIONS 逐字一致",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "D5",
+      "name": "r5_weekly_answer_key 委托函数自动看到新键",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "E1",
+      "name": "12/20 全对上传：server 判分 24/24 PASSED（4 科 6/6）",
+      "pass": true,
+      "detail": {
+        "state": "PASSED",
+        "correct": 24,
+        "rc": 1
+      }
+    },
+    {
+      "id": "E2",
+      "name": "写入 1 条 weekly-assessment + 24 条 weekly-assessment-answer",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "E3",
+      "name": "同一 attempt_id 重复上传幂等：duplicate=true 且不新增记录",
+      "pass": true,
+      "detail": {
+        "rows": 25
+      }
+    },
+    {
+      "id": "E4",
+      "name": "同 attempt_id 内容冲突被拒绝（ATTEMPT_CONFLICT）",
+      "pass": true,
+      "detail": "R5_WEEKLY_ATTEMPT_CONFLICT"
+    },
+    {
+      "id": "E5",
+      "name": "服务端不采信客户端 declared_correct：每科 5/6 判 83.33% 且通过（80% 规则不变）",
+      "pass": true,
+      "detail": {
+        "rowCorrect": 20,
+        "acc": 83.3,
+        "subj": [
+          {
+            "c": 5,
+            "p": 83.3,
+            "ok": true
+          },
+          {
+            "c": 5,
+            "p": 83.3,
+            "ok": true
+          },
+          {
+            "c": 5,
+            "p": 83.3,
+            "ok": true
+          },
+          {
+            "c": 5,
+            "p": 83.3,
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "E6",
+      "name": "同一天多次挑战保留两条记录，状态按四科最佳计算",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "E7",
+      "name": "题干篡改被 R5_WEEKLY_QUESTION_MISMATCH 拒绝",
+      "pass": true,
+      "detail": "R5_WEEKLY_QUESTION_MISMATCH"
+    },
+    {
+      "id": "E8",
+      "name": "卷周/考试日错配被 R5_WEEKLY_PAPER_DATE_MISMATCH 拒绝",
+      "pass": true,
+      "detail": "R5_WEEKLY_PAPER_DATE_MISMATCH"
+    },
+    {
+      "id": "E9",
+      "name": "12/13（卷周 12/06）未发布卷上传被 R5_WEEKLY_UNKNOWN_PAPER 拒绝",
+      "pass": true,
+      "detail": "R5_WEEKLY_UNKNOWN_PAPER"
+    },
+    {
+      "id": "E10",
+      "name": "未发布拒绝后记录数不变（无 12/13 考试日记录）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "F1",
+      "name": "周日未测评：闸门不放行，原因 WEEKLY_ASSESSMENT_NOT_STARTED",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "WEEKLY_ASSESSMENT_NOT_STARTED",
+        "state": "NOT_STARTED"
+      }
+    },
+    {
+      "id": "F2",
+      "name": "语文 4/6=66.7% 上传：服务端判 BELOW_THRESHOLD（不通过）",
+      "pass": true,
+      "detail": {
+        "state": "BELOW_THRESHOLD",
+        "cn": {
+          "total": 6,
+          "passed": false,
+          "correct": 4,
+          "subject": "语文",
+          "accuracy_pct": 66.7
+        }
+      }
+    },
+    {
+      "id": "F3",
+      "name": "低分后周日闸门仍不放行，原因 WEEKLY_ASSESSMENT_BELOW_THRESHOLD",
+      "pass": true,
+      "detail": {
+        "reason": "WEEKLY_ASSESSMENT_BELOW_THRESHOLD",
+        "allowed": false
+      }
+    },
+    {
+      "id": "F4",
+      "name": "语文提升到 5/6=83.3%：按四科最佳判 PASSED，且低分旧记录仍保留",
+      "pass": true,
+      "detail": {
+        "state": "PASSED",
+        "rounds": 2
+      }
+    },
+    {
+      "id": "F5",
+      "name": "通过后周日闸门放行：WEEKLY_ASSESSMENT_PASSED，4 科模块 completed=true",
+      "pass": true,
+      "detail": {
+        "reason": "WEEKLY_ASSESSMENT_PASSED",
+        "allowed": true,
+        "study_passed": true
+      }
+    },
+    {
+      "id": "F6",
+      "name": "低分记录未被覆盖/删除（历史两条：91.7% 与 95.8%）",
+      "pass": true,
+      "detail": [
+        {
+          "a": "91.7"
+        },
+        {
+          "a": "95.8"
+        }
+      ]
+    },
+    {
+      "id": "F7",
+      "name": "非周日返回核心闸门结果，不附加周测分支",
+      "pass": true,
+      "detail": {
+        "reason": "STUB_WEEKLY_GATE_FIXTURE"
+      }
+    },
+    {
+      "id": "G1",
+      "name": "回滚后函数定义与生产原快照逐字一致（pg_get_functiondef 字符串相等）",
+      "pass": true,
+      "detail": {
+        "lenRb": 5901,
+        "lenBefore": 5901
+      }
+    },
+    {
+      "id": "G2",
+      "name": "回滚后可信题库回到 3 卷，2026-12-13 键消失",
+      "pass": true,
+      "detail": [
+        "2026-11-15",
+        "2026-11-22",
+        "2026-11-29"
+      ]
+    },
+    {
+      "id": "G3",
+      "name": "回滚不清除已上传的 12/20 业务记录（记录保留 50 条）",
+      "pass": true,
+      "detail": {
+        "rows": 50
+      }
+    },
+    {
+      "id": "G4",
+      "name": "回滚后新 12/20 上传被 UNKNOWN_PAPER 拒绝（不新增记录）",
+      "pass": true,
+      "detail": "R5_WEEKLY_UNKNOWN_PAPER"
+    },
+    {
+      "id": "G5",
+      "name": "回滚后可再次前滚，4 卷恢复且定义一致",
+      "pass": true,
+      "detail": null
+    }
+  ]
+}
