@@ -15,30 +15,53 @@
  *   · 网关域名被本进程接管，实现在本文件内，**不触网、不写生产库**；
  *   · 镜像规则逐条来自生产只读核对（写在本文件各处理函数的注释里 + README 对照表）。
  *
- * 用法：node db/isolated/run-device-fragment-e2e.mjs [--json out.json]
+ * 用法（可移植，不依赖固定盘符/用户名）：
+ *   node db/isolated/run-device-fragment-e2e.mjs [--json out.json]
+ * 可选环境变量：
+ *   PLAYWRIGHT_PATH=<playwright 模块目录>   未设置时依次尝试 require('playwright') / npx 缓存动态查找
+ *   CHROMIUM_PATH=<chromium 可执行文件>     未设置时用 playwright 自带的 chromium
+ *   V6_DIR=<另一份 v6 目录>                  A/B 对照基线用（默认本仓库 v6/）
  */
 
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-const require = createRequire('file:///E:/塔防/work/shard-20261214/');
-const PW_PATHS = [
-  'C:/Users/Administrator/AppData/Local/npm-cache/_npx/bbb8a2c4738e2b0c/node_modules/playwright',
-  'C:/Users/Administrator/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright',
-];
-let playwright = null;
-for (const p of PW_PATHS) {
-  try { playwright = require(p); break; } catch { /* try next */ }
+const require = createRequire(import.meta.url);
+
+function loadPlaywright() {
+  const tries = [];
+  if (process.env.PLAYWRIGHT_PATH) tries.push(process.env.PLAYWRIGHT_PATH);
+  tries.push('playwright', 'playwright-core');
+  /* 动态查 npx 缓存（不写死用户名/盘符）：npm 缓存目录由环境/用户目录推导。 */
+  try {
+    const cache = process.env.npm_config_cache || (process.platform === 'win32'
+      ? path.join(os.homedir(), 'AppData', 'Local', 'npm-cache')
+      : path.join(os.homedir(), '.npm'));
+    const npx = path.join(cache, '_npx');
+    if (fs.existsSync(npx)) {
+      for (const d of fs.readdirSync(npx)) tries.push(path.join(npx, d, 'node_modules', 'playwright'));
+    }
+  } catch { /* ignore */ }
+  for (const p of tries) {
+    try { return { mod: require(p), from: p }; } catch { /* try next */ }
+  }
+  return null;
 }
-if (!playwright) { console.log('PLAYWRIGHT_UNAVAILABLE'); process.exit(2); }
+const pwLoaded = loadPlaywright();
+if (!pwLoaded) {
+  console.log('PLAYWRIGHT_UNAVAILABLE: 请先安装 playwright 或设置 PLAYWRIGHT_PATH=<playwright 模块目录>');
+  process.exit(2);
+}
+const playwright = pwLoaded.mod;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* V6_DIR：A/B 对照用 —— 让同一份用例分别跑「候选」与「基线」的 v6/ 目录（默认本仓库）。 */
 const V6 = process.env.V6_DIR ? path.resolve(process.env.V6_DIR) : path.resolve(HERE, '../../v6');
-const CHROMIUM = 'C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe';
+const CHROMIUM = process.env.CHROMIUM_PATH || null;
 
 const FAMILY = 'little-growth-family-001';
 const DEVICE = 'r5dev_e2e_frag_0001';
@@ -268,8 +291,8 @@ async function startStatic() {
       return;
     }
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
-    const file = path.join(V6, rel);
-    if (!file.startsWith(V6) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    const file = path.resolve(V6, rel);
+    if ((file !== V6 && !file.startsWith(V6 + path.sep)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404); res.end('not found'); return;
     }
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
@@ -280,13 +303,15 @@ async function startStatic() {
 }
 
 /* ------------------------------------------------------------------ 浏览器场景 */
-/* 与真实孩子设备同一形状的本机状态：仅「今天第 17 天」的数学/英语逐题证据。 */
-function seedLocal(page, { daysAgo = 0 } = {}) {
-  return page.evaluate(({ DEVICE, FAMILY, TODAY_LEARNING_DAY, EXPECTED, daysAgo }) => {
-    const now = new Date();
-    const at = new Date(now.getTime() - daysAgo * 86400000).toISOString();
-    const marks = { '数学': 15, '英语': 6 };
-    const history = { '课程小测': [] };
+/* 与真实孩子设备同一形状的本机状态：仅「今天第 17 天」的数学/英语逐题证据。
+   用 addInitScript 在页面脚本执行前写入，避免「模块先加载、seed 后写入」的时序竞态。
+   noHistory=true 时只放设备令牌、不写课程历史（用于只验证定时/恢复路径、不触发上传）。 */
+function seedFn({ DEVICE, FAMILY, TODAY_LEARNING_DAY, EXPECTED, daysAgo, noHistory, holdOff }) {
+  const now = new Date();
+  const at = new Date(now.getTime() - daysAgo * 86400000).toISOString();
+  const marks = { '数学': 15, '英语': 6 };
+  const history = { '课程小测': [] };
+  if (!noHistory) {
     Object.keys(marks).forEach((subj) => {
       const total = EXPECTED[subj];
       const answers = [];
@@ -297,16 +322,34 @@ function seedLocal(page, { daysAgo = 0 } = {}) {
         total, correct: total, at, answers,
       });
     });
-    try {
-      localStorage.setItem('r5_device', DEVICE);
-      localStorage.setItem('v6-family-sync-device-id', '0123456789abcdef');
-      localStorage.setItem('v6-attempt-history-v1', JSON.stringify(history));
-      localStorage.setItem('growth-workbench-v6-adaptive-2', JSON.stringify({
-        records: [], v6Course: { cloudAlignedDay: TODAY_LEARNING_DAY, completedDays: {} },
-      }));
-      localStorage.removeItem('v6-r5-bridge-status');
-    } catch (e) { /* ignore */ }
-  }, { DEVICE, FAMILY, TODAY_LEARNING_DAY, EXPECTED, daysAgo });
+  }
+  try {
+    localStorage.setItem('r5_device', DEVICE);
+    localStorage.setItem('v6-family-sync-device-id', '0123456789abcdef');
+    localStorage.setItem('v6-attempt-history-v1', JSON.stringify(history));
+    localStorage.setItem('growth-workbench-v6-adaptive-2', JSON.stringify({
+      records: [], v6Course: { cloudAlignedDay: TODAY_LEARNING_DAY, completedDays: {} },
+    }));
+    localStorage.removeItem('v6-r5-bridge-status');
+    if (holdOff) localStorage.setItem('v6-r5-bridge-off', 'yes');
+    else localStorage.removeItem('v6-r5-bridge-off');
+  } catch (e) { /* ignore */ }
+}
+function seedArgs(seedOpts = {}) {
+  return { DEVICE, FAMILY, TODAY_LEARNING_DAY, EXPECTED, daysAgo: seedOpts.daysAgo || 0, noHistory: !!seedOpts.noHistory, holdOff: !!seedOpts.holdOff };
+}
+function waitFor(cond, timeoutMs = 5000, stepMs = 40) {
+  const start = Date.now();
+  return new Promise((resolve, reject) => {
+    const tick = async () => {
+      try {
+        if (await cond()) return resolve(true);
+      } catch { /* retry */ }
+      if (Date.now() - start > timeoutMs) return reject(new Error('waitFor timeout after ' + timeoutMs + 'ms'));
+      setTimeout(tick, stepMs);
+    };
+    tick();
+  });
 }
 
 /* A/B 对照：基线（7b507ca）没有 whenSettled —— 用 guard 取，避免把「没有这个句柄」
@@ -329,6 +372,7 @@ async function runScenario(browser, base, worldOpts, seedOpts, steps) {
   });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-CN' });
   const page = await ctx.newPage();
+  if (worldOpts.installClock) await page.clock.install();
   /* 不留任何外网通道：CloudBase SDK 与其它 CDN 全部 abort（真实孩子设备可能就没有） */
   await page.route('**://static.cloudbase.net/**', r => r.abort());
   await page.route('**://imgcache.qq.com/**', r => r.abort());
@@ -355,8 +399,56 @@ async function runScenario(browser, base, worldOpts, seedOpts, steps) {
   }
 
   await page.goto(base + '/__harness.html', { waitUntil: 'domcontentloaded' });
-  await seedLocal(page, seedOpts || {});
+  await page.evaluate(seedFn, seedArgs(seedOpts || {}));
   const out = await steps(page, world);
+  await ctx.close();
+  return { out, world };
+}
+
+/* 双页面/多标签场景：同一浏览器上下文共享 localStorage，两个页面各有独立 JS 上下文
+   （单页 Promise 链互不相通，正好用来验证跨页 Web Locks 与服务端幂等兜底）。 */
+async function runDualPage(browser, base, worldOpts, seedOpts, steps) {
+  const world = newWorld(worldOpts);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-CN' });
+  if (worldOpts.disableLocks) {
+    await ctx.addInitScript(() => {
+      try { Object.defineProperty(Navigator.prototype, 'locks', { get() { return undefined; }, configurable: true }); } catch { /* ignore */ }
+    });
+  }
+  async function wire(page) {
+    await page.route('**://static.cloudbase.net/**', r => r.abort());
+    await page.route('**://imgcache.qq.com/**', r => r.abort());
+    await page.route('**://*.tcloudbasegateway.com/**', r => r.abort());
+    await page.route('**://*.service.tcloudbase.com/**', async (pwRoute) => {
+      const req = pwRoute.request();
+      const url = req.url();
+      const body = req.postDataJSON ? (() => { try { return req.postDataJSON() || {}; } catch { return {}; } })() : {};
+      if ((req.headers()['x-r5-device'] || '') !== DEVICE) {
+        return pwRoute.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'R5_DEVICE_REQUIRED' }) });
+      }
+      try {
+        const p = new URL(url).pathname;
+        if (worldOpts.hook) await worldOpts.hook(p, world);
+        const json = route(world, p, body);
+        return pwRoute.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json) });
+      } catch (e) {
+        return pwRoute.fulfill({ status: e.status || 500, contentType: 'application/json', body: JSON.stringify({ error: e.code || 'ERROR' }) });
+      }
+    });
+  }
+  const page1 = await ctx.newPage();
+  await wire(page1);
+  await page1.goto(base + '/__harness.html', { waitUntil: 'domcontentloaded' });
+  await page1.evaluate(seedFn, seedArgs(Object.assign({ noHistory: true }, seedOpts || {})));
+  const page2 = await ctx.newPage();
+  await wire(page2);
+  await page2.goto(base + '/__harness.html', { waitUntil: 'domcontentloaded' });
+  await page2.evaluate(seedFn, seedArgs(Object.assign({ noHistory: true }, seedOpts || {})));
+  /* 等两个页面首次启动对账各自落定，再进入场景，避免启动对账与场景触发混在一起 */
+  await awaitSettled(page1);
+  await awaitSettled(page2);
+  await new Promise(r => setTimeout(r, 250));
+  const out = await steps(page1, page2, world);
   await ctx.close();
   return { out, world };
 }
@@ -364,9 +456,44 @@ async function runScenario(browser, base, worldOpts, seedOpts, steps) {
 /* ------------------------------------------------------------------ 主流程 */
 const { server, port } = await startStatic();
 const base = `http://127.0.0.1:${port}`;
-const browser = await playwright.chromium.launch({ executablePath: CHROME_EXISTS() ? CHROMIUM : undefined, headless: true });
+function findChromium() {
+  if (CHROMIUM && fs.existsSync(CHROMIUM)) return CHROMIUM;
+  const roots = [];
+  if (process.env.PLAYWRIGHT_BROWSERS_PATH) roots.push(process.env.PLAYWRIGHT_BROWSERS_PATH);
+  if (process.platform === 'win32') roots.push(path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright'));
+  else if (process.platform === 'darwin') roots.push(path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright'));
+  else roots.push(path.join(os.homedir(), '.cache', 'ms-playwright'));
+  const rels = process.platform === 'win32'
+    ? [path.join('chrome-win', 'chrome.exe'), path.join('chrome-win64', 'chrome.exe')]
+    : process.platform === 'darwin'
+      ? [path.join('chrome-mac', 'Chromium.app', 'Contents', 'MacOS', 'Chromium')]
+      : [path.join('chrome-linux', 'chrome'), path.join('chrome-linux64', 'chrome')];
+  for (const root of roots) {
+    try {
+      for (const d of fs.readdirSync(root)) {
+        if (!d.startsWith('chromium-')) continue;
+        for (const rel of rels) {
+          const p = path.join(root, d, rel);
+          if (fs.existsSync(p)) return p;
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  return null;
+}
 
-function CHROME_EXISTS() { try { return fs.existsSync(CHROMIUM); } catch { return false; } }
+let browser;
+try {
+  const launchOpts = { headless: true };
+  const exe = findChromium();
+  if (exe) launchOpts.executablePath = exe;
+  browser = await playwright.chromium.launch(launchOpts);
+} catch (e) {
+  console.log('CHROMIUM_LAUNCH_FAILED: ' + String(e && e.message || e).slice(0, 300));
+  console.log('可设置 PLAYWRIGHT_BROWSERS_PATH 或 CHROMIUM_PATH=<chromium 可执行文件> 后重试');
+  server.close();
+  process.exit(2);
+}
 
 try {
   /* ---------- S1 达标整轮 → 完成态 → 60% 判定 → 余额/车库读回 ---------- */
@@ -570,30 +697,46 @@ try {
       { last: out.after.last, claims: out.after.claims, runs: out.after.runs });
   }
 
-  /* ---------- N4 串行：两次交卷并发触发结算，pending-list 不并发（先读后领顺序恒成立） ---------- */
+  /* ---------- N4 串行：两个真实结算触发并发（联网恢复 + 交卷派生），
+       断言确有两次触发（settlementRuns +2 / pending-list +2），且串行、不重复发奖 ---------- */
   {
     let inFlight = 0;
     let maxInFlight = 0;
     let lists = 0;
-    const { world } = await runScenario(browser, base, {
+    const { out, world } = await runScenario(browser, base, {
       seed: 12,
       hook: async (p) => {
         if (p.endsWith('/fragment/pending-list')) {
           lists++;
           inFlight++;
           maxInFlight = Math.max(maxInFlight, inFlight);
-          await new Promise((r) => setTimeout(r, 120));
+          await new Promise((r) => setTimeout(r, 180));
           inFlight--;
         }
       },
-    }, {}, async (page, world) => {
-      await page.evaluate(() => Promise.all([window.R5Bridge.runNow(), window.R5Bridge.runNow()]));
+    }, { holdOff: true }, async (page, world) => {
+      /* 等启动自动对账落定（此时自动 run 被 holdOff 挡住，避免 pageshow 自动上传与用例抢跑） */
+      await waitFor(() => world.calls.filter(c => c.endsWith('/fragment/pending-list')).length >= 1, 4000);
       await awaitSettled(page);
-      return { runs: await page.evaluate(() => window.R5Bridge.settlementRuns()) };
+      await page.evaluate(() => {
+        localStorage.removeItem('v6-r5-bridge-off');
+        localStorage.removeItem('v6-fragment-reconcile-at');
+      });
+      const runsBefore = await page.evaluate(() => window.R5Bridge.settlementRuns());
+      const listsBefore = lists;
+      /* 触发 1：联网恢复自动对账；触发 2：交卷完成态派生后结算（runNow 内 upload→derive→kick） */
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('online'));
+        return window.R5Bridge.runNow();
+      });
+      await awaitSettled(page);
+      const runsAfter = await page.evaluate(() => window.R5Bridge.settlementRuns());
+      return { runsDelta: runsAfter - runsBefore, listsDelta: lists - listsBefore };
     });
-    check('N4 并发交卷时结算串行执行（pending-list 最大并发=1），且不重复发奖',
-      maxInFlight === 1 && world.dropsTotal === 2 && world.fragments.frag_common === 2,
-      { maxInFlight, lists, drops: world.dropsTotal, frag: world.fragments.frag_common });
+    check('N4 两个并发结算触发均被计数（settlementRuns +2、pending-list +2），串行执行（最大并发=1）、不重复发奖',
+      out.runsDelta === 2 && out.listsDelta === 2 && maxInFlight === 1 &&
+      world.dropsTotal === 2 && world.fragments.frag_common === 2,
+      { runsDelta: out.runsDelta, listsDelta: out.listsDelta, maxInFlight, lists, drops: world.dropsTotal, frag: world.fragments.frag_common });
   }
 
   /* ---------- N5 失败一次：交卷不抛错、队列保留；下一轮能补领（不重复发奖） ---------- */
@@ -642,6 +785,309 @@ try {
       out.after.drops === 2 && out.after.frag === 2,
       out.after);
   }
+  /* ==================================================================
+   * R 组：2026-12-16 SUPERVISOR-SHARDS-REVIEW 返工用例
+   *   N7 启动失败不写节流 → 重开页面自动恢复
+   *   N8 启动失败 → 联网(online)事件自动恢复
+   *   N9 启动失败 → 回到前台(visibilitychange)自动恢复
+   *   N10 启动失败 → 真实 60 秒定时器自动恢复（page.clock 推进，不手动调任何函数）
+   *   N11 双页面并发（Web Locks）：跨标签页串行，两个页面都触发、不重复发奖
+   *   N12 双页面并发（无 Web Locks 回退）：显式依赖服务端幂等，不重复发奖
+   * ================================================================== */
+
+  /* ---------- N7 启动对账失败不写节流时间；重开页面自动恢复 ---------- */
+  {
+    let failFirst = true;
+    let pendingAttempts = 0;
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      preRecords: ['数学', '英语'],
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list')) {
+          pendingAttempts++;
+          if (failFirst) {
+            failFirst = false;
+            throw { status: 500, code: 'R5_PENDING_UPSTREAM' };
+          }
+        }
+      },
+    }, { noHistory: true }, async (page, world) => {
+      await waitFor(() => pendingAttempts >= 1, 4000);
+      await awaitSettled(page);
+      const first = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        lists: world.calls.filter(c => c.endsWith('/fragment/pending-list')).length,
+      };
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitFor(() => world.dropsTotal === 2, 6000);
+      await awaitSettled(page);
+      const second = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        lists: world.calls.filter(c => c.endsWith('/fragment/pending-list')).length,
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+      };
+      return { first, second };
+    });
+    check('N7 启动对账失败不写节流时间（key=null、0 片）；重开页面自动恢复补领 2 片（未手动调用结算函数）',
+      out.first.drops === 0 && out.first.frag === 0 && out.first.key === null &&
+      out.second.drops === 2 && out.second.frag === 2 && out.second.key !== null &&
+      out.second.claims === 2,
+      out);
+  }
+
+  /* ---------- N8 启动失败 → online 事件自动恢复 ---------- */
+  {
+    let failFirst = true;
+    let pendingAttempts = 0;
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      preRecords: ['数学', '英语'],
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list')) {
+          pendingAttempts++;
+          if (failFirst) {
+            failFirst = false;
+            throw { status: 500, code: 'R5_PENDING_UPSTREAM' };
+          }
+        }
+      },
+    }, { noHistory: true }, async (page, world) => {
+      await waitFor(() => pendingAttempts >= 1, 4000);
+      await awaitSettled(page);
+      const before = { drops: world.dropsTotal, key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')) };
+      /* 真实监听器路径：bridge window online → r5AutoRecover → 统一结算入口 */
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await waitFor(() => world.dropsTotal === 2, 6000);
+      await awaitSettled(page);
+      const after = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+      };
+      return { before, after };
+    });
+    check('N8 启动失败后联网事件（online）自动恢复补领 2 片，成功后写入节流时间',
+      out.before.drops === 0 && out.before.key === null && out.after.drops === 2 && out.after.frag === 2 && out.after.key !== null && out.after.claims === 2,
+      out);
+  }
+
+  /* ---------- N9 启动失败 → 回到前台（visibilitychange）自动恢复 ---------- */
+  {
+    let failFirst = true;
+    let pendingAttempts = 0;
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      preRecords: ['数学', '英语'],
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list')) {
+          pendingAttempts++;
+          if (failFirst) {
+            failFirst = false;
+            throw { status: 500, code: 'R5_PENDING_UPSTREAM' };
+          }
+        }
+      },
+    }, { noHistory: true }, async (page, world) => {
+      await waitFor(() => pendingAttempts >= 1, 4000);
+      await awaitSettled(page);
+      const before = { drops: world.dropsTotal, key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')) };
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => world.dropsTotal === 2, 6000);
+      await awaitSettled(page);
+      const after = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+      };
+      return { before, after };
+    });
+    check('N9 启动失败后回到前台（visibilitychange）自动恢复补领 2 片，成功后写入节流时间',
+      out.before.drops === 0 && out.before.key === null && out.after.drops === 2 && out.after.frag === 2 && out.after.key !== null && out.after.claims === 2,
+      out);
+  }
+
+  /* ---------- N10 启动失败 → 真实 60 秒定时器自动恢复（假时钟推进，不手动调函数） ---------- */
+  {
+    let failFirst = true;
+    let pendingAttempts = 0;
+    const { out, world } = await runScenario(browser, base, {
+      seed: 12,
+      preRecords: ['数学', '英语'],
+      installClock: true,
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list')) {
+          pendingAttempts++;
+          if (failFirst) {
+            failFirst = false;
+            throw { status: 500, code: 'R5_PENDING_UPSTREAM' };
+          }
+        }
+      },
+    }, { noHistory: true }, async (page, world) => {
+      await waitFor(() => pendingAttempts >= 1, 4000);
+      await awaitSettled(page);
+      const before = {
+        drops: world.dropsTotal,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        lists: world.calls.filter(c => c.endsWith('/fragment/pending-list')).length,
+      };
+      /* 推进真实 setInterval(60000)：bridge 定时器回调 run(false) + r5AutoRecover('timer') */
+      await page.clock.fastForward(60000);
+      await waitFor(() => world.dropsTotal === 2, 6000);
+      await awaitSettled(page);
+      const after = {
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        key: await page.evaluate(() => localStorage.getItem('v6-fragment-reconcile-at')),
+        lists: world.calls.filter(c => c.endsWith('/fragment/pending-list')).length,
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+      };
+      return { before, after, pendingAttempts };
+    });
+    check('N10 启动失败后真实 60 秒定时器自动恢复补领 2 片（未手动调用任何结算函数）',
+      out.before.drops === 0 && out.before.key === null &&
+      out.after.drops === 2 && out.after.frag === 2 && out.after.key !== null &&
+      out.after.lists >= 1 && out.pendingAttempts >= 2 && out.after.claims === 2,
+      out);
+  }
+
+  /* ---------- N11 双页面并发（Web Locks）：跨标签页串行，两个页面都触发、不重复发奖 ---------- */
+  {
+    let armed = false;
+    let counting = false;
+    let release = null;
+    const gate = new Promise((r) => { release = r; });
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let lists = 0;
+    const { out, world } = await runDualPage(browser, base, {
+      seed: 12,
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list') && counting) {
+          lists++;
+          if (armed) {
+            inFlight++;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            await gate;
+            inFlight--;
+          }
+        }
+      },
+    }, {}, async (page1, page2, world) => {
+      const runsBefore = {
+        p1: await page1.evaluate(() => window.R5Bridge.settlementRuns()),
+        p2: await page2.evaluate(() => window.R5Bridge.settlementRuns()),
+      };
+      ['数学', '英语'].forEach((subj) => {
+        const id = 'v6c-' + DEVICE + '-complete-' + subj + '-d' + TODAY_LEARNING_DAY;
+        world.records.set(id, {
+          type: 'course-complete', subject: subj, day: TODAY_LEARNING_DAY, attemptId: 'pre-' + subj,
+          device: DEVICE, completedAt: shDate(world.clock()) + 'T09:00:00.000',
+        });
+      });
+      await Promise.all([
+        page1.evaluate(() => localStorage.removeItem('v6-fragment-reconcile-at')),
+        page2.evaluate(() => localStorage.removeItem('v6-fragment-reconcile-at')),
+      ]);
+      counting = true;
+      armed = true;
+      /* 两个页面同时触发联网恢复（各自独立 JS 上下文，单页 Promise 链互不相通） */
+      await Promise.all([
+        page1.evaluate(() => window.dispatchEvent(new Event('online'))),
+        page2.evaluate(() => window.dispatchEvent(new Event('online'))),
+      ]);
+      await waitFor(() => lists >= 1, 3000);
+      await new Promise((r) => setTimeout(r, 250));
+      armed = false;
+      release();
+      await waitFor(() => world.dropsTotal === 2, 8000);
+      await awaitSettled(page1);
+      await awaitSettled(page2);
+      await new Promise((r) => setTimeout(r, 200));
+      const runsAfter = {
+        p1: await page1.evaluate(() => window.R5Bridge.settlementRuns()),
+        p2: await page2.evaluate(() => window.R5Bridge.settlementRuns()),
+      };
+      return {
+        runsDelta1: runsAfter.p1 - runsBefore.p1,
+        runsDelta2: runsAfter.p2 - runsBefore.p2,
+        lists, maxInFlight,
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+        locksAvailable: await page1.evaluate(() => !!(navigator.locks && navigator.locks.request)),
+      };
+    });
+    check('N11 双页面并发（Web Locks）：两页各触发一次结算、pending-list 跨页最大并发=1、不重复发奖',
+      out.runsDelta1 === 1 && out.runsDelta2 === 1 && out.maxInFlight === 1 && out.lists === 2 &&
+      out.drops === 2 && out.frag === 2 && out.claims === 2 && out.locksAvailable === true,
+      out);
+  }
+
+  /* ---------- N12 双页面并发（无 Web Locks 回退）：显式依赖服务端幂等，不重复发奖 ---------- */
+  {
+    let armed = false;
+    let release = null;
+    const gate = new Promise((r) => { release = r; });
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let lists = 0;
+    const { out, world } = await runDualPage(browser, base, {
+      seed: 12,
+      disableLocks: true,
+      hook: async (p) => {
+        if (p.endsWith('/fragment/pending-list') && armed) {
+          lists++;
+          inFlight++;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await gate;
+          inFlight--;
+        }
+      },
+    }, {}, async (page1, page2, world) => {
+      ['数学', '英语'].forEach((subj) => {
+        const id = 'v6c-' + DEVICE + '-complete-' + subj + '-d' + TODAY_LEARNING_DAY;
+        world.records.set(id, {
+          type: 'course-complete', subject: subj, day: TODAY_LEARNING_DAY, attemptId: 'pre-' + subj,
+          device: DEVICE, completedAt: shDate(world.clock()) + 'T09:00:00.000',
+        });
+      });
+      await Promise.all([
+        page1.evaluate(() => localStorage.removeItem('v6-fragment-reconcile-at')),
+        page2.evaluate(() => localStorage.removeItem('v6-fragment-reconcile-at')),
+      ]);
+      armed = true;
+      await Promise.all([
+        page1.evaluate(() => window.dispatchEvent(new Event('online'))),
+        page2.evaluate(() => window.dispatchEvent(new Event('online'))),
+      ]);
+      await waitFor(() => lists >= 2, 3000);
+      await new Promise((r) => setTimeout(r, 150));
+      armed = false;
+      release();
+      await waitFor(() => world.dropsTotal === 2, 8000);
+      await awaitSettled(page1);
+      await awaitSettled(page2);
+      await new Promise((r) => setTimeout(r, 300));
+      return {
+        lists, maxInFlight,
+        drops: world.dropsTotal,
+        frag: world.fragments.frag_common || 0,
+        claims: world.calls.filter(c => c.endsWith('/fragment/claim')).length,
+        locksAvailable: await page1.evaluate(() => !!(navigator.locks && navigator.locks.request)),
+      };
+    });
+    check('N12 双页面并发（无 Web Locks）：两页确实并发（pending-list 并发>=2），服务端幂等兜底不重复发奖（2 片/2 掉落）',
+      out.locksAvailable === false && out.lists === 2 && out.maxInFlight >= 2 &&
+      out.drops === 2 && out.frag === 2 && out.claims >= 2,
+      out);
+  }
 } finally {
   await browser.close();
   server.close();
@@ -650,5 +1096,25 @@ try {
 const pass = results.filter(r => r.ok).length;
 console.log(`\n==== DEVICE-FRAGMENT-E2E ${pass}/${results.length} ====`);
 const outPath = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : null;
-if (outPath) fs.writeFileSync(outPath, JSON.stringify({ total: results.length, pass, results }, null, 1), 'utf8');
+if (outPath) {
+  let pwVersion = null;
+  try {
+    const pkg = pwLoaded.from.startsWith('playwright')
+      ? require(pwLoaded.from + '/package.json')
+      : JSON.parse(fs.readFileSync(path.join(pwLoaded.from, 'package.json'), 'utf8'));
+    pwVersion = pkg.version || null;
+  } catch { /* ignore */ }
+  fs.writeFileSync(outPath, JSON.stringify({
+    generated_at: new Date().toISOString(),
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    playwright: pwVersion,
+    v6_dir_default: !process.env.V6_DIR,
+    tested_commit: process.env.TESTED_COMMIT || null,
+    total: results.length,
+    pass,
+    results,
+  }, null, 1), 'utf8');
+}
 process.exit(pass === results.length ? 0 : 1);

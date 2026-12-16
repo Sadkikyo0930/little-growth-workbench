@@ -40,11 +40,40 @@ const take = (key) => {
 };
 const put = (key, values) => { try { localStorage.setItem(key, JSON.stringify(values.slice(-160))); } catch { /* 隐私模式 */ } };
 
-let busy = false;
 let bootstrapped = false;
 /** 单次会话内「未达标」轮转计数：只用于让步，不持久化（下次打开会重新尝试，服务端幂等）。 */
 export const DEFER_LIMIT = 3;
 const deferCounts = new Map();
+
+/* ------------------------------------------------------------------ 统一结算入口
+ * 2026-12-16 SUPERVISOR-SHARDS-REVIEW 返工：
+ *   1) 启动、交卷后、定时/联网/前台恢复以及其它模块（family-auto-sync / bootstrap）
+ *      的直接调用，统一经 settlePending() / 串行化后的 resumeRewardQueue() /
+ *      reconcileToday() 进入，不再存在绕过串行链的旁路；
+ *   2) 同一页面上下文内用 Promise 链串行；跨标签页用 Web Locks（浏览器支持时）
+ *      互斥，保证「先读 pending-list 再 claim」不交错；
+ *   3) 无 Web Locks 的旧浏览器无法强制跨页互斥 —— 此时正确性由服务端幂等兜底
+ *      （record_id 唯一、重复领取返回 ALREADY_CLAIMED / duplicate_course），
+ *      客户端绝不自行发奖、不写余额。
+ */
+let settleChain = Promise.resolve();
+function serialized(task) {
+  const p = settleChain.then(task, task);
+  settleChain = p.then(() => {}, () => {});
+  return p;
+}
+function withSettlementLock(task) {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.locks &&
+        typeof navigator.locks.request === 'function') {
+      return navigator.locks.request('v6-fragment-settlement-v1', { mode: 'exclusive' }, function () { return task(); });
+    }
+  } catch (e) { /* 降级：本页串行 + 服务端幂等 */ }
+  return Promise.resolve().then(task);
+}
+function throughGate(task) {
+  return serialized(function () { return withSettlementLock(task); });
+}
 
 /**
  * 未达标时的队列重排（纯函数，便于单测）：把该记录移到队尾，其它顺序不变。
@@ -74,13 +103,13 @@ export function enqueuePending(recordId) {
 export const enqueueVerifiedCourse = enqueuePending;
 
 /**
- * 逐条结算待处理任务。设备身份优先；断网/失败保留队列，下次 bootstrap 或在线事件重试。
+ * 逐条结算待处理任务（内部核心：调用方必须已持有串行链/跨页锁）。
+ * 设备身份优先；断网/失败保留队列，下次 bootstrap 或在线事件重试。
  */
-export async function resumeRewardQueue() {
-  if (busy || !navigator.onLine) return { status: 'OFFLINE_OR_BUSY' };
+async function resumeQueueCore() {
+  if (!navigator.onLine) return { status: 'OFFLINE_OR_BUSY' };
   const items = take(QUEUE_KEY).filter(x => !take(SEEN_KEY).includes(x));
   if (!items.length) return { status: 'EMPTY' };
-  busy = true;
   try {
     const recordId = items[0];
     // 设备身份优先：claimFragment 内部先走 x-r5-device，无令牌才退回 memberClaim。
@@ -119,14 +148,20 @@ export async function resumeRewardQueue() {
     return { status: status || 'NOT_CONFIRMED' };
   } catch (e) {
     return { status: 'RETRY_LATER', error: String((e && e.code) || (e && e.message) || 'SERVER') };
-  } finally { busy = false; }
+  }
+}
+
+/** 所有调用方（含 family-auto-sync / bootstrap / 旧代码）统一经此门进入结算。 */
+export function resumeRewardQueue() {
+  return throughGate(resumeQueueCore);
 }
 
 /**
- * 对账补领：服务端 pending_list 返回当天真实存在且未领取的 course-complete，
+ * 对账补领核心（内部：调用方必须已持有串行链/跨页锁）：
+ * 服务端 pending_list 返回当天真实存在且未领取的 course-complete，
  * 客户端只把这些 record_id 入队，再走同一条结算链。重复执行零写入。
  */
-export async function reconcileToday() {
+async function reconcileCore() {
   if (!navigator.onLine) return { status: 'OFFLINE' };
   try {
     const list = await pendingList();
@@ -138,6 +173,51 @@ export async function reconcileToday() {
   } catch (e) {
     return { status: 'RETRY_LATER', error: String((e && e.code) || (e && e.message) || 'SERVER') };
   }
+}
+
+export function reconcileToday() {
+  return throughGate(reconcileCore);
+}
+
+/**
+ * 统一结算入口（2026-12-16 返工新增）：一次调用 = 只读对账 + 顺序逐条领取，
+ * 全程在同一把跨页锁内完成。每条领取仍 await showFragmentReward（一次只弹一个奖励），
+ * 但不再依赖外部手动 drain 或额外的 60 秒轮次才能把当天未领取的领完。
+ * 返回 status：OK（对账成功且队列已排空）/ RETRY_LATER / LIST_FAILED / OFFLINE / FAILED。
+ */
+export function settlePending(reason) {
+  return throughGate(async function () {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { reason: reason || 'unknown', status: 'OFFLINE', reconcile: { status: 'OFFLINE' }, resume: { status: 'OFFLINE' }, steps: [] };
+    }
+    const reconcile = await reconcileCore();
+    const steps = [];
+    let resume = { status: 'EMPTY' };
+    let failed = false;
+    if (reconcile && reconcile.status === 'OK') {
+      for (let i = 0; i < 12; i++) {
+        const r = await resumeQueueCore();
+        const st = String(r && r.status || '');
+        steps.push(st);
+        if (st === 'EMPTY') break;
+        if (st === 'CLAIMED' || st === 'ALREADY_CLAIMED' || st === 'DEFERRED' ||
+            st === 'DEFERRED_DROPPED' || st === 'EXPIRED_OR_INVALID') {
+          resume = r;
+          if (i === 11) failed = true;   // 防极端循环：未排空不写节流，下次继续
+          continue;
+        }
+        resume = r;
+        failed = true;                    // RETRY_LATER / OFFLINE_OR_BUSY / NOT_CONFIRMED / 未知状态
+        break;
+      }
+    } else {
+      resume = { status: 'SKIPPED_RECONCILE_FAILED' };
+    }
+    let status = 'OK';
+    if (!reconcile || reconcile.status !== 'OK') status = String(reconcile && reconcile.status || 'RECONCILE_FAILED');
+    else if (failed) status = String(resume && resume.status || 'RETRY_LATER');
+    return { reason: reason || 'unknown', status, reconcile, resume, steps };
+  });
 }
 
 /**

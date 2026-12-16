@@ -80,10 +80,11 @@
    * 再串行等 pending-list + claim 两次往返（各自 15s 上限），弱网下孩子看到的是
    * 「交卷一直在转圈」。结算本身不能省，只是不该挡在交卷返回路径上。
    *
-   * 为什么串行而不是并发：同一设备多轮/多标签同时结算时，pending-list 与 claim 会交错，
+   * 为什么串行而不是并发：同一设备多轮同时结算时，pending-list 与 claim 会交错，
    * 服务端虽然幂等（ALREADY_CLAIMED / duplicate_course），但审计日志会变成
-   * 「claim 先于 list」「同 record 两次 claim」，事后很难解释。串行链让「先读后领」
-   * 的顺序恒成立，代价只是结算排队。
+   * 「claim 先于 list」「同 record 两次 claim」，事后很难解释。串行链让本页「先读后领」
+   * 的顺序恒成立；跨标签页互斥由 reward-hook 的 Web Locks 承担（无 Web Locks 时
+   * 显式依赖服务端幂等兜底），最终发放权始终在服务端。
    */
   var r5SettlementChain = Promise.resolve();
   var r5SettlementRuns = 0;
@@ -115,8 +116,19 @@
     if (!m) return { reason: reason, status: 'MODULE_UNAVAILABLE' };
     var out = { reason: reason, status: 'OK', reconcile: null, resume: null };
     try {
-      if (m.reconcileToday) out.reconcile = await m.reconcileToday();
-      if (m.resumeRewardQueue) out.resume = await m.resumeRewardQueue();
+      if (m.settlePending) {
+        /* 2026-12-16 返工：统一入口（reward-hook.settlePending）= 对账 + 顺序逐条领取，
+           同一把跨页锁内完成；bridge 不再分别调用 reconcileToday/resumeRewardQueue。 */
+        var r = await m.settlePending(reason);
+        out.status = String(r && r.status || 'FAILED');
+        out.reconcile = (r && r.reconcile) || null;
+        out.resume = (r && r.resume) || null;
+        out.steps = (r && r.steps) || null;
+        if (r && r.error) out.error = r.error;
+      } else {
+        if (m.reconcileToday) out.reconcile = await m.reconcileToday();
+        if (m.resumeRewardQueue) out.resume = await m.resumeRewardQueue();
+      }
     } catch (e) {
       out.status = 'FAILED';
       out.error = String(e && (e.code || e.message) || 'UNKNOWN');
@@ -2954,32 +2966,42 @@
 
   if (diagnostic) return;
 
+  var R5_RECONCILE_KEY = 'v6-fragment-reconcile-at';
+  var R5_RECONCILE_TTL = 600000;
+  var r5AutoRecoverInFlight = false;
+
   /**
-   * 打开页面时对账一次（只读 pending-list + 幂等 claim），节流 10 分钟。
-   * 场景：完成态在上一轮已经派生成功、但当次领取失败（断网/切后台/关了页面），
-   * 队列里没有它，只有服务端 pending-list 知道它还在。孩子设备没有家长会话，
-   * 不会有人替它对账；这里补上，且不改变任何发放规则。
+   * 页面级自动恢复（启动 / 60 秒定时 / 回到前台 / 联网 / pageshow 共用唯一入口）。
+   * 2026-12-16 返工：
+   *   - 只有结算成功（status === 'OK'）才写 10 分钟节流时间；断网/请求失败不写，
+   *     下一次定时、联网或前台事件会立即重试（旧实现先写时间再请求，失败后 10 分钟不再对账）；
+   *   - 实际结算统一走 r5KickSettlement → reward-hook.settlePending（单页串行链 +
+   *     跨标签页 Web Locks + 服务端幂等兜底），启动时不再直接调用 resumeRewardQueue。
    */
-  function r5ReconcileOnLoad() {
+  function r5AutoRecover(reason) {
     try {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      var key = 'v6-fragment-reconcile-at';
-      var last = Number(localStorage.getItem(key) || 0) || 0;
-      if (last && Date.now() - last < 600000) return;
-      localStorage.setItem(key, String(Date.now()));
-    } catch (e) { /* 隐私模式：不节流，下面照样对一次 */ }
-    /* 同一串行链：加载对账与交卷后结算不会并发，先读后领的顺序恒成立 */
-    r5KickSettlement('page-load');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      var last = Number(localStorage.getItem(R5_RECONCILE_KEY) || 0) || 0;
+      if (last && Date.now() - last < R5_RECONCILE_TTL) return;
+    } catch (e) { /* 隐私模式：不节流，照样尝试 */ }
+    if (r5AutoRecoverInFlight) return;
+    r5AutoRecoverInFlight = true;
+    r5KickSettlement(reason).then(function (r) {
+      r5AutoRecoverInFlight = false;
+      if (r && r.status === 'OK') {
+        try { localStorage.setItem(R5_RECONCILE_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+      }
+    }, function () { r5AutoRecoverInFlight = false; });
   }
 
   // 打开页面 3 秒后跑一次，之后每 60 秒、回到前台、联网都再试
-  r5LoadFragmentModules().then(function (m) {
-    if (m && m.resumeRewardQueue) m.resumeRewardQueue().catch(function () {});
-    r5ReconcileOnLoad();
+  r5LoadFragmentModules().then(function () {
+    /* 启动不再绕过统一入口直接调 resumeRewardQueue：对账 + 补领由 r5AutoRecover 统一触发 */
+    r5AutoRecover('startup');
   }).catch(function () {});
   setTimeout(function () { run(false); attachChineseCapture(); }, 3000);
-  setInterval(function () { run(false); }, 60000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { run(false); attachChineseCapture(); } });
-  window.addEventListener('online', function () { run(false); });
+  setInterval(function () { run(false); r5AutoRecover('timer'); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { run(false); attachChineseCapture(); r5AutoRecover('foreground'); } });
+  window.addEventListener('online', function () { run(false); r5AutoRecover('online'); });
   window.addEventListener('pageshow', function () { run(false); attachChineseCapture(); });
 })();
