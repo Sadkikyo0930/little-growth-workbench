@@ -1,0 +1,83 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_id": "7761876330",
+  "ack_comment_id": "7762196741",
+  "item": "weekly-final-review-closeout",
+  "generated_at_utc": "2026-12-16T07:13:00Z",
+  "base_main": "fc45cb2f5a8325059c28102877c59e7e2a78dacf",
+  "branch": "work/ago-real002-20261216-weekly-fix",
+  "parent_candidate": "6f663a58e3413b9e66de90af891cc380e6b98938",
+  "production_writes": 0,
+  "merged": false,
+  "deployed": false,
+  "sql_unchanged_since_parent": true,
+  "sql_sha256": {
+    "candidate": "6c684b689eddd9b8239713b523bc963a693c57f8d54e2de94f24064cdb02376c",
+    "rollback": "8f7789be57d907112587449aceeca5086b54640cc6b3ffdc193a6b07a41d1ae9"
+  },
+  "isolated_pg_reused": {
+    "rerun": false,
+    "reason": "SQL candidate and rollback are byte-identical to 6f663a58; prior evidence evidence/WEEKLY-PG-20261216.json (33/33 ALL_OK) remains valid per instruction not to rerun the full PG suite."
+  },
+  "fixes": [
+    {
+      "id": "1",
+      "area": "roundSlotOf slot protection (v6/weekly-exam.js)",
+      "behavior": "Only reuses ordinary slot when empty or occupied by the same legitimate round (roundBelongsTo); never overwrites same-examDate wrong-bank/invalid objects in ordinary or date-qualified slot; returns null when both slots are occupied by non-legitimate objects; legitimate retake archives then replaces same legitimate round in place."
+    },
+    {
+      "id": "2",
+      "area": "paper identity + completed 24 answers validation (v6/weekly-paper-rules.js + weekly-exam.js + family-auto-sync.js + family-sync.html)",
+      "behavior": "paperIdentityOk checks 24 questions in [cn,ma,en,sc] per-round order; week4/week2/week3 require idx 0..5 each once and order matching build(), bank tag matching; legacy base papers keep historic seeded-idx compatibility (unique idx per subject, no bank tag); empty/wrong-bank/duplicate/out-of-order/out-of-range/unpublished rejected. answersCompleteOk requires answers 0..23 present with subject matching question position. weeklyExamValid wires finishedAt + officialExamOk + paperIdentityOk + answersCompleteOk into weeklyExamUploadable, family-auto-sync.js, family-sync.html and attemptBelongsToExam (best score/history)."
+    },
+    {
+      "id": "3",
+      "area": "cache version",
+      "behavior": "v6/sw.js VERSION=20261216-v6-weekly-final-1220; v6/index.html script query ?v=20261216-weekly-final1 for weekly-paper-rules.js, weekly-exam.js, family-auto-sync.js."
+    }
+  ],
+  "unit": {
+    "command": "node --test tests/weekly-round-map.test.mjs tests/weekly-dec-paper.test.mjs",
+    "result_line": "tests 35 / pass 35 / fail 0",
+    "pass": true,
+    "new_or_updated_cases": [
+      "W9c/W9d updated contracts (weeklyExamValid wired in all entry points)",
+      "W9e adds answersCompleteOk contract for history/best",
+      "W11a paperIdentityOk positives (week4/week2/week3 strict + legacy base)",
+      "W11b paperIdentityOk negatives (empty/wrong-bank/dup/out-of-order/bank-tag/unpublished)",
+      "W11c answersCompleteOk negatives (short/wrong subject/empty)",
+      "W11d weeklyExamValid positives/negatives incl legacy old paper 11/29"
+    ]
+  },
+  "e2e_chromium": {
+    "command": "node tests/weekly-round-e2e.mjs",
+    "result_line": "RESULT 119/119 ALL_OK",
+    "pass": true,
+    "environment": "isolated local static server + mocked RDB/gateway routes, zero production requests",
+    "new_or_updated_cases": [
+      "E9 fixtures corrected to real complete new paper + full 24 answers",
+      "E9-N negative-only channel (auto sync): legacy 11/29 paper accepted; same-date wrong-bank/incomplete/duplicate/empty rejected (zero upload)",
+      "E14 reverse occupancy: ordinary slot holds same-examDate wrong-bank object -> preserved, new round goes to date-qualified slot",
+      "E15 double occupancy: both slots hold non-legitimate objects -> neither overwritten on start nor on answer save",
+      "E16 legitimate retake: archive old attempt then replace same legitimate round in place; other identity slot untouched",
+      "E17 manual sync positive (real complete new paper counted once)",
+      "E17-N manual sync negative channel: legacy 11/29 accepted, four 12/20 negatives filtered (pending=1)"
+    ]
+  },
+  "ab_baseline": {
+    "parent": "6f663a58e3413b9e66de90af891cc380e6b98938",
+    "unit": "tests 27 / pass 21 / fail 6 (new/updated contracts)",
+    "e2e": "RESULT 112/119 FAILED",
+    "e2e_failures": [
+      "E9-N legacy paper accepted / negatives zero upload (baseline wrote wrongbank-1220-cc)",
+      "E14 ordinary-slot wrong-bank preserved (baseline overwrote with new attempt)",
+      "E15 double occupancy preserved (baseline overwrote ordinary slot)",
+      "E17-N manual sync filter (baseline pending 2 instead of 1)"
+    ]
+  },
+  "limitations": [
+    "No production DDL applied, no merge/deploy, no production records written.",
+    "No SQL change in this round; PG suite not rerun (prior 33/33 evidence reused).",
+    "Real three-device test remains null (not part of this closeout)."
+  ]
+}

@@ -118,8 +118,10 @@ function build(s,b){
  var wrules=window.V6WeeklyPaperRules,seenWeekly={};
  Object.keys(s.weeklyExams||{}).forEach(function(week){var exam=s.weeklyExams[week];
   if(!exam||!exam.finishedAt||!Number.isFinite(Date.parse(exam.finishedAt))||Date.parse(exam.finishedAt)<Date.parse(b.start))return;
-  if(!wrules||typeof wrules.officialExamOk!=="function")return;
+  if(!wrules||typeof wrules.officialExamOk!=="function"||typeof wrules.weeklyExamValid!=="function")return;
   if(!wrules.officialExamOk(exam.examDate,exam.week))return;
+  // 2026-12-16 指令 7761876330：统一核验实际卷题身份（24题顺序/idx/bank）与已完成24题作答。
+  if(!wrules.weeklyExamValid(exam))return;
   var wid="v6-"+prefix+"-weekly-"+exam.week;
   if(seenWeekly[wid])return;seenWeekly[wid]=1;
   arr.push({record_id:wid,record_type:"weekly-exam",subject:"四科周测",learning_day:dayIndex(exam.week),record_data:{version:1,source:"v6",week:exam.week,exam_date:exam.examDate,attempt_id:exam.attemptId||null,finished_at:exam.finishedAt,answers:exam.answers||{}}})

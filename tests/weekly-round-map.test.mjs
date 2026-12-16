@@ -192,7 +192,8 @@ test('W9e 历史读取合并旧卷周桶与日期桶、按实际 examDate+卷周
   assert.match(hist, /a\.examDate!==examDate/, '旧条目必须按实际 examDate 归属');
   assert.match(hist, /a\.week&&a\.week!==week/, '旧条目卷周不一致不得混入');
   assert.match(hist, /week!==paperWeekForExam\(examDate\)/, '查询卷周必须是该考试日的正式卷周');
-  assert.match(hist, /questionsMatchPaper\(a\.questions,week\)/, '同日期错题库的历史条目不得计入正式成绩');
+  assert.match(hist, /questionsMatchPaper\(a\.questions,week\)/, '同日期错题库/空题/重复题历史条目不得计入正式成绩');
+  assert.match(hist, /RULES\.answersCompleteOk\(a\.answers,a\.questions\)/, '历史正式成绩必须核验已完成 24 题回答');
   assert.match(hist, /\[String\(examDate\),String\(week\)\]/, '必须同时读取日期桶与旧卷周桶');
   assert.match(hist, /if\(seen\[aid\]\)return/, 'attempt_id 去重');
   assert.match(hist, /function weeklyAmbiguousAttempts\(/, '缺 examDate/身份不一致旧历史必须有只读查询入口');
@@ -201,8 +202,8 @@ test('W9e 历史读取合并旧卷周桶与日期桶、按实际 examDate+卷周
   assert.match(SRC, /id='weeklyLegacyNote'/, '缺身份旧记录必须在结果页仅作可查展示');
 });
 
-test('W9c 所有周测上传/查询入口必须走 officialExamOk 身份校验', () => {
-  assert.match(SRC, /function weeklyExamUploadable\(exam\)\{[\s\S]*?return officialExamOk\(exam\.examDate,exam\.week\)/);
+test('W9c 所有周测上传/查询入口必须走统一身份 + 卷题 + 完整作答校验', () => {
+  assert.match(SRC, /function weeklyExamUploadable\(exam\)\{[\s\S]*?officialExamOk\(exam\.examDate,exam\.week\)[\s\S]*?return RULES\.weeklyExamValid\(exam\)/);
   const upload = SRC.slice(SRC.indexOf('async function uploadWeeklyExam('), SRC.indexOf('async function refreshWeeklyStatus('));
   assert.match(upload, /if\(!weeklyExamUploadable\(exam\)\)\{/);
   const refresh = SRC.slice(SRC.indexOf('async function refreshWeeklyStatus('), SRC.indexOf('function refreshWeeklySyncUi('));
@@ -211,12 +212,14 @@ test('W9c 所有周测上传/查询入口必须走 officialExamOk 身份校验',
   assert.match(retry, /if\(!officialExamOk\(current\.examDate,current\.week\)\)return;/);
 });
 
-test('W9d 自动同步与手动同步入口统一走共享规则 officialExamOk', () => {
+test('W9d 自动同步与手动同步入口统一走共享规则 officialExamOk + weeklyExamValid', () => {
   const sync = readFileSync(join(ROOT, 'v6', 'family-auto-sync.js'), 'utf8');
   assert.match(sync, /wrules\.officialExamOk\(exam\.examDate,exam\.week\)/);
+  assert.match(sync, /wrules\.weeklyExamValid\(exam\)/);
   assert.match(sync, /weekly-exam/);
   const html = readFileSync(join(ROOT, 'v6', 'family-sync.html'), 'utf8');
   assert.match(html, /wrules\.officialExamOk\(exam\.examDate,exam\.week\)/);
+  assert.match(html, /wrules\.weeklyExamValid\(exam\)/);
   assert.match(html, /<script src="\.\/weekly-paper-rules\.js"><\/script>/);
   const idx = readFileSync(join(ROOT, 'v6', 'index.html'), 'utf8');
   assert.ok(idx.indexOf('weekly-paper-rules.js') > 0 && idx.indexOf('weekly-paper-rules.js') < idx.indexOf('weekly-exam.js?v='), '规则脚本必须先于 weekly-exam.js 加载');
@@ -242,4 +245,64 @@ test('W10 paperWeekForExam 在 UTC+14 本地时区（本地 getter 会跳到次�
   assert.equal(api.paperWeekForExam('2027-01-03'), '2026-12-27');
   assert.equal(api.paperWeekForExam('2026-11-22'), '2026-11-15');
   assert.equal(api.isSundayDate('2026-12-20'), true);
+});
+
+/* ---------------- W11 卷题身份 + 已完成 24 题 + 统一上传校验（指令 7761876330） ---------------- */
+
+const IDS = ['cn', 'ma', 'en', 'sc'];
+const paperOf = bank => Array.from({ length: 24 }, (_, i) => ({ id: IDS[i % 4], idx: Math.floor(i / 4), bank: bank === 'base' ? '' : bank }));
+const basePaper = () => Array.from({ length: 24 }, (_, i) => ({ id: IDS[i % 4], idx: Math.floor(i / 4) * 2, bank: '' }));
+const answersOf = qs => Object.fromEntries(qs.map((q, i) => [i, { subject: q.id, selected: 0, correct: true }]));
+
+test('W11a paperIdentityOk 新卷正例：week4 每科 idx 0..5 各一次且顺序与 build 一致', () => {
+  assert.equal(R.paperIdentityOk(paperOf('week4'), '2026-12-13'), true);
+  assert.equal(R.paperIdentityOk(paperOf('week2'), '2026-11-22'), true);
+  assert.equal(R.paperIdentityOk(paperOf('week3'), '2026-11-29'), true);
+  assert.equal(R.paperIdentityOk(basePaper(), '2026-11-15'), true, '旧 base 卷按周种子 idx 的历史合法结构保留兼容');
+});
+
+test('W11b paperIdentityOk 拒绝错题库/空题/重复题/乱序/越界/未发布卷', () => {
+  assert.equal(R.paperIdentityOk([], '2026-12-13'), false, '空题');
+  assert.equal(R.paperIdentityOk(null, '2026-12-13'), false);
+  assert.equal(R.paperIdentityOk(paperOf('week3'), '2026-12-13'), false, '同日期错题库');
+  assert.equal(R.paperIdentityOk(paperOf('week4'), '2026-12-06'), false, '未发布卷');
+  assert.equal(R.paperIdentityOk(paperOf('week4').slice(0, 23), '2026-12-13'), false, '少一题');
+  const dup = paperOf('week4'); dup[23] = { id: 'sc', idx: 0, bank: 'week4' };
+  assert.equal(R.paperIdentityOk(dup, '2026-12-13'), false, '重复题（idx 重复）');
+  const dupIdx = paperOf('week4'); dupIdx[20] = { id: 'cn', idx: 1, bank: 'week4' };
+  assert.equal(R.paperIdentityOk(dupIdx, '2026-12-13'), false, '每科 idx 非 0..5 各一次');
+  const swapped = paperOf('week4'); [swapped[0], swapped[1]] = [swapped[1], swapped[0]];
+  assert.equal(R.paperIdentityOk(swapped, '2026-12-13'), false, '顺序与 build 不一致');
+  const wrongBankTag = paperOf('week4'); wrongBankTag[0] = { id: 'cn', idx: 0, bank: 'week3' };
+  assert.equal(R.paperIdentityOk(wrongBankTag, '2026-12-13'), false, 'bank 标记不匹配');
+  const baseDup = basePaper(); baseDup[4] = { id: 'cn', idx: 0, bank: '' };
+  assert.equal(R.paperIdentityOk(baseDup, '2026-11-15'), false, 'base 重复 idx 也拒绝');
+  const baseWrongBank = basePaper(); baseWrongBank[0] = { id: 'cn', idx: 0, bank: 'week2' };
+  assert.equal(R.paperIdentityOk(baseWrongBank, '2026-11-15'), false);
+});
+
+test('W11c answersCompleteOk 必须 0..23 全部作答且科目与题目位置一致', () => {
+  const qs = paperOf('week4');
+  assert.equal(R.answersCompleteOk(answersOf(qs), qs), true);
+  const short = answersOf(qs); delete short[23];
+  assert.equal(R.answersCompleteOk(short, qs), false, '仅 1 题或不足 24 题');
+  const wrongSub = answersOf(qs); wrongSub[5].subject = 'sc';
+  assert.equal(R.answersCompleteOk(wrongSub, qs), false);
+  assert.equal(R.answersCompleteOk({}, qs), false);
+  assert.equal(R.answersCompleteOk(null, qs), false);
+});
+
+test('W11d weeklyExamValid：真实完整新卷正例通过；错题库/空题/不足 24 题/未发布卷全部拒绝', () => {
+  const qs = paperOf('week4');
+  const exam = { week: '2026-12-13', examDate: '2026-12-20', finishedAt: '2026-12-20T04:00:00.000Z', questions: qs, answers: answersOf(qs) };
+  assert.equal(R.weeklyExamValid(exam), true);
+  assert.equal(R.weeklyExamValid({ ...exam, questions: [] }), false);
+  assert.equal(R.weeklyExamValid({ ...exam, answers: { 0: { subject: 'cn', selected: 0 } } }), false);
+  assert.equal(R.weeklyExamValid({ ...exam, questions: paperOf('week3') }), false);
+  assert.equal(R.weeklyExamValid({ ...exam, examDate: '2026-12-13', week: '2026-12-06' }), false, '未发布卷');
+  assert.equal(R.weeklyExamValid({ ...exam, finishedAt: null }), false);
+  // 旧合法卷兼容：11/29 卷周 11/22 使用 week2 题库 + 完整作答。
+  const q2 = paperOf('week2');
+  const old = { week: '2026-11-22', examDate: '2026-11-29', finishedAt: '2026-11-29T04:00:00.000Z', questions: q2, answers: answersOf(q2) };
+  assert.equal(R.weeklyExamValid(old), true);
 });

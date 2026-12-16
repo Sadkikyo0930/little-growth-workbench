@@ -75,6 +75,63 @@
     return weeklyPaperPublished(pw) && bankOfPaper(pw) !== 'none';
   }
 
+  /* 2026-12-16 指令 7761876330：卷题身份校验。
+     build() 按 [cn,ma,en,sc] 逐轮生成 24 题：
+       · week4 / week2 / week3：每科 6 题、idx 0..5，顺序与 build 完全一致；
+       · base（首卷）：历史按周种子取 idx，保留旧合法卷兼容——仍要求逐轮顺序、
+         每科 6 个互不重复的 idx、无 bank 标记；
+     空题、错题库、越界、重复题、未发布卷一律拒绝；规则缺失时由调用方 fail-closed。 */
+  var PAPER_SUBJECT_ORDER = ['cn', 'ma', 'en', 'sc'];
+  function paperIdentityOk(questions, paperWeek) {
+    var bank = bankOfPaper(paperWeek);
+    if (bank === 'none') return false;
+    if (!Array.isArray(questions) || questions.length !== 24) return false;
+    var seen = {};
+    for (var i = 0; i < 24; i++) {
+      var q = questions[i];
+      if (!q || typeof q !== 'object') return false;
+      var id = PAPER_SUBJECT_ORDER[i % 4];
+      if (q.id !== id) return false;
+      var idx = q.idx;
+      if (typeof idx !== 'number' || !isFinite(idx) || Math.floor(idx) !== idx || idx < 0) return false;
+      var qb = String(q.bank || '');
+      if (bank === 'base') {
+        if (qb !== '') return false;
+        if (idx > 99) return false;
+      } else {
+        if (qb !== bank) return false;
+        if (idx !== Math.floor(i / 4)) return false;
+      }
+      var key = id + ':' + idx;
+      if (seen[key]) return false;
+      seen[key] = 1;
+    }
+    return true;
+  }
+
+  /* 已完成 24 题：0..23 每格都有作答，且答案科目与该位置题目一致。 */
+  function answersCompleteOk(answers, questions) {
+    if (!answers || typeof answers !== 'object') return false;
+    if (!Array.isArray(questions) || questions.length !== 24) return false;
+    for (var i = 0; i < 24; i++) {
+      var a = answers[i];
+      if (!a || typeof a !== 'object') return false;
+      if (a.subject !== questions[i].id) return false;
+    }
+    return true;
+  }
+
+  /* 上传 / 同步 / 最佳成绩统一校验：已交卷时间 + 正式考试身份 + 卷题身份 + 已完成 24 题。 */
+  function weeklyExamValid(exam) {
+    if (!exam || typeof exam !== 'object') return false;
+    var finished = Date.parse(exam.finishedAt);
+    if (!exam.finishedAt || !Number.isFinite(finished)) return false;
+    if (!officialExamOk(exam.examDate, exam.week)) return false;
+    if (!paperIdentityOk(exam.questions, exam.week)) return false;
+    if (!answersCompleteOk(exam.answers, exam.questions)) return false;
+    return true;
+  }
+
   var api = {
     FIRST_SUNDAY: FIRST_SUNDAY,
     SECOND_SUNDAY: SECOND_SUNDAY,
@@ -90,7 +147,10 @@
     roundNoForExam: roundNoForExam,
     weeklyPaperPublished: weeklyPaperPublished,
     bankOfPaper: bankOfPaper,
-    officialExamOk: officialExamOk
+    officialExamOk: officialExamOk,
+    paperIdentityOk: paperIdentityOk,
+    answersCompleteOk: answersCompleteOk,
+    weeklyExamValid: weeklyExamValid
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.V6WeeklyPaperRules = api;

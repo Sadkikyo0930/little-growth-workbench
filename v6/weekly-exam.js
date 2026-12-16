@@ -249,23 +249,18 @@ function paperQuestionPools(paperWeek){
  if(bank==='base')return QUESTIONS;
  return null;
 }
-/* 2026-12-16 指令 7760575183：核验一轮的 24 题确实来自该卷周的正式题库
-   （四科各 6 题、bank 标记与题库分派一致、idx 在题库范围内）。
-   同日期但用错题库的“兼容复习卷”不能冒充正式卷身份。 */
+/* 2026-12-16 指令 7761876330：题目身份交由共享规则 paperIdentityOk 核验
+   （新卷每科 idx 0..5 各一次且顺序与 build 一致；旧 base 卷保留合法历史兼容；
+   空题/错题库/重复题/越界一律拒绝），这里再补一层题库池边界核验。 */
 function questionsMatchPaper(questions,paperWeek){
- const bank=bankOfPaper(paperWeek),pools=paperQuestionPools(paperWeek);
+ if(!RULES||typeof RULES.paperIdentityOk!=='function')return false;
+ if(!RULES.paperIdentityOk(questions,paperWeek))return false;
+ const pools=paperQuestionPools(paperWeek);
  if(!pools)return false;
- if(!Array.isArray(questions)||questions.length!==24)return false;
- const counts={};
  for(const q of questions){
-  if(!q||!SUBJECTS[q.id]||!pools[q.id])return false;
-  const qb=String(q.bank||'');
-  if(bank==='base'){if(qb)return false}
-  else if(qb!==bank)return false;
-  if(!Number.isInteger(q.idx)||q.idx<0||q.idx>=pools[q.id].length)return false;
-  counts[q.id]=(counts[q.id]||0)+1;
+  if(!pools[q.id]||!Number.isInteger(q.idx)||q.idx<0||q.idx>=pools[q.id].length)return false;
  }
- return ids.every(id=>counts[id]===6);
+ return true;
 }
 function roundBelongsTo(round,paperWeek,examDate){
  if(!round||typeof round!=='object'||!examDate)return false;
@@ -312,10 +307,12 @@ function localRoundOf(paperWeek,examDate){
  }
  return null;
 }
-/* 2026-12-16 指令 7760575183：槽位写入保护。
+/* 2026-12-16 指令 7761876330：槽位写入保护（保留原对象，绝不覆盖非本合法轮次）。
    · exam 缺 examDate（身份未知的旧对象）永不占用/覆盖正式槽：只有它本来就是该槽对象时返回原槽，否则不落盘；
-   · 占位对象缺 examDate（身份未知的旧槽）同样不可被新考试覆盖，一律改用日期限定槽；
-   · 同 examDate 的轮次继续使用原槽，不产生重复槽。 */
+   · 普通槽为空 → 用普通槽；
+   · 普通槽或日期限定槽已存同一合法轮次（roundBelongsTo 通过）→ 合法重考可归档后原地替换该槽；
+   · 普通槽被其它考试/错题库对象/未知身份旧对象占用 → 改用日期限定槽（仅当其空或同一合法轮次）；
+   · 两个槽都被非本合法轮次占用 → 返回 null，不覆盖任何原对象（本轮仅在内存继续）。 */
 function roundSlotOf(exam){
  if(!exam||!exam.week)return null;
  const s=store(),wk=exam.week,ed=String(exam.examDate||'');
@@ -323,9 +320,12 @@ function roundSlotOf(exam){
  const dk=roundSlotKey(wk,ed);
  if(s[dk]===exam)return dk;
  if(s[wk]===exam)return wk;
+ const isLegit=o=>!!o&&typeof o==='object'&&roundBelongsTo(o,wk,ed);
+ if(isLegit(s[dk]))return dk;
+ if(isLegit(s[wk]))return wk;
  if(!s[wk])return wk;
- if(s[wk].examDate===ed)return wk;
- return dk;
+ if(!s[dk])return dk;
+ return null;
 }
 function putRound(exam){const k=roundSlotOf(exam);if(k)store()[k]=exam}
 function saveExam(){if(!practice&&current)putRound(current);if(!practice)save()}
@@ -358,8 +358,9 @@ function attemptBelongsToExam(a,week,examDate){
  if(a.examDate!==examDate)return false;
  if(a.week&&a.week!==week)return false;
  if(week!==paperWeekForExam(examDate))return false;
- // 归档条目带题目身份时，必须是该卷周正式题库，不能把同日期错题库的复习卷算进正式成绩。
- if(Array.isArray(a.questions)&&a.questions.length&&!questionsMatchPaper(a.questions,week))return false;
+ // 归档条目必须带该卷周正式题库身份与完整 24 题作答；同日期错题库/空题/重复题不计入正式成绩。
+ if(!questionsMatchPaper(a.questions,week))return false;
+ if(!RULES||typeof RULES.answersCompleteOk!=='function'||!RULES.answersCompleteOk(a.answers,a.questions))return false;
  return true;
 }
 function weeklyAttemptsOf(week,examDate){
@@ -500,7 +501,9 @@ async function weeklyPost(path,body){
    本机成绩与 attempt_id 原样保留。 */
 function weeklyExamUploadable(exam){
  if(!exam||!exam.finishedAt||!exam.attemptId)return false;
- return officialExamOk(exam.examDate,exam.week);
+ if(!RULES||typeof RULES.officialExamOk!=='function'||typeof RULES.weeklyExamValid!=='function')return false;
+ if(!officialExamOk(exam.examDate,exam.week))return false;
+ return RULES.weeklyExamValid(exam);
 }
 async function uploadWeeklyExam(exam){
  if(practice||!exam||!exam.finishedAt||!exam.attemptId)return;

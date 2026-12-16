@@ -107,3 +107,25 @@
 - 步骤 2（前端后，5 个运行时文件同批）：`v6/weekly-paper-rules.js`、`v6/weekly-exam.js`、`v6/family-auto-sync.js`、`v6/family-sync.html`、`v6/index.html`、`v6/sw.js`（缓存版本已在候选分支更新）+ 新增 `v6/weekly-paper-rules.js` 预缓存；合并 main 后等待 Pages 成功并核对线上文件 SHA 与 main blob 一致。
 - 回滚：`db/candidates/20261216_r5_weekly_dec_paper_20261213_rollback.sql` 恢复原 3 卷函数；前端 git revert 候选合并提交；回滚不清除已上传 12/20 记录。
 - 验收只读检查：`SELECT jsonb_object_keys(public.r5_weekly_answer_key_all()) ORDER BY 1;` 期望 4 行；`2026-12-13` 四科各 6；`r5_weekly_paper_for_exam(DATE '2026-12-20')='2026-12-13'`；未发布 12/13 维持 `R5_WEEKLY_UNKNOWN_PAPER`。
+
+## 5. 最终复审收尾（指令 7761876330，SUPERVISOR-WEEKLY-FINAL-REVIEW-20261216）
+
+仅做两处必要收尾；题库/SQL 未改（`db/candidates/20261216_r5_weekly_dec_paper_20261213.sql` 与回滚 SQL 字节不变，已通过 PG 证据 `evidence/WEEKLY-PG-20261216.json` 保留有效，未重跑整套 PG）。
+
+1. **`roundSlotOf` 槽位保护**（`v6/weekly-exam.js`）
+   - 旧实现 `s[wk].examDate===ed` 直接返回普通槽，会把同 `examDate` 的错题库/无效对象覆盖；`return dk` 也会覆盖日期限定槽中的无效对象。
+   - 新实现：`exam` 自身所在槽优先；已存**同一合法轮次**（`roundBelongsTo` 通过：日期/卷周/已发布/24 题身份）的槽优先（合法重考由 `retryWeekly` 先归档再原地替换）；否则普通槽空用普通槽，普通槽被其它身份/错题库/未知对象占用则仅当日期限定槽空时用它；**两槽都被非本合法轮次占用时返回 `null`，不覆盖任何原对象**（本轮仅在内存进行）。
+   - 回归：E14 反向占用（普通槽被同日期 week3 错题库占据 → 原对象保留、新轮次写入日期限定槽）；E15 双占用（启动与作答落盘后两槽原对象均未改动、无第三槽污染）；E16 合法重考（同一合法轮次归档后原地替换、其它身份槽位不动、24 题作答完整归档）。
+2. **卷题身份 + 已完成 24 题统一校验**（`v6/weekly-paper-rules.js` 新增 `paperIdentityOk` / `answersCompleteOk` / `weeklyExamValid`）
+   - `paperIdentityOk`：24 题、按 `[cn,ma,en,sc]` 逐轮顺序；`week4/week2/week3` 每科 `idx` 0..5 各一次且顺序与 `build()` 一致、bank 标记匹配；旧 `base` 卷保留历史周种子 idx 兼容（无 bank 标记、每科 6 个不重复合法 idx）；空题/错题库/重复题/乱序/越界/未发布卷一律拒绝。
+   - `answersCompleteOk`：0..23 每格均有作答且答案科目与题目位置一致。
+   - 接入点：`weeklyExamUploadable`（`uploadWeeklyExam` / `refreshWeeklyStatus`）、`family-auto-sync.js`、`family-sync.html` 手动入口、`attemptBelongsToExam`（最佳成绩与挑战历史）。`weekly-exam.js` 的 `questionsMatchPaper` 委托共享规则并保留题库池边界核验。
+   - 回归：W11a–d、E9/E9-N、E17/E17-N（真实完整 week4 新卷正例通过；同日期 week3 错题库、仅 1 题作答/不足 24 题、重复 idx、空题全部零上传/零待同步；旧 11/29 week2 合法卷仍兼容）；E13 错题库历史不计最佳保持通过。
+3. **缓存版本**：`v6/sw.js` `VERSION='20261216-v6-weekly-final-1220'`；`v6/index.html` 三个脚本查询参数更新为 `?v=20261216-weekly-final1`。
+
+### 5.1 本轮实测（零生产写入）
+
+- 单测：`node --test tests/weekly-round-map.test.mjs tests/weekly-dec-paper.test.mjs` → **35/35 通过**。
+- 真实 Chromium e2e：`node tests/weekly-round-e2e.mjs` → **119/119 ALL_OK**（隔离静态站 + mock RDB/网关，无生产请求）。
+- A/B 基线（父提交 `6f663a58`）：单测 21/27（6 项新/改契约失败）；e2e 112/119（失败恰为 E9-N 两项、E14 两项、E15 两项、E17-N 一项）。
+- SQL 未变，PG 隔离证据沿用 `evidence/WEEKLY-PG-20261216.json`（33/33），未重跑。

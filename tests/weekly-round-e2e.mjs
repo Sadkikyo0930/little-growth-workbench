@@ -12,7 +12,13 @@
  *  E7    旧键未完成轮次换键后仍可继续、attempt_id 不变；完成复习卷零上传
  *  E8    相邻周碰撞：旧 12/13 已完成轮次与 12/20 新轮次共存、互不覆盖、新 attempt_id
  *  E9    家庭自动同步通道：未发布旧轮次零上传、已发布合法轮次按新身份上传
+ *  E9-N  自动同步负例独立通道：旧合法卷兼容，同日期错题库/不足24题/重复题/空题零上传（指令 7761876330）
  *  E10   旧键 12/13 已完成轮次不进入最佳成绩、不参与 12/20 上传
+ *  E11–E13 历史桶合并、未知槽保护、同日期错题库不冒充正式卷（指令 7760575183）
+ *  E14   反向占用：普通槽被同 examDate 错题库对象占据时不覆盖，新轮次写入日期限定槽
+ *  E15   双占用：两槽均被非本合法轮次占据时绝不覆盖任一原对象
+ *  E16   合法重考：归档后原地替换同一合法轮次，其它身份槽位不动
+ *  E17   手动同步入口正例（真实完整新卷）；E17-N 负例独立通道（遗留合法卷兼容、错题库/不足24题/重复题/空题过滤）
  */
 import fs from 'node:fs';
 import http from 'node:http';
@@ -129,6 +135,27 @@ async function openDay(today, seed, opts) {
   await page.goto(BASE, { waitUntil: 'load' });
   await page.waitForTimeout(600);
   return { ctx, page, posts, errors, rdb };
+}
+async function openManualSync(seed) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(({ seed }) => {
+    try {
+      localStorage.setItem('growth-workbench-v6-adaptive-2', JSON.stringify(seed));
+      localStorage.setItem('v6-family-sync-baseline-20261105', JSON.stringify({ start: '2026-11-25T00:00:00.000Z', answerCount: 0 }));
+      localStorage.setItem('v6-family-sync-device-id', 'abcdef0123456789');
+    } catch (e) {}
+  }, { seed });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e && e.message || e)));
+  await page.route('**/*', route => {
+    const u = route.request().url();
+    if (u.startsWith('http://127.0.0.1:')) return route.continue();
+    return route.abort();
+  });
+  await page.goto(BASE.replace('/index.html', '/family-sync.html'), { waitUntil: 'load' });
+  await page.waitForTimeout(600);
+  return { ctx, localText: await txt(page, '#local'), pendingText: (await txt(page, '#pending')).trim(), errors };
 }
 async function goExam(page) {
   const box = await page.$('#goAssessment');
@@ -338,23 +365,49 @@ for (const [day, want] of [['2026-11-22', '11月22日 · 第 1 次正式周测']
   await ctx.close();
 }
 
-/* ---------------- E9 家庭自动同步通道：未发布/旧键轮次零上传，合法已发布轮次正常上传 ---------------- */
+/* ---------------- E9 家庭自动同步通道（指令 7761876330）：统一核验卷题身份 + 已完成24题 ---------------- */
 {
   const legacyUnpub = {
     week: '2026-12-13', examDate: '2026-12-13', attemptId: 'legacy-unpub-1213', createdAt: '2026-12-13T11:00:00.000Z',
     questions: [], answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: '2026-12-13T11:30:00.000Z'
   };
+  // 真实完整新卷正例：week4 24 题（顺序/idx/bank 与 build 一致）+ 24 题全部作答。
   const validNew = {
     week: '2026-12-13', examDate: '2026-12-20', attemptId: 'valid-1220-aaaa', createdAt: '2026-12-20T03:00:00.000Z',
-    questions: [], answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: '2026-12-20T04:00:00.000Z'
+    questions: bankQ('week4'), answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
   };
   const wrongWeek = {
     week: '2026-12-06', examDate: '2026-12-20', attemptId: 'wrongweek-1220-bb', createdAt: '2026-12-20T03:00:00.000Z',
-    questions: [], answers: {}, finishedAt: '2026-12-20T04:00:00.000Z'
+    questions: bankQ('week4'), answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  // 负例 1：同日期（12/20 第 5 次）但用错题库（week3）——官方日期/卷周合法，仅题目身份不合法。
+  const wrongBankSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'wrongbank-1220-cc', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: bankQ('week3'), answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  // 负例 2：卷题合法但只答了 1 题（未完成 24 题）。
+  const incompleteSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'incomplete-1220-dd', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: bankQ('week4'), answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  // 负例 3：新卷题但含重复 idx（sc 末题被替换成 idx 0），即使 24 题作答也拒绝。
+  const dupQs = bankQ('week4'); dupQs[23] = { id: 'sc', idx: 0, bank: 'week4' };
+  const dupSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'dup-1220-ee', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: dupQs, answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  // 负例 4：空题（此前 E9 误把 questions=[] 标为合法）。
+  const emptyQsSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'emptyqs-1220-ff', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: [], answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
   };
   const seed = {
     records: [], finished: {}, sessions: {}, started: null,
-    weeklyExams: { '2026-12-13': legacyUnpub, '2026-12-13@2026-12-20': validNew, '2026-12-06@2026-12-20': wrongWeek }
+    weeklyExams: {
+      '2026-12-13': legacyUnpub,
+      '2026-12-13@2026-12-20': validNew,
+      '2026-12-06@2026-12-20': wrongWeek
+    }
   };
   const extraStorage = {
     'v6-family-auto-sync-enabled': 'yes',
@@ -371,6 +424,7 @@ for (const [day, want] of [['2026-11-22', '11月22日 · 第 1 次正式周测']
   if (weeklyRows.length) {
     const r = weeklyRows[0];
     chk('E9 合法记录为 12/20 新卷身份', r.record_id === 'v6-abcdef0123456789-weekly-2026-12-13' && r.record_data.exam_date === '2026-12-20' && r.record_data.week === '2026-12-13' && r.record_data.attempt_id === 'valid-1220-aaaa', JSON.stringify({ id: r.record_id, d: { exam_date: r.record_data.exam_date, week: r.record_data.week, attempt_id: r.record_data.attempt_id } }));
+    chk('E9 合法记录携带完整 24 题作答', Object.keys(r.record_data.answers || {}).length === 24, Object.keys(r.record_data.answers || {}).length);
   }
   chk('E9 未发布旧 12/13 轮次零上传', !rdb.inserts.some(r => r.record_type === 'weekly-exam' && (r.record_data.exam_date === '2026-12-13' || r.record_data.attempt_id === 'legacy-unpub-1213')), JSON.stringify(rdb.inserts.map(r => r.record_id)));
   chk('E9 卷周错配轮次零上传', !rdb.inserts.some(r => r.record_type === 'weekly-exam' && r.record_data.attempt_id === 'wrongweek-1220-bb'), JSON.stringify(rdb.inserts.map(r => r.record_id)));
@@ -380,6 +434,56 @@ for (const [day, want] of [['2026-11-22', '11月22日 · 第 1 次正式周测']
     return we['2026-12-13'] && we['2026-12-13'].attemptId === 'legacy-unpub-1213' && we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId === 'valid-1220-aaaa';
   }), '');
   chk('E9 无脚本错误', errors.filter(e => !/Failed to fetch|NetworkError/i.test(e)).length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E9-N 自动同步负例独立通道（指令 7761876330）：同日错题库/不足24题/重复题/空题全部零上传；旧合法卷仍兼容 ---------------- */
+{
+  // 与正例分开的上下文：唯一合法记录是旧卷（11/29，week2，完整24题），12/20 四个负例同属 week 2026-12-13，
+  // 若过滤失效（如基线仅查 officialExamOk）wrongBank 会被当作合法记录写入，witness 立即可见。
+  const oldValid = {
+    week: '2026-11-22', examDate: '2026-11-29', attemptId: 'old-1129-valid', createdAt: '2026-11-29T03:00:00.000Z',
+    questions: bankQ('week2'), answers: allCorrectAns(24), finishedAt: '2026-11-29T04:00:00.000Z'
+  };
+  const wrongBankSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'wrongbank-1220-cc', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: bankQ('week3'), answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const incompleteSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'incomplete-1220-dd', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: bankQ('week4'), answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const dupQs = bankQ('week4'); dupQs[23] = { id: 'sc', idx: 0, bank: 'week4' };
+  const dupSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'dup-1220-ee', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: dupQs, answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const emptyQsSameDate = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'emptyqs-1220-ff', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: [], answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const seed = {
+    records: [], finished: {}, sessions: {}, started: null,
+    weeklyExams: {
+      'old@2026-11-29': oldValid,
+      'x@wrongbank': wrongBankSameDate,
+      'x@incomplete': incompleteSameDate,
+      'x@dup': dupSameDate,
+      'x@emptyqs': emptyQsSameDate
+    }
+  };
+  const extraStorage = {
+    'v6-family-auto-sync-enabled': 'yes',
+    'v6-family-sync-baseline-20261105': JSON.stringify({ start: '2026-11-25T00:00:00.000Z', answerCount: 0 }),
+    'v6-family-sync-device-id': 'abcdef0123456789'
+  };
+  const { ctx, page, rdb, errors } = await openDay('2026-12-20', seed, { cloudbaseStub: true, mockRdb: true, extraStorage });
+  for (let i = 0; i < 25 && !rdb.inserts.some(r => r.record_type === 'weekly-exam'); i++) await page.waitForTimeout(200);
+  await page.waitForTimeout(600);
+  const weeklyRows = rdb.inserts.filter(r => r.record_type === 'weekly-exam');
+  chk('E9-N 旧合法卷（11/29 week2 完整24题）仍兼容上传', weeklyRows.length === 1 && weeklyRows[0].record_id === 'v6-abcdef0123456789-weekly-2026-11-22' && weeklyRows[0].record_data.attempt_id === 'old-1129-valid', JSON.stringify(weeklyRows.map(r => ({ id: r.record_id, a: r.record_data.attempt_id }))));
+  chk('E9-N 同日期错题库/不足24题/重复idx/空题全部零上传', !weeklyRows.some(r => r.record_data.exam_date === '2026-12-20') && weeklyRows.length === 1, JSON.stringify(weeklyRows.map(r => ({ a: r.record_data.attempt_id, d: r.record_data.exam_date }))));
+  chk('E9-N 无脚本错误', errors.filter(e => !/Failed to fetch|NetworkError/i.test(e)).length === 0, errors.join('|'));
   await ctx.close();
 }
 
@@ -491,6 +595,145 @@ for (const [day, want] of [['2026-11-22', '11月22日 · 第 1 次正式周测']
   const ups = posts.filter(p => p.url.includes('/v1/child/weekly-assessment-upload'));
   chk('E13 上传仅来自新正式轮次', ups.length === 1 && JSON.parse(ups[0].body).attempt_id === st.fresh.attemptId && JSON.parse(ups[0].body).exam_date === '2026-12-20' && JSON.parse(ups[0].body).paper_week === '2026-12-13', ups.map(u => u.body && JSON.parse(u.body).attempt_id).join(','));
   chk('E13 无脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E14 反向占用（指令 7761876330）：普通槽被同 examDate 错题库对象占据，新合法轮次改存日期限定槽 ---------------- */
+{
+  const wrongInWk = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'wrongbank-in-wk', createdAt: '2026-12-20T01:00:00.000Z',
+    questions: bankQ('week3'), answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: null
+  };
+  const seed = { records: [], finished: {}, sessions: {}, started: null, weeklyExams: { '2026-12-13': wrongInWk } };
+  const { ctx, page, errors } = await openDay('2026-12-20', seed);
+  await goExam(page);
+  chk('E14 普通槽错题库对象不被当作可继续正式卷', (await txt(page, '#weeklyStart')).includes('开始本周测评'), await txt(page, '#weeklyStart'));
+  await page.evaluate(() => document.getElementById('weeklyStart').click());
+  await page.waitForTimeout(300);
+  const st = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}');
+    const we = s.weeklyExams || {};
+    return { wk: we['2026-12-13'], dk: we['2026-12-13@2026-12-20'] };
+  });
+  chk('E14 普通槽错题库对象原样保留（未覆盖）', !!st.wk && st.wk.attemptId === 'wrongbank-in-wk' && st.wk.finishedAt === null && st.wk.questions.every(q => q.bank === 'week3'), JSON.stringify(st.wk && { id: st.wk.attemptId, fin: st.wk.finishedAt }));
+  chk('E14 新合法轮次写入日期限定槽（week4 题库/12-20/新 attempt）', !!st.dk && st.dk.attemptId !== 'wrongbank-in-wk' && st.dk.examDate === '2026-12-20' && st.dk.week === '2026-12-13' && st.dk.questions.every(q => q.bank === 'week4'), JSON.stringify(st.dk && { id: st.dk.attemptId, d: st.dk.examDate }));
+  chk('E14 无脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E15 双占用（指令 7761876330）：普通槽与日期限定槽均被非本合法轮次占据，绝不覆盖任一原对象 ---------------- */
+{
+  const wrongWk = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'dual-wk', createdAt: '2026-12-20T01:00:00.000Z',
+    questions: bankQ('week3'), answers: {}, finishedAt: null
+  };
+  const wrongDk = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'dual-dk', createdAt: '2026-12-20T01:05:00.000Z',
+    questions: bankQ('week2'), answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: null
+  };
+  const seed = { records: [], finished: {}, sessions: {}, started: null, weeklyExams: { '2026-12-13': wrongWk, '2026-12-13@2026-12-20': wrongDk } };
+  const { ctx, page, errors } = await openDay('2026-12-20', seed);
+  await goExam(page);
+  chk('E15 双槽被占时不阻塞开启新卷（内存轮次可进行）', (await txt(page, '#weeklyStart')).includes('开始本周测评'), await txt(page, '#weeklyStart'));
+  await page.evaluate(() => document.getElementById('weeklyStart').click());
+  await page.waitForTimeout(300);
+  const prog = await txt(page, '#weeklyProgress');
+  chk('E15 内存新卷为 12月20日第 5 次正式周测', prog.startsWith('12月20日 · 第 5 次正式周测'), prog);
+  const before = await page.evaluate(() => {
+    const we = (JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}').weeklyExams) || {};
+    return { keys: Object.keys(we).sort(), wkId: we['2026-12-13'] && we['2026-12-13'].attemptId, dkId: we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId, dkAnswers: Object.keys((we['2026-12-13@2026-12-20'] || {}).answers || {}).length };
+  });
+  // 答一题触发 saveExam -> putRound，验证仍不覆盖任何原对象。
+  await page.evaluate(() => { const b = document.querySelector('#weeklyOptions .weekly-choice'); if (b) b.click(); });
+  await page.waitForTimeout(250);
+  const after = await page.evaluate(() => {
+    const we = (JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}').weeklyExams) || {};
+    return { keys: Object.keys(we).sort(), wkId: we['2026-12-13'] && we['2026-12-13'].attemptId, dkId: we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId, dkAnswers: Object.keys((we['2026-12-13@2026-12-20'] || {}).answers || {}).length, wkQuestions: (we['2026-12-13'] || {}).questions && we['2026-12-13'].questions[0].bank };
+  });
+  chk('E15 启动后双槽原对象未被第三槽/覆盖污染', before.keys.join(',') === '2026-12-13,2026-12-13@2026-12-20' && before.wkId === 'dual-wk' && before.dkId === 'dual-dk' && before.dkAnswers === 1, JSON.stringify(before));
+  chk('E15 作答落盘后仍不覆盖任一原对象', after.keys.join(',') === '2026-12-13,2026-12-13@2026-12-20' && after.wkId === 'dual-wk' && after.dkId === 'dual-dk' && after.dkAnswers === 1 && after.wkQuestions === 'week3', JSON.stringify(after));
+  chk('E15 无脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E16 合法重考（指令 7761876330）：归档后原地替换同一合法轮次，其它身份槽位保持不动 ---------------- */
+{
+  const oldValid = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'legit-old-1220', createdAt: '2026-12-20T02:00:00.000Z',
+    questions: bankQ('week4'), answers: allCorrectAns(24), finishedAt: '2026-12-20T03:00:00.000Z'
+  };
+  const legacy13 = {
+    week: '2026-12-13', examDate: '2026-12-13', attemptId: 'legacy-1213-keep', createdAt: '2026-12-13T11:00:00.000Z',
+    questions: bankQ('base'), answers: allCorrectAns(24), finishedAt: '2026-12-13T11:30:00.000Z'
+  };
+  const seed = { records: [], finished: {}, sessions: {}, started: null, weeklyExams: { '2026-12-13': legacy13, '2026-12-13@2026-12-20': oldValid } };
+  const { ctx, page, posts, errors } = await openDay('2026-12-20', seed);
+  await goExam(page);
+  chk('E16 已完成合法轮次展示成绩与再挑战按钮', (await hidden(page, '#weeklyRetry')) === false, 'retry hidden');
+  await page.evaluate(() => document.getElementById('weeklyRetry').click());
+  await page.waitForTimeout(500);
+  const st = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}');
+    const we = s.weeklyExams || {};
+    return {
+      wk: we['2026-12-13'], dk: we['2026-12-13@2026-12-20'],
+      hist: (s.weeklyAttempts || {})['2026-12-20'] || []
+    };
+  });
+  chk('E16 旧 12/13 其它身份槽位保持不动', !!st.wk && st.wk.attemptId === 'legacy-1213-keep' && st.wk.examDate === '2026-12-13', JSON.stringify(st.wk && { id: st.wk.attemptId, d: st.wk.examDate }));
+  chk('E16 同一合法轮次原地替换为新 attempt（归档后重考）', !!st.dk && st.dk.attemptId !== 'legit-old-1220' && st.dk.examDate === '2026-12-20' && st.dk.week === '2026-12-13' && Array.isArray(st.dk.questions) && st.dk.questions.length === 24 && st.dk.questions.every(q => q.bank === 'week4') && Object.keys(st.dk.answers || {}).length === 0, JSON.stringify(st.dk && { id: st.dk.attemptId, d: st.dk.examDate, answers: Object.keys(st.dk.answers || {}).length }));
+  chk('E16 旧轮次已归档且 24 题作答完整保留', st.hist.some(a => a.attemptId === 'legit-old-1220' && a.examDate === '2026-12-20' && Object.keys(a.answers || {}).length === 24), JSON.stringify(st.hist.map(a => ({ id: a.attemptId, n: Object.keys(a.answers || {}).length }))));
+  chk('E16 重考未完成前零上传', posts.filter(p => p.url.includes('/v1/child/weekly-assessment-upload')).length === 0, JSON.stringify(posts.map(p => p.url)));
+  chk('E16 无脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E17 手动同步入口（family-sync.html，指令 7761876330）：真实完整新卷正例计入 ---------------- */
+{
+  const validManual = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'manual-valid-1220', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: bankQ('week4'), answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const seed = {
+    records: [], finished: {}, sessions: {}, started: null,
+    weeklyExams: { m1: validManual }
+  };
+  const { ctx, localText, pendingText, errors } = await openManualSync(seed);
+  chk('E17 手动同步入口计入真实完整新卷正例（待同步 1 条）', pendingText === '1' && localText.includes('可同步记录：1 条'), JSON.stringify({ pendingText, localText }));
+  chk('E17 无页面脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E17-N 手动同步负例独立通道：旧合法卷兼容；同日期错题库/不足24题/重复idx/空题被过滤 ---------------- */
+{
+  const oldValid = {
+    week: '2026-11-22', examDate: '2026-11-29', attemptId: 'manual-old-1129', createdAt: '2026-11-29T03:00:00.000Z',
+    questions: bankQ('week2'), answers: allCorrectAns(24), finishedAt: '2026-11-29T04:00:00.000Z'
+  };
+  const wrongBankManual = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'manual-wrongbank-1220', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: bankQ('week3'), answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const incompleteManual = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'manual-incomplete-1220', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: bankQ('week4'), answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const dupQs = bankQ('week4'); dupQs[23] = { id: 'sc', idx: 0, bank: 'week4' };
+  const dupManual = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'manual-dup-1220', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: dupQs, answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const emptyQsManual = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'manual-emptyqs-1220', createdAt: '2026-12-20T03:00:00.000Z',
+    questions: [], answers: allCorrectAns(24), finishedAt: '2026-12-20T04:00:00.000Z'
+  };
+  const seed = {
+    records: [], finished: {}, sessions: {}, started: null,
+    weeklyExams: { m0: oldValid, m2: wrongBankManual, m3: incompleteManual, m4: dupManual, m5: emptyQsManual }
+  };
+  const { ctx, localText, pendingText, errors } = await openManualSync(seed);
+  chk('E17-N 手动同步兼容旧合法卷，仅 1 条可同步（4 个 12/20 负例全部过滤）', pendingText === '1' && localText.includes('可同步记录：1 条') && localText.includes('5 份已完成周测'), JSON.stringify({ pendingText, localText }));
+  chk('E17-N 无页面脚本错误', errors.length === 0, errors.join('|'));
   await ctx.close();
 }
 
