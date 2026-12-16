@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>家长审题 · 非正式考试｜12月20日 第5次正式周测试玩</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="previewBanner" role="note">
+  <strong>家长审题 · 非正式考试</strong>
+  <span>仅供家长提前查看 12 月 20 日（第 5 次正式周测）题目与交互；不连接云端、不计入成绩、不写正式学习/游戏数据。</span>
+</div>
+
+<main id="weeklyExam">
+  <div class="nov-wrap">
+    <div class="intro-card">
+      <h1>🏆 周日四科知识大闯关 · 家长审题试玩</h1>
+      <p class="intro-line">12月20日 · 第 5 次正式周测：四科各 6 题，共 24 题（语文、数学、英语、科学）。</p>
+      <p class="intro-note">题库逐字取自审核冻结候选 <code>47cc99b9</code>；打开即可直接作答，不受星期日与日期限制；可随时重置重练。答案仅在本题结束/交卷后展示在本页，不提交到任何服务器。</p>
+    </div>
+
+    <div id="weeklyPlay" class="play-card" hidden>
+      <div class="progress-row">
+        <span id="weeklyProgress"></span>
+        <button id="resetTop" type="button" class="mini-btn">↺ 重置重练</button>
+      </div>
+      <div class="bar"><div id="weeklyBar"></div></div>
+      <div id="weeklySubject"></div>
+      <h3 id="weeklyQuestion"></h3>
+      <button id="weeklyListen" type="button" class="listen-btn">🔊 听题</button>
+      <div id="weeklyOptions"></div>
+      <div id="weeklyFeedback" aria-live="polite"></div>
+      <button id="weeklyNext" type="button" class="primary" hidden>下一题 →</button>
+    </div>
+
+    <div id="weeklyResult" class="result-card" hidden></div>
+
+    <p class="foot-note">家长审题 · 非正式考试｜独立试玩页，与正式 V6 正式站、正式 PWA 缓存、云端成绩及游戏数据完全隔离。</p>
+  </div>
+</main>
+
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

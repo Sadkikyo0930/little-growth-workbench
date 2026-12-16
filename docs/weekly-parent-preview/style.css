@@ -1,0 +1,91 @@
+:root{
+  --ink:#174c78;
+  --ink-soft:#315b82;
+  --muted:#5b7891;
+  --line:#bbdced;
+  --bg:#f2f9ff;
+  --card:#ffffff;
+  --accent:#4eacd9;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:linear-gradient(180deg,#e9f7ff 0%,#f7fcff 45%,#fffaf0 100%);
+  min-height:100vh;
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  -webkit-text-size-adjust:100%;
+  line-height:1.5;
+}
+#previewBanner{
+  position:sticky;top:0;z-index:20;
+  display:flex;flex-direction:column;gap:2px;
+  padding:10px 14px calc(10px + env(safe-area-inset-top,0px));
+  padding-top:calc(10px + env(safe-area-inset-top,0px));
+  background:#fff3cd;border-bottom:2px solid #e0a800;color:#5c4300;
+  font-size:13px;line-height:1.5;
+}
+#previewBanner strong{font-size:15px;letter-spacing:.5px}
+#weeklyExam .nov-wrap{max-width:800px;margin:0 auto;padding:18px 14px calc(48px + env(safe-area-inset-bottom,0px))}
+.intro-card{
+  padding:20px;border-radius:22px;
+  background:linear-gradient(130deg,#e0f6ff,#fff3d1);
+  border:2px solid #9bd6ee;color:var(--ink);
+  margin-bottom:16px;
+}
+.intro-card h1{margin:0 0 10px;font-size:21px;line-height:1.4}
+.intro-line{margin:0 0 8px;line-height:1.7;font-weight:700}
+.intro-note{margin:0;font-size:13px;line-height:1.7;color:var(--ink-soft)}
+.intro-note code{background:#ffffffaa;padding:1px 5px;border-radius:6px;font-size:12px}
+.play-card,.result-card{
+  margin-top:4px;padding:18px;background:var(--card);
+  border:2px solid var(--line);border-radius:20px;
+}
+.result-card{margin-top:18px;padding:20px}
+.progress-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#weeklyProgress{font-weight:800;color:#23618c;font-size:15px;line-height:1.5}
+.mini-btn{
+  flex:0 0 auto;padding:7px 11px;border:1px solid #9bc9e4;border-radius:12px;
+  background:#fff;color:var(--ink);font-weight:800;font-size:13px;
+  touch-action:manipulation;cursor:pointer;
+}
+.bar{height:10px;background:#e3f3fc;border-radius:10px;overflow:hidden;margin:10px 0 20px}
+#weeklyBar{height:100%;width:0%;background:var(--accent);transition:width .2s}
+#weeklySubject{font-weight:800;color:#26678e}
+#weeklyQuestion{font-size:21px;line-height:1.6;margin:10px 0 14px}
+.listen-btn{
+  padding:11px 16px;min-height:46px;border-radius:12px;border:1px solid #9bcdea;
+  background:#eef9ff;color:var(--ink);font-size:16px;touch-action:manipulation;cursor:pointer;
+}
+#weeklyOptions{display:grid;gap:12px;margin:17px 0}
+.opt-row{display:flex;align-items:stretch;gap:8px;min-width:0}
+.weekly-choice{
+  flex:1;min-width:0;text-align:left;min-height:56px;border:2px solid #b7d8ef;
+  background:#f5fbff;border-radius:14px;padding:12px 16px;font-size:18px;
+  color:var(--ink);white-space:normal;touch-action:manipulation;cursor:pointer;
+  font-family:inherit;line-height:1.45;
+}
+.weekly-choice:disabled{cursor:default;opacity:1}
+.weekly-option-audio{
+  flex:0 0 52px;min-height:56px;border:2px solid #b7d8ef;background:#ecf8ff;
+  border-radius:14px;font-size:22px;touch-action:manipulation;cursor:pointer;
+}
+#weeklyFeedback{line-height:1.8;font-size:16px}
+.primary{
+  display:block;width:100%;margin:14px 0 4px;padding:15px 16px;border:0;border-radius:16px;
+  background:linear-gradient(#ffdb64,#ff9c28);box-shadow:0 5px 0 #c87920;
+  color:#65380c;font-size:19px;font-weight:900;touch-action:manipulation;cursor:pointer;
+  font-family:inherit;
+}
+.secondary-btn{
+  display:block;width:100%;margin:10px 0 4px;padding:14px 16px;border:2px solid #9bc9e4;
+  border-radius:14px;background:#fff;color:var(--ink);font-size:17px;font-weight:800;
+  touch-action:manipulation;cursor:pointer;font-family:inherit;
+}
+.result-card h2{margin:0 0 10px;font-size:20px;line-height:1.5}
+.result-card h3{margin:16px 0 8px;font-size:17px}
+.result-card p{margin:8px 0}
+.foot-note{margin:16px 4px 0;font-size:12px;color:var(--muted);line-height:1.7;text-align:center}
+@media (min-width:640px){
+  #previewBanner{flex-direction:row;align-items:center;gap:12px}
+}

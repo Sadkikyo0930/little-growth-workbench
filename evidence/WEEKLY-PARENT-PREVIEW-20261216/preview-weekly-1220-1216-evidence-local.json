@@ -1,0 +1,236 @@
+{
+  "generatedAt": "2026-12-16T10:03:12.831Z",
+  "baseUrl": "http://127.0.0.1:8765/",
+  "browser": "Chromium 1148 headless (mobile emulation 390x844, iPhone UA)",
+  "candidate": "47cc99b9090e34beaf7e0d089a9adb880d733448:v6/weekly-exam.js WEEK4_QUESTIONS",
+  "total": 24,
+  "passed": 24,
+  "failed": 0,
+  "requests": [
+    "http://127.0.0.1:8765/",
+    "http://127.0.0.1:8765/style.css",
+    "http://127.0.0.1:8765/data.js",
+    "http://127.0.0.1:8765/app.js"
+  ],
+  "checks": [
+    {
+      "name": "candidate_bank_24",
+      "ok": true,
+      "detail": {
+        "counts": [
+          6,
+          6,
+          6,
+          6
+        ]
+      }
+    },
+    {
+      "name": "http_status_200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "https_or_local",
+      "ok": true,
+      "detail": "http://127.0.0.1:8765/"
+    },
+    {
+      "name": "label_parent_review_nonformal",
+      "ok": true,
+      "detail": "家长审题 · 非正式考试\n仅供家长提前查看 12 月 20 日（第 5 次正式周测）题目与交互；不连接云端、不计入成绩、不写正式学习/游戏数据。"
+    },
+    {
+      "name": "title_nonformal",
+      "ok": true,
+      "detail": "家长审题 · 非正式考试｜12月20日 第5次正式周测试玩"
+    },
+    {
+      "name": "direct_entry_q1",
+      "ok": true,
+      "detail": "12月20日 · 第 5 次正式周测 · 第 1 / 24 题 · 家长试做"
+    },
+    {
+      "name": "exam_date_header_round5",
+      "ok": true,
+      "detail": "12月20日 · 第 5 次正式周测 · 第 1 / 24 题 · 家长试做"
+    },
+    {
+      "name": "page_bank_equals_candidate",
+      "ok": true,
+      "detail": {
+        "pageKeys": [
+          "cn",
+          "ma",
+          "en",
+          "sc"
+        ],
+        "candKeys": [
+          "cn",
+          "ma",
+          "en",
+          "sc"
+        ]
+      }
+    },
+    {
+      "name": "meta_week_examdate",
+      "ok": true,
+      "detail": {
+        "src": "47cc99b9090e34beaf7e0d089a9adb880d733448",
+        "week": "2026-12-13",
+        "examDate": "2026-12-20"
+      }
+    },
+    {
+      "name": "all_24_questions_content_order_audio_feedback",
+      "ok": true,
+      "detail": {
+        "failed": []
+      }
+    },
+    {
+      "name": "result_header_round5",
+      "ok": true,
+      "detail": "🏆 12月20日 · 第 5 次正式周测 · 家长试做结果（非正式考试）\n\n本轮成绩：23 / 24（96分）\n\n家长审题试玩 · 非正式考试 · 不计入云端成绩 · 交卷时间：2026/12/16 18:03:12\n\n语文：6 / 6 "
+    },
+    {
+      "name": "result_score_23_of_24_96",
+      "ok": true,
+      "detail": "本轮成绩：23 / 24（96分）"
+    },
+    {
+      "name": "result_subject_lines",
+      "ok": true,
+      "detail": [
+        {
+          "s": "语文",
+          "c": 6,
+          "pct": 100
+        },
+        {
+          "s": "数学",
+          "c": 5,
+          "pct": 83
+        },
+        {
+          "s": "英语",
+          "c": 6,
+          "pct": 100
+        },
+        {
+          "s": "科学",
+          "c": 6,
+          "pct": 100
+        }
+      ]
+    },
+    {
+      "name": "result_wrong_review_exact",
+      "ok": true,
+      "detail": {
+        "hasHeader": true,
+        "expWrongLine": "1. 【数学】4×4数独的每一行都要填入1、2、3、4且不能重复。第一行已经填了1、2、3，最后一格应该填几？  你选：2。正确：4。1～4中已经出现1、2、3，缺少的数字就是4。",
+        "resTextTail": "🏆 12月20日 · 第 5 次正式周测 · 家长试做结果（非正式考试）\n\n本轮成绩：23 / 24（96分）\n\n家长审题试玩 · 非正式考试 · 不计入云端成绩 · 交卷时间：2026/12/16 18:03:12\n\n语文：6 / 6 · 100%\n\n数学：5 / 6 · 83%\n\n英语：6 / 6 · 100%\n\n科学：6 / 6 · 100%\n\n错题回顾（1题）\n\n1. 【数学】4×4数独的每一行都要填入1、2、3、4且不能重复。第一行已经填了1、2、3，最后一格应该填几？ 你选：2。正确：4。1～4中已经出现1、2、3，缺少的数字就是4。\n\n🔄 重置并重新试玩（24题）\n\n重置后从第 1 题重新开始，不保留上次答案；本页不向任何服务器发送数据。"
+      }
+    },
+    {
+      "name": "reset_returns_q1_clean",
+      "ok": true,
+      "detail": {
+        "pAfter": "12月20日 · 第 5 次正式周测 · 第 1 / 24 题 · 家长试做",
+        "qAfter": "《动物的家》故事中，小宇在书架上最初看到了什么？",
+        "optDisabled": false
+      }
+    },
+    {
+      "name": "no_date_gate_static",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "zero_external_requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "zero_non_get_requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "zero_production_cloud_thirdparty_requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "console_no_errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no_storage_written",
+      "ok": true,
+      "detail": {
+        "ls": 0,
+        "ss": 0,
+        "cookies": "",
+        "sw": "available-not-registered"
+      }
+    },
+    {
+      "name": "no_service_worker_registered",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "mobile_no_horizontal_overflow",
+      "ok": true,
+      "detail": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "overflowX": false,
+        "btns": [
+          {
+            "w": 92,
+            "h": 46
+          },
+          {
+            "w": 262,
+            "h": 56
+          },
+          {
+            "w": 262,
+            "h": 56
+          },
+          {
+            "w": 262,
+            "h": 56
+          }
+        ]
+      }
+    },
+    {
+      "name": "mobile_touch_targets",
+      "ok": true,
+      "detail": [
+        {
+          "w": 92,
+          "h": 46
+        },
+        {
+          "w": 262,
+          "h": 56
+        },
+        {
+          "w": 262,
+          "h": 56
+        },
+        {
+          "w": 262,
+          "h": 56
+        }
+      ]
+    }
+  ]
+}
