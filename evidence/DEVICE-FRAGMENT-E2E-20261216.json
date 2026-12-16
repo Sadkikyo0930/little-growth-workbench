@@ -1,13 +1,13 @@
 {
- "generated_at": "2026-12-16T02:23:49.853Z",
+ "generated_at": "2026-12-16T03:11:59.576Z",
  "node": "v22.23.4",
  "platform": "win32",
  "arch": "x64",
  "playwright": "1.49.0",
  "v6_dir_default": true,
- "tested_commit": "475c922f1b8656533831f15a16166aa91226aa0e",
- "total": 23,
- "pass": 23,
+ "tested_commit": "37d515b068511666e5679a581025bab572d18fc8",
+ "total": 26,
+ "pass": 26,
  "results": [
   {
    "name": "E1 设备通道已调用 /complete-course（每科一次，共 2 科）",
@@ -93,7 +93,7 @@
     "status": {
      "state": "device_day_synced",
      "build": "2026-11-27.rc8-cross-midnight-backfill-v1",
-     "at": "2026-12-16T02:23:41.092Z",
+     "at": "2026-12-16T03:11:49.436Z",
      "auth_required": true,
      "upload_blocked_by_auth": false,
      "upload_via_device": {
@@ -152,7 +152,7 @@
         }
        ],
        "remaining_seconds": 1800,
-       "fetched_at": "2026-12-16T02:23:41.092Z",
+       "fetched_at": "2026-12-16T03:11:49.436Z",
        "raw": {
         "allowed": true,
         "study_day": 17,
@@ -215,7 +215,7 @@
      "remaining_seconds": 1800,
      "followed_cloud_day": null,
      "day_source": "device",
-     "day_fetched_at": "2026-12-16T02:23:41.092Z",
+     "day_fetched_at": "2026-12-16T03:11:49.436Z",
      "cache_checked_at": null,
      "device_day_error": null,
      "cache_stale": false,
@@ -224,7 +224,7 @@
      "message": "已按本机设备身份核对：云端现在是第 17 日（数学＋英语），首页与课程已对齐。今天有 2 轮成绩已由这台设备直接送到云端。云端每日结算由服务器独立完成。",
      "pending": null,
      "pending_known": false,
-     "checked_at": "2026-12-16T02:23:41.092Z"
+     "checked_at": "2026-12-16T03:11:49.436Z"
     }
    }
   },
@@ -323,7 +323,7 @@
    "ok": true,
    "detail": {
     "done": true,
-    "ms": 36,
+    "ms": 38,
     "gated": 1,
     "dropsWhileGated": 0
    }
@@ -399,7 +399,7 @@
    "ok": true,
    "detail": {
     "done": true,
-    "ms": 39,
+    "ms": 40,
     "failed": {
      "drops": 0,
      "last": {
@@ -447,7 +447,7 @@
     "second": {
      "drops": 2,
      "frag": 2,
-     "key": "1797387826955",
+     "key": "1797390715227",
      "lists": 1,
      "claims": 2
     }
@@ -464,7 +464,7 @@
     "after": {
      "drops": 2,
      "frag": 2,
-     "key": "1797387827203",
+     "key": "1797390715469",
      "claims": 2
     }
    }
@@ -480,7 +480,7 @@
     "after": {
      "drops": 2,
      "frag": 2,
-     "key": "1797387827421",
+     "key": "1797390715685",
      "claims": 2
     }
    }
@@ -497,7 +497,7 @@
     "after": {
      "drops": 2,
      "frag": 2,
-     "key": "1797387887665",
+     "key": "1797390775937",
      "lists": 1,
      "claims": 2
     },
@@ -528,6 +528,159 @@
     "frag": 2,
     "claims": 3,
     "locksAvailable": false
+   }
+  },
+  {
+   "name": "N13 旧成功节流时间戳不阻挡新领取失败重试（失败清除节流 → 60s 定时器自动重试补领，总计 2 片/3 次 claim）",
+   "ok": true,
+   "detail": {
+    "first": {
+     "drops": 1,
+     "key": "1797390718182",
+     "claims": 1
+    },
+    "failedState": {
+     "drops": 1,
+     "key": null,
+     "last": {
+      "reason": "completion-derived",
+      "status": "RETRY_LATER",
+      "reconcile": {
+       "status": "OK",
+       "added": 0,
+       "unclaimed": 1,
+       "weekly": {
+        "eligible": false
+       }
+      },
+      "resume": {
+       "status": "RETRY_LATER",
+       "error": "SERVER"
+      },
+      "steps": [
+       "RETRY_LATER"
+      ]
+     },
+     "claims": 2,
+     "queued": 1
+    },
+    "recovered": {
+     "drops": 2,
+     "frag": 2,
+     "key": "1797390778439",
+     "last": {
+      "reason": "timer",
+      "status": "OK",
+      "reconcile": {
+       "status": "OK",
+       "added": 0,
+       "unclaimed": 1,
+       "weekly": {
+        "eligible": false
+       }
+      },
+      "resume": {
+       "status": "CLAIMED",
+       "recordId": "v6c-r5dev_e2e_frag_0001-complete-英语-d17"
+      },
+      "steps": [
+       "CLAIMED",
+       "EMPTY"
+      ]
+     },
+     "claims": 3,
+     "timeout": false
+    }
+   }
+  },
+  {
+   "name": "N14 12 次循环上限不误报 OK：13 条待领首轮仅领 12 且 status=CAPPED_PENDING、不写节流；重开页面第 2 轮领完第 13 条才 OK",
+   "ok": true,
+   "detail": {
+    "first": {
+     "claims": 12,
+     "settled": 12,
+     "key": null,
+     "last": {
+      "reason": "startup",
+      "status": "CAPPED_PENDING",
+      "reconcile": {
+       "status": "OK",
+       "added": 13,
+       "unclaimed": 13,
+       "weekly": {
+        "eligible": false
+       }
+      },
+      "resume": {
+       "status": "CLAIMED",
+       "recordId": "v6c-r5dev_e2e_frag_0001-complete-数学-d28"
+      },
+      "steps": [
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED",
+       "CLAIMED"
+      ]
+     },
+     "queued": 1
+    },
+    "second": {
+     "claims": 13,
+     "settled": 13,
+     "dropsTotal": 2,
+     "frag": 2,
+     "key": "1797390719103",
+     "last": {
+      "reason": "startup",
+      "status": "OK",
+      "reconcile": {
+       "status": "OK",
+       "added": 0,
+       "unclaimed": 0,
+       "weekly": {
+        "eligible": false
+       }
+      },
+      "resume": {
+       "status": "EMPTY"
+      },
+      "steps": [
+       "EMPTY"
+      ]
+     },
+     "queued": 0
+    }
+   }
+  },
+  {
+   "name": "N15 混合缓存旧模块（无 settlePending）fallback 不误报 OK：status=LEGACY_MODULE_FALLBACK、不写节流、0 掉落",
+   "ok": true,
+   "detail": {
+    "out": {
+     "last": {
+      "reason": "startup",
+      "status": "LEGACY_MODULE_FALLBACK",
+      "reconcile": {
+       "status": "LIST_FAILED",
+       "legacy": true
+      },
+      "resume": {
+       "status": "EMPTY",
+       "legacy": true
+      }
+     },
+     "key": null
+    },
+    "dropsTotal": 0
    }
   }
  ]
