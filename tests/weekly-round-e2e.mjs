@@ -16,7 +16,8 @@
  *  E10   旧键 12/13 已完成轮次不进入最佳成绩、不参与 12/20 上传
  *  E11–E13 历史桶合并、未知槽保护、同日期错题库不冒充正式卷（指令 7760575183）
  *  E14   反向占用：普通槽被同 examDate 错题库对象占据时不覆盖，新轮次写入日期限定槽
- *  E15   双占用：两槽均被非本合法轮次占据时绝不覆盖任一原对象
+ *  E15   双占用：两槽均被非本合法轮次占据时绝不覆盖任一原对象，新轮次落入额外稳定槽
+ *  E18   双占用持久化：答题→刷新恢复同 attempt→交卷持久化，旧槽全程不动（指令 7763224522）
  *  E16   合法重考：归档后原地替换同一合法轮次，其它身份槽位不动
  *  E17   手动同步入口正例（真实完整新卷）；E17-N 负例独立通道（遗留合法卷兼容、错题库/不足24题/重复题/空题过滤）
  */
@@ -89,7 +90,11 @@ async function openDay(today, seed, opts) {
   await ctx.addInitScript(({ today, seed, opts }) => {
     window.__V6_WEEKLY_TEST_TODAY__ = today;
     try { if (!localStorage.getItem('r5_device')) localStorage.setItem('r5_device', 'dev0123456789abcd'); } catch (e) {}
-    if (seed) { try { localStorage.setItem('growth-workbench-v6-adaptive-2', JSON.stringify(seed)); } catch (e) {} }
+    if (seed && (!opts.seedOnce || !sessionStorage.getItem('__e2e_seeded'))) {
+      try { localStorage.setItem('growth-workbench-v6-adaptive-2', JSON.stringify(seed)); sessionStorage.setItem('__e2e_seeded', '1'); } catch (e) {}
+    } else if (seed && !localStorage.getItem('growth-workbench-v6-adaptive-2')) {
+      try { localStorage.setItem('growth-workbench-v6-adaptive-2', JSON.stringify(seed)); } catch (e) {}
+    }
     if (opts.extraStorage) { try { Object.keys(opts.extraStorage).forEach(k => localStorage.setItem(k, opts.extraStorage[k])); } catch (e) {} }
     if (opts.cloudbaseStub) {
       window.cloudbase = { init: function () { return { auth: {
@@ -639,20 +644,104 @@ for (const [day, want] of [['2026-11-22', '11月22日 · 第 1 次正式周测']
   await page.waitForTimeout(300);
   const prog = await txt(page, '#weeklyProgress');
   chk('E15 内存新卷为 12月20日第 5 次正式周测', prog.startsWith('12月20日 · 第 5 次正式周测'), prog);
-  const before = await page.evaluate(() => {
+  const snap = () => page.evaluate(() => {
     const we = (JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}').weeklyExams) || {};
-    return { keys: Object.keys(we).sort(), wkId: we['2026-12-13'] && we['2026-12-13'].attemptId, dkId: we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId, dkAnswers: Object.keys((we['2026-12-13@2026-12-20'] || {}).answers || {}).length };
+    const overflow = Object.keys(we).filter(k => k.indexOf('2026-12-13@2026-12-20#') === 0);
+    return {
+      keys: Object.keys(we).sort(), overflow,
+      wkId: we['2026-12-13'] && we['2026-12-13'].attemptId, dkId: we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId,
+      dkAnswers: Object.keys((we['2026-12-13@2026-12-20'] || {}).answers || {}).length,
+      wkQuestions: (we['2026-12-13'] || {}).questions && we['2026-12-13'].questions[0].bank,
+      overflowAnswers: overflow.length ? Object.keys(we[overflow[0]].answers || {}).length : -1
+    };
   });
-  // 答一题触发 saveExam -> putRound，验证仍不覆盖任何原对象。
+  const before = await snap();
+  // 答一题触发 saveExam -> putRound，验证仍不覆盖任何原对象，新进度落入额外稳定槽。
   await page.evaluate(() => { const b = document.querySelector('#weeklyOptions .weekly-choice'); if (b) b.click(); });
   await page.waitForTimeout(250);
-  const after = await page.evaluate(() => {
-    const we = (JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}').weeklyExams) || {};
-    return { keys: Object.keys(we).sort(), wkId: we['2026-12-13'] && we['2026-12-13'].attemptId, dkId: we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId, dkAnswers: Object.keys((we['2026-12-13@2026-12-20'] || {}).answers || {}).length, wkQuestions: (we['2026-12-13'] || {}).questions && we['2026-12-13'].questions[0].bank };
-  });
-  chk('E15 启动后双槽原对象未被第三槽/覆盖污染', before.keys.join(',') === '2026-12-13,2026-12-13@2026-12-20' && before.wkId === 'dual-wk' && before.dkId === 'dual-dk' && before.dkAnswers === 1, JSON.stringify(before));
-  chk('E15 作答落盘后仍不覆盖任一原对象', after.keys.join(',') === '2026-12-13,2026-12-13@2026-12-20' && after.wkId === 'dual-wk' && after.dkId === 'dual-dk' && after.dkAnswers === 1 && after.wkQuestions === 'week3', JSON.stringify(after));
+  const after = await snap();
+  chk('E15 启动后双槽原对象未被覆盖，新轮次落入额外稳定槽（卷周@考试日#attempt）', before.keys.includes('2026-12-13') && before.keys.includes('2026-12-13@2026-12-20') && before.wkId === 'dual-wk' && before.dkId === 'dual-dk' && before.dkAnswers === 1 && before.overflow.length === 1 && before.overflow[0].indexOf('2026-12-13@2026-12-20#') === 0 && before.overflowAnswers === 0, JSON.stringify(before));
+  chk('E15 作答落盘后仍不覆盖任一原对象，进度写入额外稳定槽', after.wkId === 'dual-wk' && after.dkId === 'dual-dk' && after.dkAnswers === 1 && after.wkQuestions === 'week3' && after.overflow.length === 1 && after.overflow[0] === before.overflow[0] && after.overflowAnswers === 1, JSON.stringify(after));
   chk('E15 无脚本错误', errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+/* ---------------- E18 双占用持久化（指令 7763224522）：答题→刷新恢复同 attempt→交卷持久化，旧槽全程不动 ---------------- */
+{
+  const wrongWk = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'persist-wk', createdAt: '2026-12-20T01:00:00.000Z',
+    questions: bankQ('week3'), answers: {}, finishedAt: null
+  };
+  const wrongDk = {
+    week: '2026-12-13', examDate: '2026-12-20', attemptId: 'persist-dk', createdAt: '2026-12-20T01:05:00.000Z',
+    questions: bankQ('week2'), answers: { 0: { subject: 'cn', selected: 0, correct: true } }, finishedAt: null
+  };
+  const seed = { records: [], finished: {}, sessions: {}, started: null, weeklyExams: { '2026-12-13': wrongWk, '2026-12-13@2026-12-20': wrongDk } };
+  const { ctx, page, posts, errors } = await openDay('2026-12-20', seed, { seedOnce: true });
+  await goExam(page);
+  await page.evaluate(() => document.getElementById('weeklyStart').click());
+  await page.waitForTimeout(300);
+  // 答 2 题
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => { const b = document.querySelector('#weeklyOptions .weekly-choice'); if (b) b.click(); });
+    await page.waitForTimeout(150);
+    await page.evaluate(() => { const n = document.getElementById('weeklyNext'); if (n) n.click(); });
+    await page.waitForTimeout(150);
+  }
+  const mid = await page.evaluate(() => {
+    const we = (JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}').weeklyExams) || {};
+    const ok = Object.keys(we).filter(k => k.indexOf('2026-12-13@2026-12-20#') === 0);
+    const r = ok.length ? we[ok[0]] : null;
+    return { key: ok[0] || null, attemptId: r && r.attemptId, answers: r ? Object.keys(r.answers || {}).length : -1, wkId: we['2026-12-13'] && we['2026-12-13'].attemptId, dkId: we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId, dkAnswers: Object.keys((we['2026-12-13@2026-12-20'] || {}).answers || {}).length };
+  });
+  chk('E18 双占用下已答 2 题落入额外稳定槽且 attempt_id 非空', !!mid.key && mid.key === '2026-12-13@2026-12-20#' + mid.attemptId && mid.answers === 2, JSON.stringify(mid));
+  chk('E18 双占用旧槽原对象未被覆盖', mid.wkId === 'persist-wk' && mid.dkId === 'persist-dk' && mid.dkAnswers === 1, JSON.stringify(mid));
+  // 刷新页面（seedOnce：不再注入初始种子）
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(700);
+  await goExam(page);
+  const startText = await txt(page, '#weeklyStart');
+  chk('E18 刷新后入口显示「继续本周测评」', startText.includes('继续本周测评'), startText);
+  await page.evaluate(() => document.getElementById('weeklyStart').click());
+  await page.waitForTimeout(350);
+  const prog = await txt(page, '#weeklyProgress');
+  chk('E18 刷新后恢复到同一 attempt 的第 3 / 24 题', prog.startsWith('12月20日 · 第 5 次正式周测') && prog.includes('第 3 / 24 题'), prog);
+  const resumed = await page.evaluate(() => {
+    const we = (JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}').weeklyExams) || {};
+    const ok = Object.keys(we).filter(k => k.indexOf('2026-12-13@2026-12-20#') === 0);
+    const r = ok.length ? we[ok[0]] : null;
+    return { attemptId: r && r.attemptId, answers: r ? Object.keys(r.answers || {}).length : -1, key: ok[0] || null };
+  });
+  chk('E18 刷新后仍为同一 attempt 且保留 2 题作答', !!resumed.attemptId && resumed.attemptId === mid.attemptId && resumed.answers === 2 && resumed.key === mid.key, JSON.stringify(resumed));
+  // 继续答完剩余 22 题（全选正确，验证判分与交卷持久化）
+  const ans = await answerAll(page, (i, q) => {
+    const row = KEY_BY_Q.get(q);
+    return row ? row.answer : 0;
+  });
+  chk('E18 双占用下 24 题流程完成', ans.ok === true, JSON.stringify(ans));
+  await page.waitForTimeout(500);
+  const result = await txt(page, '#weeklyResult');
+  chk('E18 交卷后展示四科成绩报告', result.includes('本周四科测评报告') && result.includes('/ 24'), result.slice(0, 120));
+  const fin = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('growth-workbench-v6-adaptive-2') || '{}');
+    const we = s.weeklyExams || {};
+    const ok = Object.keys(we).filter(k => k.indexOf('2026-12-13@2026-12-20#') === 0);
+    const r = ok.length ? we[ok[0]] : null;
+    return { key: ok[0] || null, attemptId: r && r.attemptId, answers: r ? Object.keys(r.answers || {}).length : -1, finishedAt: r && r.finishedAt, hist: ((s.weeklyAttempts || {})['2026-12-20'] || []).map(a => a.attemptId), wkId: we['2026-12-13'] && we['2026-12-13'].attemptId, dkId: we['2026-12-13@2026-12-20'] && we['2026-12-13@2026-12-20'].attemptId };
+  });
+  const bestTxt = await txt(page, '#weeklyBestLine');
+  const bestTotal = Number((bestTxt.match(/(\d+) \/ 24/) || [])[1]);
+  chk('E18 交卷持久化到同一稳定槽（24 题作答 + finishedAt + 最佳成绩计入本次）', fin.attemptId === mid.attemptId && fin.key === mid.key && fin.answers === 24 && !!fin.finishedAt && bestTxt.includes('本周最佳') && bestTotal >= 22 && bestTotal <= 24, JSON.stringify(fin) + ' best=' + bestTxt);
+  chk('E18 交卷后旧槽原对象仍未被覆盖', fin.wkId === 'persist-wk' && fin.dkId === 'persist-dk', JSON.stringify(fin));
+  const ups = posts.filter(p => p.url.includes('/v1/child/weekly-assessment-upload'));
+  chk('E18 交卷上传仅 1 次且 attempt_id 与稳定槽一致', ups.length === 1 && JSON.parse(ups[0].body).attempt_id === mid.attemptId && JSON.parse(ups[0].body).exam_date === '2026-12-20' && JSON.parse(ups[0].body).paper_week === '2026-12-13', ups.map(u => u.body && JSON.parse(u.body).attempt_id).join(','));
+  // 再次刷新：成绩仍可读回
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(700);
+  await goExam(page);
+  const afterReload = await page.evaluate(() => ({ resultHidden: document.getElementById('weeklyResult').hidden, text: (document.getElementById('weeklyResult').textContent || '').slice(0, 80) }));
+  chk('E18 交卷后再次刷新仍显示成绩（持久化可读回）', afterReload.resultHidden === false && afterReload.text.includes('本周四科测评报告'), JSON.stringify(afterReload));
+  chk('E18 无脚本错误', errors.filter(e => !/Failed to fetch|NetworkError/i.test(e)).length === 0, errors.join('|'));
   await ctx.close();
 }
 

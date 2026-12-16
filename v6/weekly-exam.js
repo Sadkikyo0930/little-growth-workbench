@@ -296,6 +296,10 @@ function localRoundOf(paperWeek,examDate){
   }
   return strict;
  }
+ // 2026-12-16 指令 7763224522：双槽被占时新轮次落在额外稳定槽（卷周@考试日#attempt_id），
+ // 刷新后按卷周+考试日+题目身份读回，续做同一 attempt（旧槽一律不动）。
+ const overflowStrict=overflowRoundSlots(paperWeek,examDate).filter(x=>roundBelongsTo(x.round,paperWeek,examDate));
+ if(overflowStrict.length)return pickOverflowRound(overflowStrict);
  const reviewKey=slots.find(k=>s[k]&&reviewRoundCompatible(s[k],examDate));
  if(reviewKey){
   const review=s[reviewKey];
@@ -305,6 +309,8 @@ function localRoundOf(paperWeek,examDate){
   }
   return review;
  }
+ const overflowReview=overflowRoundSlots(paperWeek,examDate).filter(x=>reviewRoundCompatible(x.round,examDate));
+ if(overflowReview.length)return pickOverflowRound(overflowReview);
  return null;
 }
 /* 2026-12-16 指令 7761876330：槽位写入保护（保留原对象，绝不覆盖非本合法轮次）。
@@ -312,7 +318,30 @@ function localRoundOf(paperWeek,examDate){
    · 普通槽为空 → 用普通槽；
    · 普通槽或日期限定槽已存同一合法轮次（roundBelongsTo 通过）→ 合法重考可归档后原地替换该槽；
    · 普通槽被其它考试/错题库对象/未知身份旧对象占用 → 改用日期限定槽（仅当其空或同一合法轮次）；
-   · 两个槽都被非本合法轮次占用 → 返回 null，不覆盖任何原对象（本轮仅在内存继续）。 */
+   · 两个槽都被非本合法轮次占用 → 2026-12-16 指令 7763224522：改用额外稳定槽
+     '卷周@考试日#attempt_id'（仅当为空或同一 attempt），保留两个旧槽原对象，进度不丢。 */
+function overflowRoundKey(paperWeek,examDate,attemptId){
+ const aid=String(attemptId||'');
+ return aid?roundSlotKey(paperWeek,examDate)+'#'+aid:null;
+}
+function overflowRoundSlots(paperWeek,examDate){
+ const s=store(),prefix=roundSlotKey(paperWeek,examDate)+'#',out=[];
+ Object.keys(s).forEach(k=>{
+  if(k.indexOf(prefix)!==0)return;
+  const r=s[k];
+  if(r&&typeof r==='object')out.push({key:k,round:r});
+ });
+ return out;
+}
+function pickOverflowRound(list){
+ const unfinished=list.filter(x=>!x.round.finishedAt);
+ if(unfinished.length){
+  unfinished.sort((a,b)=>(Date.parse(b.round.createdAt||'')||0)-(Date.parse(a.round.createdAt||'')||0));
+  return unfinished[0].round;
+ }
+ const finished=list.slice().sort((a,b)=>(Date.parse(b.round.finishedAt||b.round.createdAt||'')||0)-(Date.parse(a.round.finishedAt||a.round.createdAt||'')||0));
+ return finished.length?finished[0].round:null;
+}
 function roundSlotOf(exam){
  if(!exam||!exam.week)return null;
  const s=store(),wk=exam.week,ed=String(exam.examDate||'');
@@ -325,6 +354,12 @@ function roundSlotOf(exam){
  if(isLegit(s[wk]))return wk;
  if(!s[wk])return wk;
  if(!s[dk])return dk;
+ const ok=overflowRoundKey(wk,ed,exam.attemptId);
+ if(ok){
+  if(s[ok]===exam)return ok;
+  if(!s[ok])return ok;
+  if(s[ok]&&s[ok].attemptId===exam.attemptId&&isLegit(s[ok]))return ok;
+ }
  return null;
 }
 function putRound(exam){const k=roundSlotOf(exam);if(k)store()[k]=exam}
