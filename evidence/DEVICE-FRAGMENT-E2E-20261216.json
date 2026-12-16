@@ -1,0 +1,534 @@
+{
+ "generated_at": "2026-12-16T02:23:49.853Z",
+ "node": "v22.23.4",
+ "platform": "win32",
+ "arch": "x64",
+ "playwright": "1.49.0",
+ "v6_dir_default": true,
+ "tested_commit": "475c922f1b8656533831f15a16166aa91226aa0e",
+ "total": 23,
+ "pass": 23,
+ "results": [
+  {
+   "name": "E1 设备通道已调用 /complete-course（每科一次，共 2 科）",
+   "ok": true,
+   "detail": {
+    "calls": 2
+   }
+  },
+  {
+   "name": "E2 完成态按服务端格式落库（v6c-<device>-complete-<subject>-d17）",
+   "ok": true,
+   "detail": [
+    "英语/d17",
+    "数学/d17"
+   ]
+  },
+  {
+   "name": "E3 60% 判定成立并发放（seed=12 < 60 → drop；两科两片，每日上限 2）",
+   "ok": true,
+   "detail": {
+    "fragments": {
+     "frag_common": 2
+    },
+    "dropsTotal": 2,
+    "outcomes": [
+     {
+      "outcome": "drop",
+      "normal": 1,
+      "rare": 0
+     },
+     {
+      "outcome": "drop",
+      "normal": 1,
+      "rare": 0
+     }
+    ],
+    "rounds": [
+     "EMPTY"
+    ]
+   }
+  },
+  {
+   "name": "E4 余额/车库读回真实一致（客户端读到的是服务端余额，不是本地副本）",
+   "ok": true,
+   "detail": {
+    "client": {
+     "frag_common": 2
+    },
+    "revision": 3
+   }
+  },
+  {
+   "name": "E5 领取全程只走设备令牌（没有任何家长会话调用）",
+   "ok": true,
+   "detail": [
+    "/r5/v1/child/entry",
+    "/r5/v1/racing/fragment/weekly-claim",
+    "/r5/v1/racing/fragment/pending-list",
+    "/r5/v1/child/round-upload",
+    "/r5/v1/child/complete-course",
+    "/r5/v1/child/complete-course",
+    "/r5/v1/child/entry",
+    "/r5/v1/racing/fragment/pending-list",
+    "/r5/v1/racing/fragment/claim",
+    "/r5/v1/racing/save/get",
+    "/r5/v1/racing/fragment/claim",
+    "/r5/v1/racing/save/get",
+    "/r5/v1/racing/save/get"
+   ]
+  },
+  {
+   "name": "E6 重复提交不重复奖励（余额与掉落条数都不变）",
+   "ok": true,
+   "detail": {
+    "first": {
+     "frag": 2,
+     "drops": 2
+    },
+    "second": {
+     "frag": 2,
+     "drops": 2
+    },
+    "status": {
+     "state": "device_day_synced",
+     "build": "2026-11-27.rc8-cross-midnight-backfill-v1",
+     "at": "2026-12-16T02:23:41.092Z",
+     "auth_required": true,
+     "upload_blocked_by_auth": false,
+     "upload_via_device": {
+      "day": 17,
+      "channel": "round-v2",
+      "rounds": 2,
+      "skipped_not_higher": 0,
+      "backfill_candidates": 0,
+      "backfill_rounds": 0,
+      "backfill_skipped_not_higher": 0,
+      "backfill_uploaded": 0,
+      "uploaded": 2,
+      "verified": [
+       {
+        "ok": true,
+        "attempt_id": "e2e-en-17",
+        "subject": "英语",
+        "day": 17,
+        "correct": 6,
+        "total": 6,
+        "attempt_date": "2026-12-16"
+       },
+       {
+        "ok": true,
+        "attempt_id": "e2e-ma-17",
+        "subject": "数学",
+        "day": 17,
+        "correct": 15,
+        "total": 15,
+        "attempt_date": "2026-12-16"
+       }
+      ],
+      "rejected": [],
+      "errors": [],
+      "after": {
+       "ok": true,
+       "source": "device",
+       "authoritative_day": 17,
+       "plan_day": 17,
+       "today": 17,
+       "published": true,
+       "advanced": false,
+       "study_passed": false,
+       "allowed": true,
+       "reason": null,
+       "subjects": [
+        "数学",
+        "英语"
+       ],
+       "modules": [
+        {
+         "subject": "数学"
+        },
+        {
+         "subject": "英语"
+        }
+       ],
+       "remaining_seconds": 1800,
+       "fetched_at": "2026-12-16T02:23:41.092Z",
+       "raw": {
+        "allowed": true,
+        "study_day": 17,
+        "authoritative_day": 17,
+        "schedule_published": true,
+        "study_passed": false,
+        "remaining_seconds": 1800,
+        "modules": [
+         {
+          "subject": "数学"
+         },
+         {
+          "subject": "英语"
+         }
+        ],
+        "devices": [
+         "r5dev_e2e_frag_0001"
+        ],
+        "family_id": "little-growth-family-001"
+       }
+      },
+      "after_error": null,
+      "completions": {
+       "planned": 2,
+       "queued": 2,
+       "derived": 0,
+       "already": 2,
+       "remaining": 0,
+       "persisted": true,
+       "failed": [],
+       "record_ids": 2,
+       "spooled": 0,
+       "reward": {
+        "status": "QUEUED",
+        "reason": "completion-derived"
+       },
+       "reward_async": true
+      }
+     },
+     "upload_via_device_error": null,
+     "cloud_settled_by_server": true,
+     "local_day": 17,
+     "cloud_day": 17,
+     "authoritative_day": 17,
+     "cloud_subjects": [
+      "数学",
+      "英语"
+     ],
+     "schedule_published": true,
+     "cached_authoritative_day": null,
+     "cached_cloud_day": null,
+     "cached_study_passed": null,
+     "study_passed": false,
+     "racing_allowed": true,
+     "subjects": [
+      "数学（无成绩） ✗",
+      "英语（无成绩） ✗"
+     ],
+     "reason": null,
+     "remaining_seconds": 1800,
+     "followed_cloud_day": null,
+     "day_source": "device",
+     "day_fetched_at": "2026-12-16T02:23:41.092Z",
+     "cache_checked_at": null,
+     "device_day_error": null,
+     "cache_stale": false,
+     "cloud_verified": false,
+     "cloud_verified_reason": "DEVICE_READ_ONLY",
+     "message": "已按本机设备身份核对：云端现在是第 17 日（数学＋英语），首页与课程已对齐。今天有 2 轮成绩已由这台设备直接送到云端。云端每日结算由服务器独立完成。",
+     "pending": null,
+     "pending_known": false,
+     "checked_at": "2026-12-16T02:23:41.092Z"
+    }
+   }
+  },
+  {
+   "name": "E7 往日整轮可以补传成绩，但不派生完成态、不发碎片",
+   "ok": true,
+   "detail": {
+    "fragments": {
+     "frag_common": 0
+    },
+    "completes": 0,
+    "calls": [
+     "/r5/v1/child/entry",
+     "/r5/v1/racing/fragment/weekly-claim",
+     "/r5/v1/racing/fragment/pending-list",
+     "/r5/v1/child/round-upload",
+     "/r5/v1/child/round-upload",
+     "/r5/v1/child/round-upload",
+     "/r5/v1/child/entry"
+    ]
+   }
+  },
+  {
+   "name": "E8 未命中不发放、第 5 次触发保底（服务端口径，客户端不参与）",
+   "ok": true,
+   "detail": [
+    {
+     "outcome": "none",
+     "granted": 0
+    },
+    {
+     "outcome": "none",
+     "granted": 0
+    },
+    {
+     "outcome": "none",
+     "granted": 0
+    },
+    {
+     "outcome": "none",
+     "granted": 0
+    },
+    {
+     "outcome": "pity",
+     "granted": 1
+    }
+   ]
+  },
+  {
+   "name": "E9 每日上限 2 片：同一天第 3 条为 capped 且不发",
+   "ok": true,
+   "detail": [
+    "drop",
+    "drop",
+    "capped"
+   ]
+  },
+  {
+   "name": "E10 打开页面即对账并补领（未调用 runNow，余额 0 → 2）",
+   "ok": true,
+   "detail": {
+    "frag": 2,
+    "lists": 1,
+    "claims": 2
+   }
+  },
+  {
+   "name": "E11 重开页面不重复发奖（余额 2 / 掉落 2 / claim 次数不增，只多一次只读对账）",
+   "ok": true,
+   "detail": {
+    "frag": 2,
+    "lists": 2,
+    "claims": 2,
+    "drops": 2,
+    "calls": [
+     "/r5/v1/racing/fragment/weekly-claim",
+     "/r5/v1/racing/fragment/pending-list",
+     "/r5/v1/racing/fragment/claim",
+     "/r5/v1/racing/save/get",
+     "/r5/v1/racing/fragment/claim",
+     "/r5/v1/racing/save/get",
+     "/r5/v1/racing/save/get",
+     "/r5/v1/child/entry",
+     "/r5/v1/racing/fragment/weekly-claim",
+     "/r5/v1/child/round-upload",
+     "/r5/v1/child/complete-course",
+     "/r5/v1/child/complete-course",
+     "/r5/v1/child/entry",
+     "/r5/v1/racing/fragment/pending-list",
+     "/r5/v1/racing/save/get"
+    ]
+   }
+  },
+  {
+   "name": "N1 结算被门控住时，交卷 runNow() 依然返回（结算不在交卷路径上）",
+   "ok": true,
+   "detail": {
+    "done": true,
+    "ms": 36,
+    "gated": 1,
+    "dropsWhileGated": 0
+   }
+  },
+  {
+   "name": "N2 门控期间确实还没结算（0 片），放行后服务端照常发放 2 片",
+   "ok": true,
+   "detail": {
+    "drops": 2,
+    "frag": 2,
+    "claims": 2,
+    "last": {
+     "reason": "completion-derived",
+     "status": "OK",
+     "reconcile": {
+      "status": "OK",
+      "added": 0,
+      "unclaimed": 0,
+      "weekly": {
+       "eligible": false
+      }
+     },
+     "resume": {
+      "status": "EMPTY"
+     },
+     "steps": [
+      "EMPTY"
+     ]
+    },
+    "runs": 2
+   }
+  },
+  {
+   "name": "N3 放行后结算真实完成且只走设备令牌（lastSettlement 有结果、claim 恰好 2 次）",
+   "ok": true,
+   "detail": {
+    "last": {
+     "reason": "completion-derived",
+     "status": "OK",
+     "reconcile": {
+      "status": "OK",
+      "added": 0,
+      "unclaimed": 0,
+      "weekly": {
+       "eligible": false
+      }
+     },
+     "resume": {
+      "status": "EMPTY"
+     },
+     "steps": [
+      "EMPTY"
+     ]
+    },
+    "claims": 2,
+    "runs": 2
+   }
+  },
+  {
+   "name": "N4 两个并发结算触发均被计数（settlementRuns +2、pending-list +2），串行执行（最大并发=1）、不重复发奖",
+   "ok": true,
+   "detail": {
+    "runsDelta": 2,
+    "listsDelta": 2,
+    "maxInFlight": 1,
+    "lists": 3,
+    "drops": 2,
+    "frag": 2
+   }
+  },
+  {
+   "name": "N5 领取 500 时交卷仍成功返回（不抛错、不阻塞），失败被记进 lastSettlement",
+   "ok": true,
+   "detail": {
+    "done": true,
+    "ms": 39,
+    "failed": {
+     "drops": 0,
+     "last": {
+      "reason": "completion-derived",
+      "status": "RETRY_LATER",
+      "reconcile": {
+       "status": "OK",
+       "added": 0,
+       "unclaimed": 2,
+       "weekly": {
+        "eligible": false
+       }
+      },
+      "resume": {
+       "status": "RETRY_LATER",
+       "error": "SERVER"
+      },
+      "steps": [
+       "RETRY_LATER"
+      ]
+     },
+     "queued": 2
+    }
+   }
+  },
+  {
+   "name": "N6 失败记录留在队列里，下一轮补领成功且不重复发奖（余额 2 / 掉落 2）",
+   "ok": true,
+   "detail": {
+    "drops": 2,
+    "frag": 2,
+    "claims": 2
+   }
+  },
+  {
+   "name": "N7 启动对账失败不写节流时间（key=null、0 片）；重开页面自动恢复补领 2 片（未手动调用结算函数）",
+   "ok": true,
+   "detail": {
+    "first": {
+     "drops": 0,
+     "frag": 0,
+     "key": null,
+     "lists": 0
+    },
+    "second": {
+     "drops": 2,
+     "frag": 2,
+     "key": "1797387826955",
+     "lists": 1,
+     "claims": 2
+    }
+   }
+  },
+  {
+   "name": "N8 启动失败后联网事件（online）自动恢复补领 2 片，成功后写入节流时间",
+   "ok": true,
+   "detail": {
+    "before": {
+     "drops": 0,
+     "key": null
+    },
+    "after": {
+     "drops": 2,
+     "frag": 2,
+     "key": "1797387827203",
+     "claims": 2
+    }
+   }
+  },
+  {
+   "name": "N9 启动失败后回到前台（visibilitychange）自动恢复补领 2 片，成功后写入节流时间",
+   "ok": true,
+   "detail": {
+    "before": {
+     "drops": 0,
+     "key": null
+    },
+    "after": {
+     "drops": 2,
+     "frag": 2,
+     "key": "1797387827421",
+     "claims": 2
+    }
+   }
+  },
+  {
+   "name": "N10 启动失败后真实 60 秒定时器自动恢复补领 2 片（未手动调用任何结算函数）",
+   "ok": true,
+   "detail": {
+    "before": {
+     "drops": 0,
+     "key": null,
+     "lists": 0
+    },
+    "after": {
+     "drops": 2,
+     "frag": 2,
+     "key": "1797387887665",
+     "lists": 1,
+     "claims": 2
+    },
+    "pendingAttempts": 2
+   }
+  },
+  {
+   "name": "N11 双页面并发（Web Locks）：两页各触发一次结算、pending-list 跨页最大并发=1、不重复发奖",
+   "ok": true,
+   "detail": {
+    "runsDelta1": 1,
+    "runsDelta2": 1,
+    "lists": 2,
+    "maxInFlight": 1,
+    "drops": 2,
+    "frag": 2,
+    "claims": 2,
+    "locksAvailable": true
+   }
+  },
+  {
+   "name": "N12 双页面并发（无 Web Locks）：两页确实并发（pending-list 并发>=2），服务端幂等兜底不重复发奖（2 片/2 掉落）",
+   "ok": true,
+   "detail": {
+    "lists": 2,
+    "maxInFlight": 2,
+    "drops": 2,
+    "frag": 2,
+    "claims": 3,
+    "locksAvailable": false
+   }
+  }
+ ]
+}
