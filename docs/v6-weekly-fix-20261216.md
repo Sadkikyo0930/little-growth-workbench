@@ -129,3 +129,18 @@
 - 真实 Chromium e2e：`node tests/weekly-round-e2e.mjs` → **119/119 ALL_OK**（隔离静态站 + mock RDB/网关，无生产请求）。
 - A/B 基线（父提交 `6f663a58`）：单测 21/27（6 项新/改契约失败）；e2e 112/119（失败恰为 E9-N 两项、E14 两项、E15 两项、E17-N 一项）。
 - SQL 未变，PG 隔离证据沿用 `evidence/WEEKLY-PG-20261216.json`（33/33），未重跑。
+
+## 6. 2026-12-16 指令 7763224522（双占用持久化收尾，候选 `04677c67`）
+
+- 问题（主管复审）：`roundSlotOf` 双槽均被非本合法对象占用时返回 `null`，`saveExam` 继续但未落盘，孩子做到一半刷新即丢进度；E15 只证明不覆盖未验证持久化。
+- 修复（仅 `v6/weekly-exam.js` + 版本号 + 回归用例，SQL 字节未变）：
+  - 新增额外稳定槽 `卷周@考试日#attempt_id`：普通槽与日期限定槽均被非本合法轮次占用时使用（仅空或同一 attempt 才复用），两个旧槽原对象一律保留；
+  - `localRoundOf` 按卷周 + 考试日 + 题目身份读回额外稳定槽（正式卷严格身份优先于复习卷；多轮时优先未完成，其次最近完成）；
+  - `sw.js` 版本 `20261216-v6-weekly-slot3-1220`，`index.html` 查询版本化 `weekly-exam.js?v=20261216-weekly-slot3`；
+  - 测试：E15 更新为旧槽保留 + 新轮次落入稳定槽；新增 E18「双占用下答 2 题→刷新恢复同一 attempt 第 3/24 题→答完交卷持久化→上传 attempt_id 与稳定槽一致→再刷新可见成绩」。
+- 实测：
+  - 单测 `node --test tests/weekly-round-map.test.mjs tests/weekly-dec-paper.test.mjs` → **35/35**；
+  - 真实 Chromium 隔离 e2e `node tests/weekly-round-e2e.mjs` → **131/131 ALL_OK**；
+  - A/B 基线 `45870c7` 同套用例 → **122/131 FAILED**（失败恰为 E15×2、E18×7）；证据 `evidence/WEEKLY-SLOT3-20261216.json`。
+- 发布前课程进度只读确认（2026-12-16 16:08 北京）：`authoritative_day=20`（prev 19，last_advanced_on 12-16，周三）；12-15 完成科学/数学 d19；预计 12-20 周日为 d24（<30）正常周测日，第 5 次正式周测（卷周 2026-12-13 新卷）适用；12/13 不补卷。
+- 限制：未合并/未部署/未写生产；真实三设备 null；SQL 不改字节故不重跑 PG（沿用 33/33）。

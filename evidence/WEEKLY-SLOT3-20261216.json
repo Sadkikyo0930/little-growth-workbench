@@ -1,0 +1,45 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_id": "7763224522",
+  "item": "weekly-slot3-overflow-persistence",
+  "generated_at_utc": "2026-12-16T08:17:00Z",
+  "repo": "Sadkikyo0930/little-growth-workbench",
+  "branch": "work/ago-real002-20261216-weekly-fix",
+  "base_commit": "45870c7c7729a4d38f2b2532768ff5526c474f08",
+  "candidate_commit": "04677c67cc2efaa99c4e51c64355a22d2e07e46b",
+  "main_commit_untouched": "fc45cb2f5a8325059c28102877c59e7e2a78dacf",
+  "merged": false,
+  "deployed": false,
+  "production_writes": 0,
+  "changes": [
+    "v6/weekly-exam.js: overflowRoundKey/overflowRoundSlots/pickOverflowRound；roundSlotOf 双槽被非合法对象占用时写入额外稳定槽 '卷周@考试日#attempt_id'（不覆盖旧槽）；localRoundOf 读回额外稳定槽（正式卷严格身份优先、复习卷次之）",
+    "v6/sw.js: VERSION 20261216-v6-weekly-slot3-1220",
+    "v6/index.html: weekly-exam.js?v=20261216-weekly-slot3",
+    "tests/weekly-round-e2e.mjs: 更新 E15 断言为保留旧槽+落入稳定槽；新增 E18 双占用下答题→刷新恢复同 attempt→交卷持久化/上传一致/再刷新可见"
+  ],
+  "sql_unchanged": true,
+  "pg_not_rerun_reason": "候选/回滚 SQL 与父提交逐字节相同，按指令无需重跑 PG；沿用 evidence/WEEKLY-PG-20261216.json 33/33",
+  "tests": {
+    "unit_node_test": { "command": "node --test tests/weekly-round-map.test.mjs tests/weekly-dec-paper.test.mjs", "pass": 35, "total": 35 },
+    "chromium_e2e_candidate": { "command": "node tests/weekly-round-e2e.mjs", "pass": 131, "total": 131, "result": "ALL_OK" },
+    "chromium_e2e_baseline_45870c7": { "command": "node tests/weekly-round-e2e.mjs (detached worktree at 45870c7, new test file)", "pass": 122, "total": 131, "failed": 9, "failed_ids": ["E15 x2", "E18 x7"], "result": "FAILED" }
+  },
+  "real_course_progress_readonly": {
+    "checked_at_shanghai": "2026-12-16 16:08:22",
+    "weekday": "Wed",
+    "family_id": "little-growth-family-001",
+    "authoritative_day": 20,
+    "previous_day": 19,
+    "last_advanced_on": "2026-12-16",
+    "recent_course_complete": [
+      { "subject": "科学", "learning_day": 19, "created_at": "2026-12-15 15:00:18+08" },
+      { "subject": "数学", "learning_day": 19, "created_at": "2026-12-15 14:55:26+08" }
+    ],
+    "release_implication": "2026-12-20（周日）预计为第 24 学习日（<30），不是月底测评；第 5 次正式周测（12/20，卷周 2026-12-13，新卷 week4）在发布后可用；12/13（卷周 12/06）不补卷"
+  },
+  "limitations": [
+    "真实三设备/家长真机验收 null",
+    "未合并 main、未部署 Pages、未执行生产 SQL、未写生产历史",
+    "最终游戏使用版本：无（全部为隔离研发候选与测试/证据，未上线）"
+  ]
+}
