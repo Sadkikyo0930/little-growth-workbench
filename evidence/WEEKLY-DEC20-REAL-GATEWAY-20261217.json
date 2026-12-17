@@ -1,0 +1,532 @@
+{
+  "generated_at": "2026-12-17T01:19:40.729Z",
+  "instruction": "7790977464",
+  "scope": "12/27 weekly exam gap: real front-end request -> real prod gateway 1.9.3 -> real SQL grading/storage (PGlite isolated)",
+  "exam_date": "2026-12-27",
+  "paper_week": "2026-12-20",
+  "candidate_sql": "db/candidates/20261216_r5_weekly_dec20_paper_20261220.sql",
+  "rollback_sql": "db/candidates/20261216_r5_weekly_dec20_paper_20261220_rollback.sql",
+  "candidate_sql_sha256": "160d447a4a38f7b4d1c9ea934634899f97a4e3c428580472853b7d2fdbca73b1",
+  "gateway_fixture": "db/isolated/weekly_fixtures/r5-gateway-1.9.3-weekly-tzfix-prod.index.cjs",
+  "gateway_fixture_sha256": "2e758967bdbe2b478e756c6130c26e4c79de84affb618616c3d67805fd7c6398",
+  "chain": "Chromium(390x844) -> local static(v6/) -> local HTTP bridge -> prod gateway exports.main (unmodified 1.9.3, setSqlDriver) -> PGlite (production function snapshots + candidate SQL)",
+  "isolation_notes": [
+    "zero production connections, zero production writes; any non-local browser request was aborted by Playwright route before sending and is listed in blocked_external_urls",
+    "pg_catalog.clock_timestamp() overridden only inside isolated PGlite DB to 2026-12-27 Asia/Shanghai",
+    "gateway Date.now temporarily set to 2026-12-27 only during gateway.main invocation so /v1/child/entry uses Sunday weekly gate branch; gateway source untouched",
+    "r5_gate_status_core is a minimal stub for non-weekly fields; r5_weekly_gate_status / upload / status / answer key are production snapshots",
+    "isolated families fam-wk-iso-A/B/C and devices never used in production"
+  ],
+  "blocked_external_urls": [
+    "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry",
+    "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+    "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/weekly-claim",
+    "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+    "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list",
+    "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+  ],
+  "gw_calls": [
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/entry",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/entry",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/entry",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/entry",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/child/weekly-assessment-upload",
+      "status": 200
+    }
+  ],
+  "totals": {
+    "checks": 37,
+    "passed": 37,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "label": "P1 隔离库基线=当前生产 4 卷（无 2026-12-20 键），函数定义快照可读",
+      "pass": true,
+      "detail": {
+        "keysBase": [
+          "2026-11-15",
+          "2026-11-22",
+          "2026-11-29",
+          "2026-12-13"
+        ]
+      }
+    },
+    {
+      "label": "G0 网关夹具 = 生产 1.9.3-weekly-tzfix-prod 基线（SHA-256 2e758967…）",
+      "pass": true,
+      "detail": "2e758967bdbe2b478e756c6130c26e4c79de84affb618616c3d67805fd7c6398"
+    },
+    {
+      "label": "P2 未应用新卷 SQL：新卷合法上传被真实网关/真实 SQL 以 R5_WEEKLY_UNKNOWN_PAPER 拒绝（先服务端后前端）",
+      "pass": true,
+      "detail": {
+        "error": "R5_WEEKLY_UNKNOWN_PAPER"
+      }
+    },
+    {
+      "label": "P3 拒绝后零记录写入",
+      "pass": true,
+      "detail": {
+        "total": 0,
+        "weekly": 0,
+        "answers": 0
+      }
+    },
+    {
+      "label": "P4 应用候选 SQL 后可信题库=5 卷（新增 2026-12-20）",
+      "pass": true,
+      "detail": [
+        "2026-11-15",
+        "2026-11-22",
+        "2026-11-29",
+        "2026-12-13",
+        "2026-12-20"
+      ]
+    },
+    {
+      "label": "P5 服务端 2026-12-20 卷 24 题（题干/选项顺序/答案）与前端 WEEK5_QUESTIONS 逐字一致",
+      "pass": true,
+      "detail": {
+        "cn": 6
+      }
+    },
+    {
+      "label": "C1 周日未测评：/v1/child/entry 走周测闸门（weekly_gate=true），不放行 WEEKLY_ASSESSMENT_NOT_STARTED",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "WEEKLY_ASSESSMENT_NOT_STARTED",
+        "wg": true,
+        "state": "NOT_STARTED"
+      }
+    },
+    {
+      "label": "A1 真实前端进入 12/27 周测页",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "label": "A2 入口文案含 12月27日 与 第 6 次",
+      "pass": true,
+      "detail": "12月27日 · 第 6 次正式周测：四科各6题，共24题。"
+    },
+    {
+      "label": "A3 顶部 = 12月27日 · 第 6 次正式周测 · 第 1 / 24 题",
+      "pass": true,
+      "detail": "12月27日 · 第 6 次正式周测 · 第 1 / 24 题 · 本周正式测评"
+    },
+    {
+      "label": "A4 真实前端逐题作答 24 题（每道题干均命中服务端可信题库 KEY5）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "answered": 24
+      }
+    },
+    {
+      "label": "A5 结果页 24 / 24（100分）且四科均 6 / 6 · 100%",
+      "pass": true,
+      "detail": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：24 / 24（100分）第 1 次挑战 · 交卷时间：2026/12/17 09:19:28云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 09:19:28↻ 重新同步成绩（可安全重试）本周最佳（四科分别取最佳）：24 / 24 · 语文 6/6 · 数学 6/6 ·"
+    },
+    {
+      "label": "A6 真实上传请求经本地网关卡完成同步：meta SYNCED / examDate=2026-12-27 / attemptId 非空",
+      "pass": true,
+      "detail": {
+        "st": "SYNCED",
+        "d": "2026-12-27",
+        "id": "c1c4fe04-6",
+        "dup": false
+      }
+    },
+    {
+      "label": "A7 成绩读回（前端）：结果页同步状态显示「云端已确认本周测评通过」",
+      "pass": true,
+      "detail": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 09:19:28"
+    },
+    {
+      "label": "A8 成绩读回（DB）：服务端判分落库 24/24、passed=true、accuracy=100、graded_by=server、四科各 6/6",
+      "pass": true,
+      "detail": {
+        "c": 24,
+        "t": 24,
+        "acc": 100,
+        "s": [
+          6,
+          6,
+          6,
+          6
+        ]
+      }
+    },
+    {
+      "label": "A9 存储落库：1 条 weekly-assessment + 24 条 weekly-assessment-answer（逐题服务端重判 correct=true）",
+      "pass": true,
+      "detail": {
+        "total": 25,
+        "weekly": 1,
+        "answers": 24
+      }
+    },
+    {
+      "label": "A10 成绩读回（网关状态接口）：state=PASSED、round_count=1、24/24、四科 6/6、overall_accuracy_pct=100",
+      "pass": true,
+      "detail": {
+        "state": "PASSED",
+        "rc": 1,
+        "c": 24,
+        "t": 24
+      }
+    },
+    {
+      "label": "A11 刷新页面后成绩读回：入口为「查看本周成绩」、结果仍 24 / 24（100分）、云端状态仍通过",
+      "pass": true,
+      "detail": {
+        "st": "查看本周成绩",
+        "res": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：24 ",
+        "sync": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 09:19:28"
+      }
+    },
+    {
+      "label": "B1 重复提交保护（前端重新同步）：同 attempt_id 重放返回 duplicate=true，无新增记录、round_count 仍 1",
+      "pass": true,
+      "detail": {
+        "clicked": true,
+        "metaDup": true,
+        "before": {
+          "total": 25,
+          "weekly": 1,
+          "answers": 24
+        },
+        "after": {
+          "total": 25,
+          "weekly": 1,
+          "answers": 24
+        },
+        "rc": 1
+      }
+    },
+    {
+      "label": "B2 重复提交保护（网关重放同 attempt/同内容）：ok=true、duplicate=true、graded_by=server、状态仍 PASSED、记录数不变",
+      "pass": true,
+      "detail": {
+        "dup": true,
+        "rc": 1
+      }
+    },
+    {
+      "label": "B3 重复提交保护（同 attempt_id 内容冲突）：网关/数据库拒绝（R5_WEEKLY_ATTEMPT_CONFLICT），无任何改写",
+      "pass": true,
+      "detail": {
+        "error": "R5_WEEKLY_ATTEMPT_CONFLICT"
+      }
+    },
+    {
+      "label": "C2 达标（四科全过）赛车入口：allowed=true、reason=WEEKLY_ASSESSMENT_PASSED、study_passed/all_pass=true、4 科模块 completed=true",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "reason": "WEEKLY_ASSESSMENT_PASSED",
+        "modules": [
+          "语文:true",
+          "数学:true",
+          "英语:true",
+          "科学:true"
+        ]
+      }
+    },
+    {
+      "label": "A12 无页面脚本错误；非本地请求全部被 Playwright 路由 abort 拦截（未真实发出）",
+      "pass": true,
+      "detail": {
+        "errors": "",
+        "blocked_external_count": 12,
+        "blocked_external": [
+          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry",
+          "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/weekly-claim",
+          "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list",
+          "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+        ],
+        "consoleErr": [
+          "Failed to load resource: net::ERR_FAILED",
+          "Failed to load resource: net::ERR_FAILED",
+          "Failed to load resource: net::ERR_FAILED"
+        ]
+      }
+    },
+    {
+      "label": "D1 未达标卷真实前端作答：语文错 2 题（4/6），其余全对",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "answered": 24
+      }
+    },
+    {
+      "label": "D2 结果页 22 / 24（92分），语文 4 / 6 · 67%，其余三科 6 / 6 · 100%",
+      "pass": true,
+      "detail": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：22 / 24（92分）第 1 次挑战 · 交卷时间：2026/12/17 09:19:36云端已记录：有学科未达到每科 80% · 最近同步：2026/12/17 09:19:36↻ 重新同步成绩（可安全重试）本周最佳（四科分别取最佳）：22 / 24 · 语文 4/6 · 数学 6/6 · 英语 6/6 · 科学 6/6"
+    },
+    {
+      "label": "D3 未达标成绩读回（前端）：同步状态显示「有学科未达到每科 80%」",
+      "pass": true,
+      "detail": "云端已记录：有学科未达到每科 80% · 最近同步：2026/12/17 09:19:36"
+    },
+    {
+      "label": "D4 未达标成绩读回（DB）：服务端判 22/24（语文 4/6 + 其余三科 6/6）、passed=false、语文 4/6=66.7% 不通过、其余三科通过",
+      "pass": true,
+      "detail": {
+        "c": 22,
+        "pass": false,
+        "cn": {
+          "total": 6,
+          "passed": false,
+          "correct": 4,
+          "subject": "语文",
+          "accuracy_pct": 66.7,
+          "subject_code": "cn"
+        }
+      }
+    },
+    {
+      "label": "D5 未达标状态接口：state=BELOW_THRESHOLD、passed=false、round_count=1",
+      "pass": true,
+      "detail": {
+        "state": "BELOW_THRESHOLD",
+        "rc": 1
+      }
+    },
+    {
+      "label": "C3 未达标赛车入口：allowed=false、reason=WEEKLY_ASSESSMENT_BELOW_THRESHOLD、study_passed=false、语文模块 completed=false（其余 3 科 true）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "WEEKLY_ASSESSMENT_BELOW_THRESHOLD",
+        "modules": [
+          "语文:false",
+          "数学:true",
+          "英语:true",
+          "科学:true"
+        ]
+      }
+    },
+    {
+      "label": "D6 再挑战一次：新答卷进入第 1 / 24 题并完成（23 / 24，语文 5 / 6 · 83%）",
+      "pass": true,
+      "detail": {
+        "again": true,
+        "prog": "12月27日 · 第 6 次正式周测 · 第 1 / 24 题 · 本周正式测评",
+        "sum": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：23 / 24（96分）第 2 次挑战 · 交"
+      }
+    },
+    {
+      "label": "D7 再挑战 5/6=83.33% 达标：新 attempt_id 落库、总 2 次挑战 50 条记录（低分旧记录保留）、状态按四科最佳 PASSED",
+      "pass": true,
+      "detail": {
+        "a2": "d795454f-4",
+        "rows": {
+          "total": 50,
+          "weekly": 2,
+          "answers": 48
+        },
+        "state": "PASSED",
+        "rc": 2,
+        "cn": {
+          "total": 6,
+          "passed": true,
+          "correct": 5,
+          "subject": "语文",
+          "accuracy_pct": 83.3,
+          "subject_code": "cn"
+        }
+      }
+    },
+    {
+      "label": "D8 达标后前端同步状态显示「云端已确认本周测评通过」",
+      "pass": true,
+      "detail": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 09:19:39"
+    },
+    {
+      "label": "C4 达标后赛车入口：allowed=true、reason=WEEKLY_ASSESSMENT_PASSED、4 科模块 completed=true",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "reason": "WEEKLY_ASSESSMENT_PASSED"
+      }
+    },
+    {
+      "label": "D9 Family B 无页面脚本错误；非本地请求全部被 Playwright 路由 abort 拦截（未真实发出）",
+      "pass": true,
+      "detail": {
+        "errors": "",
+        "blocked_external_count": 6,
+        "blocked_external": [
+          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry",
+          "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
+          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/weekly-claim",
+          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list",
+          "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
+          "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+        ]
+      }
+    },
+    {
+      "label": "R1 回滚后函数定义与生产 4 卷快照逐字一致、2026-12-20 键消失",
+      "pass": true,
+      "detail": [
+        "2026-11-15",
+        "2026-11-22",
+        "2026-11-29",
+        "2026-12-13"
+      ]
+    },
+    {
+      "label": "R2 回滚后新 12/27 上传被 R5_WEEKLY_UNKNOWN_PAPER 拒绝、既有多家庭记录保留",
+      "pass": true,
+      "detail": {
+        "err": "R5_WEEKLY_UNKNOWN_PAPER",
+        "C": {
+          "total": 0,
+          "weekly": 0,
+          "answers": 0
+        },
+        "A": {
+          "total": 25,
+          "weekly": 1,
+          "answers": 24
+        }
+      }
+    },
+    {
+      "label": "R3 回滚后可再次前滚恢复 5 卷（幂等）",
+      "pass": true,
+      "detail": [
+        "2026-11-15",
+        "2026-11-22",
+        "2026-11-29",
+        "2026-12-13",
+        "2026-12-20"
+      ]
+    }
+  ]
+}
