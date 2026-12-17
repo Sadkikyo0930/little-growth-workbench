@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-17T03:27:21.415Z",
-  "instruction": "7790977464",
+  "generated_at": "2026-12-17T04:09:34.464Z",
+  "instruction": "7794160220（12/27 卷两道语文题定向修正；前置 7792919173 内容返工 / 7790977464 网关缺口）",
   "scope": "12/27 weekly exam gap: real front-end request -> real prod gateway 1.9.3 -> real SQL grading/storage (PGlite isolated)",
   "exam_date": "2026-12-27",
   "paper_week": "2026-12-20",
   "candidate_sql": "db/candidates/20261216_r5_weekly_dec20_paper_20261220.sql",
   "rollback_sql": "db/candidates/20261216_r5_weekly_dec20_paper_20261220_rollback.sql",
-  "candidate_sql_sha256": "1c8713a6b5a15b36a8632d63ab56290a135b5e725e5df130b95e6b22fdf8560c",
+  "candidate_sql_sha256": "dca062264931e21631ad6827d97bcae8a52fa718e886eb8b7be8b3a8d7d2f9a7",
   "gateway_fixture": "db/isolated/weekly_fixtures/r5-gateway-1.9.3-weekly-tzfix-prod.index.cjs",
   "gateway_fixture_sha256": "2e758967bdbe2b478e756c6130c26e4c79de84affb618616c3d67805fd7c6398",
   "chain": "Chromium(390x844) -> local static(v6/) -> local HTTP bridge -> prod gateway exports.main (unmodified 1.9.3, setSqlDriver) -> PGlite (production function snapshots + candidate SQL)",
@@ -21,9 +21,9 @@
     "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry",
     "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
     "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/weekly-claim",
-    "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list",
     "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
-    "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+    "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js",
+    "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list"
   ],
   "gw_calls": [
     {
@@ -245,7 +245,7 @@
     {
       "label": "A5 结果页 24 / 24（100分）且四科均 6 / 6 · 100%",
       "pass": true,
-      "detail": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：24 / 24（100分）第 1 次挑战 · 交卷时间：2026/12/17 11:27:09云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 11:27:09↻ 重新同步成绩（可安全重试）本周最佳（四科分别取最佳）：24 / 24 · 语文 6/6 · 数学 6/6 ·"
+      "detail": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：24 / 24（100分）第 1 次挑战 · 交卷时间：2026/12/17 12:09:22云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 12:09:22↻ 重新同步成绩（可安全重试）本周最佳（四科分别取最佳）：24 / 24 · 语文 6/6 · 数学 6/6 ·"
     },
     {
       "label": "A6 真实上传请求经本地网关卡完成同步：meta SYNCED / examDate=2026-12-27 / attemptId 非空",
@@ -253,14 +253,14 @@
       "detail": {
         "st": "SYNCED",
         "d": "2026-12-27",
-        "id": "f0e2d5b5-8",
+        "id": "00ceb1fb-6",
         "dup": false
       }
     },
     {
       "label": "A7 成绩读回（前端）：结果页同步状态显示「云端已确认本周测评通过」",
       "pass": true,
-      "detail": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 11:27:09"
+      "detail": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 12:09:22"
     },
     {
       "label": "A8 成绩读回（DB）：服务端判分落库 24/24、passed=true、accuracy=100、graded_by=server、四科各 6/6",
@@ -302,7 +302,7 @@
       "detail": {
         "st": "查看本周成绩",
         "res": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：24 ",
-        "sync": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 11:27:09"
+        "sync": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 12:09:22"
       }
     },
     {
@@ -363,9 +363,9 @@
           "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry",
           "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
           "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/weekly-claim",
-          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list",
           "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",
-          "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js"
+          "https://imgcache.qq.com/qcloud/cloudbase-js-sdk/latest/cloudbase.full.js",
+          "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list"
         ],
         "consoleErr": [
           "Failed to load resource: net::ERR_FAILED",
@@ -385,12 +385,12 @@
     {
       "label": "D2 结果页 22 / 24（92分），语文 4 / 6 · 67%，其余三科 6 / 6 · 100%",
       "pass": true,
-      "detail": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：22 / 24（92分）第 1 次挑战 · 交卷时间：2026/12/17 11:27:16云端已记录：有学科未达到每科 80% · 最近同步：2026/12/17 11:27:16↻ 重新同步成绩（可安全重试）本周最佳（四科分别取最佳）：22 / 24 · 语文 4/6 · 数学 6/6 · 英语 6/6 · 科学 6/6"
+      "detail": "🏆 12月27日 · 第 6 次正式周测 · 本周四科测评报告本轮成绩：22 / 24（92分）第 1 次挑战 · 交卷时间：2026/12/17 12:09:29云端已记录：有学科未达到每科 80% · 最近同步：2026/12/17 12:09:29↻ 重新同步成绩（可安全重试）本周最佳（四科分别取最佳）：22 / 24 · 语文 4/6 · 数学 6/6 · 英语 6/6 · 科学 6/6"
     },
     {
       "label": "D3 未达标成绩读回（前端）：同步状态显示「有学科未达到每科 80%」",
       "pass": true,
-      "detail": "云端已记录：有学科未达到每科 80% · 最近同步：2026/12/17 11:27:16"
+      "detail": "云端已记录：有学科未达到每科 80% · 最近同步：2026/12/17 12:09:29"
     },
     {
       "label": "D4 未达标成绩读回（DB）：服务端判 22/24（语文 4/6 + 其余三科 6/6）、passed=false、语文 4/6=66.7% 不通过、其余三科通过",
@@ -443,7 +443,7 @@
       "label": "D7 再挑战 5/6=83.33% 达标：新 attempt_id 落库、总 2 次挑战 50 条记录（低分旧记录保留）、状态按四科最佳 PASSED",
       "pass": true,
       "detail": {
-        "a2": "79a9c726-c",
+        "a2": "aaca4309-b",
         "rows": {
           "total": 50,
           "weekly": 2,
@@ -464,7 +464,7 @@
     {
       "label": "D8 达标后前端同步状态显示「云端已确认本周测评通过」",
       "pass": true,
-      "detail": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 11:27:20"
+      "detail": "云端已确认本周测评通过 ✅ · 最近同步：2026/12/17 12:09:33"
     },
     {
       "label": "C4 达标后赛车入口：allowed=true、reason=WEEKLY_ASSESSMENT_PASSED、4 科模块 completed=true",
@@ -479,10 +479,10 @@
       "pass": true,
       "detail": {
         "errors": "",
-        "blocked_external_count": 9,
+        "blocked_external_count": 6,
         "blocked_external": [
-          "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
           "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry",
+          "https://static.cloudbase.net/cloudbase-js-sdk/latest/cloudbase.full.js",
           "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/weekly-claim",
           "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/racing/fragment/pending-list",
           "https://static.cloudbase.net/cloudbase-js-sdk/3.0.1/cloudbase.full.js",

@@ -563,7 +563,7 @@ const bad = CHECKS.filter(c => !c.pass);
 const passed = CHECKS.length - bad.length;
 const evidence = {
   generated_at: new Date().toISOString(),
-  instruction: '7790977464',
+  instruction: '7794160220（12/27 卷两道语文题定向修正；前置 7792919173 内容返工 / 7790977464 网关缺口）',
   scope: '12/27 weekly exam gap: real front-end request -> real prod gateway 1.9.3 -> real SQL grading/storage (PGlite isolated)',
   exam_date: EXAM_DATE, paper_week: PAPER_WEEK,
   candidate_sql: CANDIDATE, rollback_sql: ROLLBACK,
