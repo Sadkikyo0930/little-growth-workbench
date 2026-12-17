@@ -197,12 +197,12 @@ sc:[
 /* @weekly-dec20-paper:begin */
 const WEEK5_QUESTIONS={
 cn:[
-['蓝色雨伞最初在哪里被发现？',['校门口的长椅上','河边的石头上','教室的天花板上'],0,'《校门口的蓝色雨伞》里，蓝色雨伞最初放在校门口的长椅上。'],
-['发现雨伞后，小宇先把它交给谁？',['公园管理员','值班老师','图书管理员'],1,'小宇捡到雨伞后先交给了值班老师。'],
-['小美的书签是用什么叶子制作的？',['荷叶','松针','银杏叶'],2,'《图书馆里消失的书签》里，书签是用银杏叶制作的。'],
-['他们最后在哪里找到了书签？',['河边的泥土里','图书角的失物盒','高高的树枝上'],1,'他们最后在图书角的失物盒里找到了书签。'],
-['小宇在公园发现的白色小绒球是什么？',['蒲公英','一把纸伞','雪做的石头'],0,'《一颗会旅行的种子》里，白色小绒球是蒲公英。'],
-['种子萌发可能需要哪些条件？',['只有漂亮的石头','完全没有空气和水','合适的水分、空气和温度'],2,'种子萌发通常需要合适的水分、空气和温度。'],
+['蓝色雨伞的伞柄上系着什么？',['一条黄色丝带','一条红色细绳','一片银杏叶'],0,'《校门口的蓝色雨伞》中，伞柄上系着黄色丝带，上面还写着“王奶奶”。'],
+['如果小宇捡到雨伞后没有告诉老师，而是悄悄带回家，最可能出现什么结果？',['王奶奶很难找回自己的雨伞','乐乐马上就能借到蓝伞','雨伞会自己飞回学校'],0,'捡到别人的东西要交给老师保管、帮助寻找失主，否则失主很难找回。'],
+['小美怎么判断窗台上的黄色小叶子不是自己的书签？',['叶子太小了','叶子上没有系红色细绳','叶子是绿色的'],1,'小美的书签下面系着红色细绳，窗台那片叶子没有红绳，所以不是。'],
+['故事里说书签“消失”了，结合下文，这里的“消失”最接近什么意思？',['被撕成了碎片','暂时找不到，其实还在某个地方','变成了别的东西'],1,'书签只是滑落后被同学放进失物盒，并不是真的没有了。'],
+['故事里说种子会“旅行”，这里的“旅行”是指什么？',['种子自己走去远方','种子借着风飞到别处','种子坐车出门'],1,'蒲公英的种子带着白色绒毛，风一吹就飞到别的地方。'],
+['那颗种子落在大石头上又硬又干，后来落在小河边松软的泥土里。根据故事，哪里更可能长出小苗？',['大石头上，因为那里又硬又干','小河边松软的泥土里，因为有合适的条件','哪里都一样，种子一定会马上长大'],1,'种子萌发需要合适的水分、空气和温度，河边松软的泥土条件更合适。'],
 ],
 ma:[
 ['5 + 5 + 5 = 5 × 几？',['2','3','4'],1,'3 个 5 相加，写成乘法就是 5×3。'],
@@ -213,12 +213,12 @@ ma:[
 ['4×4 数字数独中，下面哪一行符合“1、2、3、4 各出现一次”？',['1、2、2、4','1、3、3、4','1、2、3、4'],2,'每一行不能重复，1、2、3、4 各出现一次才正确。'],
 ],
 en:[
-['本课复习 at 词族。下面哪个单词含有 at，而且读作 /æt/？',['hat','pan','ship'],0,'hat 含有 at 拼读块，像 cat、hat、bat 一样。'],
-['哪个单词和 cat 属于同一个 at 词族？',['man','bat','night'],1,'bat 和 cat 都含有 at 拼读块。'],
-['下面哪个单词含有 an 拼读块？',['fan','cat','light'],0,'fan 含有 an 拼读块，像 man、fan、pan 一样。'],
-['哪个单词和 fan 属于同一个 an 词族？',['hat','fish','man'],2,'man 和 fan 都含有 an 拼读块。'],
-['night、light 和 bright 都含有哪个拼读块？',['at','ight','an'],1,'night、light、bright 都含有 ight 拼读块。'],
-['ship 和 fish 都含有哪个字母组合？',['th','at','sh'],2,'ship 和 fish 都含有 sh，sh 通常发 /ʃ/。'],
+['听录音，选出你听到的单词。',['hat','cat','pan'],1,'录音读的是 cat（猫），含有 at 拼读块，读作 /kæt/。','cat'],
+['听录音，从下面三个词中选出你听到的单词。',['fan','pan','man'],2,'录音读的是 man（男人），含有 an 拼读块。','man'],
+['听录音，选出你听到的单词（注意开头的发音）。',['ship','thin','hat'],0,'录音读的是 ship（船），sh 发 /ʃ/；thin 含 th，hat 含 at。','ship'],
+['听录音，选出你听到的单词里含有的拼读块。',['at','ight','sh'],1,'录音读的是 night（夜晚），含有 ight 拼读块。','night'],
+['“fish”的中文意思是？',['帽子','鱼','夜晚'],1,'fish 是“鱼”，和 ship 一样含有 sh，sh 发 /ʃ/。'],
+['“I see a ship at night.”最接近哪个意思？',['我在早上看见一条鱼。','我晚上想去坐船。','我在夜晚看见一艘船。'],2,'see 是“看见”，ship 是“船”，at night 是“在夜晚”。'],
 ],
 sc:[
 ['蝴蝶通常有几条腿？',['6 条','4 条','8 条'],0,'昆虫通常有 6 条腿，蝴蝶是昆虫。'],
@@ -707,7 +707,13 @@ function render(){const n=answeredCount();if(n>=current.questions.length){finish
  $('weeklyProgress').textContent=examHeaderText(current.examDate)+' · 第 '+(n+1)+' / '+current.questions.length+' 题'+(practice?' · 家长试做':(officialExamOk(current.examDate,current.week)?' · 本周正式测评':' · 复习卷（正式卷未发布）'));
  $('weeklyBar').style.width=Math.round(n/current.questions.length*100)+'%';$('weeklySubject').textContent=SUBJECTS[ref.id]+' · 知识挑战';$('weeklyQuestion').textContent=row[0];
  $('weeklyFeedback').textContent='';$('weeklyNext').hidden=true;
- $('weeklyListen').style.display='inline-block';$('weeklyListen').onclick=()=>speakPrompt(row[0],ref.id);
+ // 听音题：题干只显示任务指令（row[0]），点击喇叭只播放 row[4] 的英语录音，不显示待听单词/答案文本；
+ // 选项不提供朗读按钮，避免任何选项语音泄露正确答案。常规题保持题干与选项可点击朗读。
+ const listen=isListeningRow(row)?row[4].trim():'';
+ $('weeklyListen').style.display='inline-block';
+ $('weeklyListen').setAttribute('aria-label',listen?'播放英语录音':'朗读题目');
+ $('weeklyListen').title=listen?'播放英语录音（不会显示或提交答案）':'朗读题目';
+ $('weeklyListen').onclick=()=>{if(listen)speakOption(listen,'en');else speakPrompt(row[0],ref.id)};
  const order=[0,1,2].sort((a,b)=>((a+n*7+ref.idx*3+Number(current.week.replace(/-/g,'')))%3)-((b+n*7+ref.idx*3+Number(current.week.replace(/-/g,'')))%3));
  $('weeklyOptions').innerHTML='';
  order.forEach(choice=>{
@@ -720,9 +726,9 @@ function render(){const n=answeredCount();if(n>=current.questions.length){finish
  voice.setAttribute('aria-label','朗读选项：'+text);voice.title='朗读这个选项（不会提交答案）';voice.textContent='🔊';
  voice.style.cssText='flex:0 0 52px;min-height:56px;border:2px solid #b7d8ef;background:#ecf8ff;border-radius:14px;font-size:22px;touch-action:manipulation';
  voice.onclick=()=>speakOption(text,ref.id);
- // 拼音认读测评要求独立辨音，选项不提供朗读提示。
+ // 拼音认读测评要求独立辨音，选项不提供朗读提示；听音题所有选项一律不提供语音，避免选项语音泄露正确答案。
  const isPinyinRecognition=ref.id==='cn'&&/拼音|音节|声母|韵母|认读/.test(row[0]);
- if(!isPinyinRecognition)wrap.appendChild(voice);
+ if(!isPinyinRecognition&&!listen)wrap.appendChild(voice);
  $('weeklyOptions').appendChild(wrap);
 });
  if(n>0)requestAnimationFrame(()=>{try{$('weeklyPlay').scrollIntoView({block:'start',inline:'nearest',behavior:'smooth'})}catch(e){$('weeklyPlay').scrollIntoView()}});
@@ -756,6 +762,7 @@ function speakOption(message,id){
   synth.speak(u);
  });
 }
+function isListeningRow(row){return Array.isArray(row)&&typeof row[4]==='string'&&row[4].trim()!==''}
 function speakPrompt(message,id){speakOption(message,id)}
 function answerQuestion(index,choice){if(current.answers[index])return;const {ref,row}=question(index),ok=choice===row[2];
  current.answers[index]={subject:ref.id,selected:choice,correct:ok,question:row[0],chosen:row[1][choice],answer:row[1][row[2]],explanation:row[3]};

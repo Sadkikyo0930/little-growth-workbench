@@ -159,7 +159,8 @@ test('D3 规则：12/27(第6次) -> 卷周 2026-12-20 -> week5；旧卷/旧缺�
   assert.equal(R.paperIdentityOk(questions, '2026-12-13'), false, 'week5 题不得冒充 week4');
   // 前端四处题库分派均已接入 week5
   assert.equal((SRC.match(/WEEK5_QUESTIONS/g) || []).length >= 5, true);
-  assert.match(SW, /20261216-v6-weekly-slot4-1227/);
+  assert.match(SW, /20261217-v6-weekly-rework-1227/);
+  assert.match(readFileSync(join(ROOT, 'v6', 'index.html'), 'utf8'), /weekly-exam\.js\?v=20261217-weekly-rework/);
 });
 
 test('D4 判分回归：全对 24/24；每科 5/6=83.33% 通过；每科 4/6=66.67% 不通过（80% 规则不变）', () => {
@@ -210,4 +211,95 @@ test('D5 出题范围：学习日 24-29 已学课程；不含学习日 30 未学
   assert.match(allText, /5 \+ 5 \+ 5|图形数独|数字数独/, '数学应覆盖学习日 24/26/27');
   assert.match(allText, /at 词族|\ban\b|ight|sh/, '英语应覆盖学习日 24/25/28/29 拼读块');
   assert.match(allText, /昆虫|蜘蛛|控制变量/, '科学应覆盖学习日 26/29');
+});
+
+/* ---- 2026-12-17 指令 7792919173：12/27 卷内容返工（英语听音题、语文去重）专项 ---- */
+
+test('D6 英语卷：4 道听音题仅显示任务指令（不露待听词/答案），另 2 道词义/句意理解；只用已学词与拼读块', () => {
+  const bank = clientBank();
+  const en = bank.en;
+  const isListening = r => typeof r[4] === 'string' && r[4].trim() !== '';
+  const listening = en.filter(isListening);
+  const regular = en.filter(r => !isListening(r));
+  assert.equal(listening.length, 4, '应有 4 道听音题（at/an/sh/ight）');
+  assert.equal(regular.length, 2, '应有 2 道词义/句意理解题');
+  const learned = new Set(['hat', 'cat', 'pan', 'fan', 'man', 'ship', 'thin', 'at', 'ight', 'sh', 'fish', 'night', 'see', 'i', 'a', 'an', 'th']);
+  for (const row of listening) {
+    const [prompt, opts, ans, expl, target] = row;
+    assert.match(prompt, /^听录音，/, '听音题题干必须是纯任务指令：' + prompt);
+    assert.equal(/[A-Za-z]/.test(prompt), false, '听音题题干不得出现英文单词/字母组合：' + prompt);
+    assert.equal(prompt.includes(target), false, '题干不得显示待听单词 ' + target);
+    assert.equal(opts.length, 3);
+    assert.ok(Number.isInteger(ans) && ans >= 0 && ans <= 2);
+    for (const o of opts) {
+      assert.equal(/^[a-zA-Z]+$/.test(o), true, '选项应为单词或拼读块: ' + o);
+      assert.equal(learned.has(o.toLowerCase()), true, '不得引入未学词/块: ' + o);
+    }
+    assert.equal(learned.has(target.toLowerCase()), true, '听音目标须为已学词: ' + target);
+    assert.match(expl, /[\u4e00-\u9fff]/, '解析须为中文：' + expl);
+    assert.ok(expl.includes(target), '解析须点明待听单词：' + expl);
+  }
+  // at/an/sh 听音选词：目标词 = 正确选项；ight 听音拼读：目标词含正确拼读块
+  assert.equal(listening[0][4], 'cat'); assert.equal(listening[0][1][listening[0][2]], 'cat');
+  assert.equal(listening[1][4], 'man'); assert.equal(listening[1][1][listening[1][2]], 'man');
+  assert.equal(listening[2][4], 'ship'); assert.equal(listening[2][1][listening[2][2]], 'ship');
+  assert.equal(listening[3][4], 'night'); assert.equal(listening[3][1][listening[3][2]], 'ight');
+  assert.ok(listening[3][4].includes(listening[3][1][listening[3][2]]));
+  // 非听音题：词义理解 + 句意理解，选项仍为 3 个且不重复
+  assert.match(regular[0][0], /fish.*中文意思/);
+  assert.match(regular[1][0], /I see a ship at night/);
+  for (const r of en) {
+    assert.equal(new Set(r[1]).size, 3);
+    for (const o of r[1]) {
+      if (/^[A-Za-z]+$/.test(o)) assert.equal(learned.has(o.toLowerCase()), true, '选项含未学英文词: ' + o);
+    }
+  }
+  // 解释中的英文单词也必须是已学词/拼读块（去掉 /音标/ 与引号后检查）
+  for (const row of en) {
+    const clean = row[3].replace(/\/[^/]*\//g, ' ');
+    for (const w of (clean.match(/[A-Za-z]+/g) || [])) {
+      assert.equal(learned.has(w.toLowerCase()), true, '解析引入未学英文词: ' + w);
+    }
+  }
+  // 答案索引不能全部相同（有区分度/避免固定位置）
+  assert.ok(new Set(en.map(r => r[2])).size >= 2);
+});
+
+test('D7 语文卷：覆盖三篇阅读故事（学习日25/27/28），不原样重复当天练习题，无未学古诗/拼音', () => {
+  const bank = clientBank();
+  const cn = bank.cn;
+  assert.equal(cn.length, 6);
+  assert.equal(new Set(cn.map(r => r[0])).size, 6);
+  const text = cn.map(r => r[0] + ' ' + r[1].join(' ') + ' ' + r[3]).join(' ');
+  assert.match(text, /蓝色雨伞|雨伞/, '需覆盖学习日 25《校门口的蓝色雨伞》');
+  assert.match(text, /书签/, '需覆盖学习日 27《图书馆里消失的书签》');
+  assert.match(text, /种子|蒲公英/, '需覆盖学习日 28《一颗会旅行的种子》');
+  // 禁止硬塞未学古诗/拼音
+  for (const r of cn) {
+    for (const s of [r[0], ...r[1], r[3]]) assert.doesNotMatch(s, /古诗|背诵|默写|拼音|声母|韵母|音节|笔画|偏旁/, '语文卷不得夹带未学古诗/拼音题：' + s);
+  }
+  // 当天练习题（补充 6 题 + 课堂 LESSON_DATA 4 题）不得原样重复
+  const CDQ = readFileSync(join(ROOT, 'v6', 'chinese-daily-questions.js'), 'utf8');
+  const ctx = { window: {} };
+  vm.runInNewContext(CDQ, ctx);
+  const additions = ctx.window.V6ChineseDailyQuestions.additions;
+  const dailyStems = new Set();
+  for (const day of [25, 27, 28]) {
+    for (const row of (additions[day] || [])) dailyStems.add(row[0]);
+  }
+  const lessonFiles = ['chinese-day14-preview.html', 'chinese-day15-preview.html', 'chinese-day16-preview.html'];
+  for (const f of lessonFiles) {
+    const html = readFileSync(join(ROOT, 'v6', f), 'utf8');
+    const m = /const LESSON_DATA=(\{[\s\S]*?\});\r?\n?\(function lesson\(\)\{/.exec(html);
+    assert.ok(m, f + ' 缺少 LESSON_DATA');
+    const lesson = JSON.parse(m[1]);
+    for (const q of (lesson.questions || [])) dailyStems.add(q[0]);
+  }
+  assert.ok(dailyStems.size >= 24, '应读到三天至少 24 道当天练习');
+  for (const row of cn) assert.equal(dailyStems.has(row[0]), false, '不得原样重复当天练习题：' + row[0]);
+  // 语义分布：2 阅读细节 + 2 词语/情境理解 + 2 推理/实际运用
+  assert.ok(new Set(cn.map(r => r[2])).size >= 2);
+  assert.ok(cn.filter(r => /伞柄|红绳|红细绳/.test(r[0] + r[3])).length >= 2, '需有 2 道基于原文的阅读细节题');
+  assert.ok(cn.filter(r => /“消失”|“旅行”|意思是|指的是/.test(r[0])).length >= 2, '需有 2 道词语/情境理解题');
+  assert.ok(cn.filter(r => /如果|最可能出现|根据故事/.test(r[0])).length >= 2, '需有 2 道推理/实际运用题');
 });
