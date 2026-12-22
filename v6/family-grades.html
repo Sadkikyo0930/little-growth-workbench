@@ -59,14 +59,20 @@
   .bind-row .btn{padding:8px 12px;font-size:13px}
   @media (max-width:520px){ th.hide-s,td.hide-s{display:none} }
 </style>
-</head>
+<style>
+#lion-r2-report{margin:12px auto;padding:16px;box-sizing:border-box;border-top:4px solid #167870;max-width:860px}
+#lion-r2-report h2{margin:0;font-size:19px}#lion-r2-report p{margin:8px 0;line-height:1.5}
+#lion-r2-report .r2-count{color:#09635c;font-size:17px;font-weight:700}
+.r2-state{font-weight:650}.r2-meta{font-size:13px;color:#576879}.r2-item{padding:12px 0;border-top:1px solid #d7e3e7;line-height:1.6}
+.r2-line{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;font-size:15px}.r2-yes,.r2-no{font-weight:bold;white-space:nowrap}
+.r2-yes{color:#07645a}.r2-no{color:#a6401f}.r2-scores{font-size:14px;color:#254e65}
+.r2-more{min-height:46px;background:#e9f3ff;border:0;border-radius:14px;width:100%;color:#175591;font-size:16px;cursor:pointer}
+#lion-r2-report[hidden],.r2-more[hidden]{display:none!important}
+</style></head>
 <body>
 <header>
   <h1>🏁 家庭成绩单</h1>
-  <p class="sub">给妈妈／爸爸看的真实学习成绩。数据只来自云端 <code>growth_learning_records</code>，
-     按「家庭 + 学习日 + 学科」取历史最高有效成绩判定，低于 80% 的真实成绩同样保留展示。</p>
-  <p class="sub">同步状态只反映云端实际收到了什么。设备本地有没有开启自动同步、同步基线是否匹配、
-     登录会话是否还在有效期内，服务器读不到——所以这里只做「收到 / 没收到」的事实判断，不承诺打开页面就一定上传成功。</p>
+  <p class="sub">爸爸妈妈可以查看云端收到的成绩。第二轮按交卷顺序保留每次成绩，包括未达标的试卷。第一轮仍按学习日和学科显示历史最高有效成绩。</p>
 </header>
 
 <section class="card">
@@ -78,6 +84,8 @@
   <p class="status" id="status">正在确认家长身份…</p>
 </section>
 
+<section id="lion-r2-report" class="card" hidden aria-live="polite"></section>
+<h2 id="first-round-heading" hidden style="max-width:860px;margin:22px auto 12px;font-size:18px">第一轮 · 成绩与同步</h2>
 <section class="card sync-card" id="sync" hidden></section>
 
 <section class="card" id="dayAlign" hidden></section>
@@ -93,12 +101,13 @@
 </p>
 
 <script type="module">
-import { currentMember, loginUrl } from './r5/identity.mjs';
+let latest=0;
+import { RDB_BASE, currentMember, loginUrl } from './r5/identity.mjs';
 import { buildSyncHealth, describeSync } from './r5/sync-health.mjs';
 
-const RDB_REAL = 'https://normal-goose-d5g4qyzr8bb389a4a.api.tcloudbasegateway.com/v1/rdb/rest';
+const RDB_REAL = RDB_BASE;
 const $ = (id) => document.getElementById(id);
-const FAMILY_FALLBACK = 'little-growth-family-001';
+
 
 const state = { member: null, source: '' };
 
@@ -372,7 +381,7 @@ function subjectRow(subject, info) {
 function render(days, meta) {
   const host = $('report');
   if (!days.length) {
-    host.innerHTML = '<section class="card"><p class="empty">云端还没有任何学习计划或成绩记录。</p></section>';
+    host.innerHTML = '<section class="card"><p class="empty">第一轮还没有云端计划或成绩记录。</p></section>';
     return;
   }
   host.innerHTML = days.map(day => {
@@ -393,10 +402,18 @@ function render(days, meta) {
 }
 
 async function load() {
+  const loadId=++latest
+  window.dispatchEvent(new Event('r2-grades-reset'))
+  for(const id of ['lion-r2-report','sync','dayAlign','report']){
+   $(id).replaceChildren()
+   if(id!=='report')$(id).hidden=true
+  }
+  state.member=null
+  $('first-round-heading').hidden=true
   setStatus('正在确认家长身份…');
   let member;
   try {
-    member = await currentMember();
+    member = await currentMember();if(loadId!==latest)return;
   } catch (e) {
     $('btn-login').hidden = false;
     setStatus(e.code === 'NO_MEMBER'
@@ -412,11 +429,20 @@ async function load() {
     return;
   }
 
+  if(loadId!==latest)return
+  import('./round2/grades.mjs').then(({loadRound2})=>{
+   if(loadId===latest)return loadRound2(member,RDB_REAL)
+  }).catch(()=>{if(loadId===latest){
+   const note=$('lion-r2-report')
+   note.hidden=false
+   note.textContent='第二轮成绩暂时无法显示，请联网刷新。'
+  }})
+  $('first-round-heading').hidden=false;
   setStatus('正在从云端读取成绩…');
   /* 学习日对齐卡片：只读云端权威日，是否对齐由家长在这里明确确认。 */
-  try { renderDayAlign(await fetchCloudDay(member)); } catch (_) { renderDayAlign(null); }
+  try { const day=await fetchCloudDay(member);if(loadId!==latest)return;renderDayAlign(day); } catch (_) { if(loadId!==latest)return;renderDayAlign(null); }
   try {
-    const server = await fetchServerGrades(member);
+    const server = await fetchServerGrades(member);if(loadId!==latest)return;
     if (server) {
       const days = server.days.map(d => ({
         ...d,
@@ -433,11 +459,11 @@ async function load() {
         syncBox.className = 'card sync-card warn';
         syncBox.textContent = '⚠️ 云端成绩已经读取，但同步状态暂时无法显示，请刷新页面。成绩不会因此丢失。';
       }
-      setStatus('已读取云端判定结果（服务端按历史最高有效成绩判定）。', 'ok');
+      setStatus('已读取第一轮云端成绩。', 'ok');
       return;
     }
     // 迁移尚未执行：用同一条记录、同一套规则在前端汇总，并如实标注来源
-    const records = await fetchRecords(member);
+    const records = await fetchRecords(member);if(loadId!==latest)return;
     const agg = aggregate(records);
     const byDay = new Map();
     for (const [key, slot] of agg) {
@@ -565,6 +591,8 @@ async function alignLocalDay(btn, cloudDay) {
 $('btn-load').addEventListener('click', load);
 $('btn-login').addEventListener('click', () => { location.href = loginUrl('./family-grades.html'); });
 $('btn-dashboard').addEventListener('click', () => { location.href = './family-dashboard.html'; });
+window.addEventListener('pagehide',()=>{latest++;state.member=null;for(const id of ['sync','dayAlign','report','lion-r2-report'])$(id).replaceChildren()});
+window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 load();
 </script>
 </body>

@@ -1,10 +1,19 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261216-v6-weekly-slot3-1220';
+const VERSION='20261223-v6-r2-v5_0';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
 const ROOT=new URL(self.registration.scope);
+// 第二轮的入口、课程框架和重连提示单独保留。语音和插图仍使用有数量限制的运行时缓存。
+// 只收录随网页发布的静态文件，不缓存身份、成绩、试卷接口或答题结果。
+const R2_FILES=[
+ './round2/index.html','./round2/main.js','./round2/voice.js','./round2/globals.css',
+ './round2/endpoint.mjs','./round2/entry.js','./round2/grades.mjs','./round2/icon.webp',
+ './round2/room/class.html','./round2/room/class.js','./round2/room/course.css'
+];
+const R2_PATHS=new Set(R2_FILES.map(file=>new URL(file,ROOT).pathname));
 const CORE_FILES=[
+...R2_FILES,
 './','./index.html','./manifest.webmanifest','./app-icon.svg',
 './weekly-paper-rules.js','./weekly-exam.js','./clean-art.js','./chinese-attempt.js','./course-attempt.js','./chinese-classroom.js','./family-auto-sync.js','./family-progress-merge.mjs','./pwa.js',
 './chinese-classroom.css','./v6-home-clean.jpg','./v6-assessment-clean.jpg','./family-grades.html',
@@ -75,7 +84,10 @@ async function navigation(req){
  const key=new URL(path,ROOT.origin);
  try{
   const response=await fetch(req);
-  if(response.ok)await store(CORE,key,response);
+  if(response.ok){
+   if(R2_PATHS.has(path))await store(CORE,key,response).catch(()=>{});
+   else await store(CORE,key,response);
+  }
   return response;
  }catch(e){
   const cached=await caches.match(key,{ignoreSearch:true});
@@ -90,6 +102,7 @@ async function navigation(req){
 self.addEventListener('fetch',event=>{
  const req=event.request,url=new URL(req.url);
  if(req.method!=='GET'||!inScope(url))return;
+ if(url.pathname.startsWith(ROOT.pathname+'round2/')&&req.headers.has('range'))return;
  if(req.mode==='navigate'){
   event.respondWith(navigation(req));
   return;
@@ -97,7 +110,8 @@ self.addEventListener('fetch',event=>{
  // Lessons and the question bank must refresh before the next quiz, not
  // after serving an old cached script or iframe from the previous deployment.
  // Preserve cached versions only as offline fallbacks.
- const freshLesson = url.pathname.endsWith('/attempt-history.js')
+ const freshLesson = (url.pathname.startsWith(ROOT.pathname+'round2/') && /\.(?:css|m?js|html)$/.test(url.pathname))
+   || url.pathname.endsWith('/attempt-history.js')
    || url.pathname.endsWith('/math-calendar-preview.html')
    || url.pathname.endsWith('/english-classroom-fixed.html')
    || url.pathname.endsWith('/science-course-quiz.js')
@@ -140,7 +154,11 @@ self.addEventListener('fetch',event=>{
  if(freshLesson || freshSync || freshMonthly){
   event.respondWith((async()=>{
    const key=new URL(url.pathname,ROOT.origin);
-   try{const fresh=await fetch(req,{cache:'no-store'});if(fresh.ok){await store(RUNTIME,key,fresh);return fresh}}
+   try{const fresh=await fetch(req,{cache:'no-store'});if(fresh.ok){
+    if(R2_PATHS.has(url.pathname))await store(CORE,key,fresh).catch(()=>{});
+    else await store(RUNTIME,key,fresh);
+    return fresh
+   }}
    catch(e){}
    return await caches.match(key,{ignoreSearch:true}) || new Response('同步脚本离线不可用',{status:503});
   })());
@@ -151,7 +169,10 @@ self.addEventListener('fetch',event=>{
   const cached=await caches.match(cacheKey,{ignoreSearch:true});
   const fetchAndCache=async()=>{
    const response=await fetch(req);
-   if(response.ok)await store(RUNTIME,cacheKey,response);
+   if(response.ok){
+    if(R2_PATHS.has(url.pathname))await store(CORE,cacheKey,response).catch(()=>{});
+    else await store(RUNTIME,cacheKey,response);
+   }
    return response;
   };
   if(cached){
