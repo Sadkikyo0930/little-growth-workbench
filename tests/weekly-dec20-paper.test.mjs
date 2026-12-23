@@ -159,7 +159,8 @@ test('D3 规则：12/27(第6次) -> 卷周 2026-12-20 -> week5；旧卷/旧缺�
   assert.equal(R.paperIdentityOk(questions, '2026-12-13'), false, 'week5 题不得冒充 week4');
   // 前端四处题库分派均已接入 week5
   assert.equal((SRC.match(/WEEK5_QUESTIONS/g) || []).length >= 5, true);
-  assert.match(SW, /20261223-v6-r2-v5_0-weekly-1227/);
+  assert.match(SW, /const VERSION=['"][0-9]{8}[-_][a-z0-9._-]+['"]/i);
+  assert.ok(SW.includes("url.pathname.endsWith('/weekly-exam.js')")&&SW.includes("url.pathname.endsWith('/weekly-paper-rules.js')"));
   assert.match(readFileSync(join(ROOT, 'v6', 'index.html'), 'utf8'), /weekly-exam\.js\?v=20261223-weekly-1227/);
 });
 

@@ -48,5 +48,31 @@ ui=boot(store);
 ok(ui.window.v6CourseDay()===3,'no verified plan preserves original local day');
 ok(bridge.includes("rememberPublishedDay(status);")&&bridge.includes("await rpc('r5_status'"),'server checkpoint only comes from authenticated read');
 ok(bridge.includes("ds.published")&&bridge.includes("Number.isInteger(day)")&&bridge.includes("old.day > day"),'bridge validates publication and prevents silent regression');
-ok(/const VERSION='202611(?:15|16)-[a-z0-9-]+-v1'/.test(sw),'offline cache version refreshed');
-console.log('PASS '+checked+'/'+checked+' stable cloud course day checks; no learning records modified');
+// Test the real worker lifecycle using an in-memory cache. New releases may change the version label.
+async function cacheUpgrade(){
+ const listeners={},stored=new Set(),removed=[],known=[]
+ const scope='https://isolated.test/v6/'
+ const self={registration:{scope},clients:{claim(){}},skipWaiting(){},addEventListener(k,f){listeners[k]=f}}
+ const caches={
+  async open(name){known.push(name);return {put(url){stored.add(url.pathname)}}},
+  async keys(){return [...known,'little-growth-v6-pwa-core-old','little-growth-v6-pwa-runtime-old','racing-v2']},
+  async delete(name){removed.push(name)}
+ }
+ const context=vm.createContext({self,caches,URL,fetch:async(url,options)=>({ok:options.cache==='reload'})})
+ vm.runInContext(sw,context)
+ const info=vm.runInContext('({CORE,RUNTIME,VERSION,PREFIX})',context)
+ ok(/^[0-9]{8}[-_][a-z0-9._-]+$/i.test(info.VERSION),'versioned V6 caches')
+ ok(info.CORE===info.PREFIX+'core-'+info.VERSION&&info.RUNTIME===info.PREFIX+'runtime-'+info.VERSION,'both caches use release version')
+ known.push(info.RUNTIME)
+ for(const event of ['install','activate']){
+  let task;listeners[event]({waitUntil(p){task=p}})
+  ok(!!task,event+' waits for cache operations');await task
+ }
+ for(const file of ['index.html','weekly-paper-rules.js','weekly-exam.js','round2/main.js','round2/entry.js','round2/grades.mjs','round2/room/class.html']){
+  ok(stored.has('/v6/'+file)&&fs.statSync(path.join(base,file)).size>0,'installed and present '+file)
+ }
+ assert.deepEqual(removed.sort(),['little-growth-v6-pwa-core-old','little-growth-v6-pwa-runtime-old'])
+ ok(known.includes(info.CORE),'old V6 caches removed without touching current or racing')
+ console.log('PASS '+checked+'/'+checked+' stable cloud course day and offline cache checks')
+}
+cacheUpgrade().catch(e=>{console.error(e);process.exitCode=1})

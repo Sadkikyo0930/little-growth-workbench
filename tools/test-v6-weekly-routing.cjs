@@ -17,6 +17,7 @@ function boot(date) {
  w.state={weeklyExams:{},finished:{},records:[],sessions:{}};
  w.openScreen=id=>{screen=id};w.home=()=>{baseline++;screen='assessment'};
  w.save=()=>{saves++};w.speak=()=>{};w.alert=()=>{alerts++};w.v6MarkSubject=()=>{marked++};
+ w.eval(fs.readFileSync(path.resolve(__dirname,'../v6/weekly-paper-rules.js'),'utf8'));
  w.eval(source);
  const $=id=>w.document.getElementById(id);
  const click=id=>{$(id).click()};
@@ -83,5 +84,14 @@ monthEnd.w.v6MarkSubject(30,'语文');
 ok(monthEnd.marked===0,'month-end assessment prevents daily completion');
 monthEnd.dom.window.close();
 ok(worker.includes("url.pathname.endsWith('/weekly-exam.js')"),'PWA fetches weekly handler fresh');
-ok(worker.includes('20261116-weekly-assessment-lock-v1'),'PWA cache version bumped');
+ok(worker.includes("url.pathname.endsWith('/weekly-paper-rules.js')"),'PWA also refreshes paper rules');
+const index=fs.readFileSync(path.resolve(__dirname,'../v6/index.html'),'utf8')
+const scripts=[...index.matchAll(/<script[^>]*src=["'](?:[.]\/)?(weekly-[a-z-]+[.]js)/g)].map(m=>m[1])
+assert.deepEqual(scripts,['weekly-paper-rules.js','weekly-exam.js'])
+const sixth=boot('2026-12-27')
+sixth.click('goAssessment')
+ok(sixth.screen==='weeklyExam'&&!sixth.$('weeklyStart').hidden&&sixth.$('weeklyIntro').textContent.includes('第 6 次'),'first round exam six is available')
+sixth.click('weeklyStart')
+ok(sixth.w.state.weeklyExams['2026-12-20']?.questions.length===24,'sixth exam uses approved 24 questions')
+sixth.dom.window.close()
 console.log('PASS '+checks+'/'+checks+' Sunday weekly exam deferral and daily classroom lock checks');
