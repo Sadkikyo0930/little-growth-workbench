@@ -75,7 +75,7 @@ export async function loadRound2(member,base){
     tag(slot,'p','已完成 '+state.completed+' / 30 个学习日','r2-count')
     const line=state.mode==='rest'?'休息日，可用当天剩余时间':(kinds[state.mode]||'今日学习')+' · '+(state.passed?'已达标':state.locked?'本日未通过，机会已用完':'待达标')
     tag(slot,'p',line,'r2-state')
-    tag(slot,'p','按交卷时间从新到旧排列，未达标的每一次也保留。','r2-meta')
+    tag(slot,'p','按交卷时间从新到旧排列，未达标的每一次也保留。周测补考只列本次作答的科目，已通过的科目保留。','r2-meta')
     list=tag(slot,'div',null,'r2-items')
     if(!state.items.length)tag(list,'p','还没有交卷记录。')
     more=tag(slot,'button','查看更早的成绩','r2-more');more.type='button';more.onclick=next
@@ -89,7 +89,7 @@ export async function loadRound2(member,base){
     tag(row,'div',text,'r2-meta')
     if(item.key==='w'){
      const labels={c:'语文',m:'数学',e:'英语',s:'科学'}
-     tag(row,'div',Object.keys(labels).map(k=>labels[k]+' '+(item.scores?.[k]?.right??'—')+'/6').join('　'),'r2-scores')
+     tag(row,'div',Object.keys(labels).filter(k=>item.scores?.[k]).map(k=>labels[k]+' '+(item.scores?.[k]?.right??'—')+'/6').join('　'),'r2-scores')
     }
    }
    page=state.next;more.hidden=page==null;more.textContent='查看更早的成绩'

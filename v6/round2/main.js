@@ -82,33 +82,50 @@ function home(){
   const ready=state.ready
   return draw(head('第二轮',backV6,'回工作台')+'<section class="box center"><img class="badge" src="./icon.webp" alt="">'+line(ready?'第一轮完成啦！':'先完成第一轮',ready?'请爸爸或妈妈在家长成绩单中确认开启。已绑定的设备会一起进入第二轮，第一轮成绩保留。':'学完第 30 天，次日开始综合测评。四科各答对至少 16 题后，就能进入第二轮。')+(ready?button('前往家长成绩单',()=>location.assign('../family-grades.html#lion-r2-report'),'cta')+button('回工作台',backV6,'bare full'):button('回工作台',backV6,'cta'))+'</section>'+foot(),'narrow')
  }
- const s=state,d=s.mode==='daily',w=s.mode==='weekly',rest=s.mode==='rest',monthly=s.mode==='final',passed=s.entries.filter(x=>x.passed).length
- let title=d?'第 '+s.day+' 学习日':w?'第 '+s.week+' 次周测':rest?'周日复习时间':'第二轮综合测评'
- let caption=d?'先听讲，动手练，再独立挑战。':w?'四科共 24 题，每科答对 5 题就达标。':rest?'还没有学完这份周测的内容，学习日顺延。':'每科 20 题，四科都要答对至少 16 题。'
+ const s=state,d=s.mode==='daily',w=s.mode==='weekly',monthly=s.mode==='final',passed=s.entries.filter(x=>x.passed).length
+ const entry=s.entries[0]
+ const title=d?'第 '+s.day+' 学习日':w?'第 '+s.week+' 次周测':'第二轮综合测评'
+ const caption=d?'先听讲，动手练，再独立挑战。':w?
+  '第 '+(s.week*6-5)+' 至 '+s.week*6+' 学习日 · 每科答对 5 题就达标。'+(entry.retained?.length?'已保留'+entry.retained.map(k=>sub[k]).join('、')+'的成绩。':'首次共 24 题，每科最多挑战三次。'):
+  '每科 20 题，四科都要答对至少 16 题。'
  const banner='<header class="brand"><div class="title"><img src="./icon.webp" alt=""/>小狮子学堂</div><div class="group">'+sound()+button('回工作台',backV6,'back')+'</div></header>'
  const intro='<div class="intro"><div><div class="eyebrow">'+'第二轮'+' · '+dateLabel()+'</div>'+line(title,caption)+'</div>'+(d?'<div class="stamp"><b>'+s.completed+' <small>/ 30</small></b><small>完成学习日</small>'+meter(s.completed,30)+'</div>':'')+'</div>'
- const panels=rest?'<section class="box center"><img class="badge" src="./icon.webp" alt=""/><h2>下个学习日见！</h2>'+button('看学习记录',historyPage,'cta')+'</section>':
- '<div class="lessons '+(w?'weekly':'')+'">'+s.entries.map(x=>card(x,d,w)).join('')+'</div>'
- const weeklyGate=w||s.together,closed=s.locked||(s.together&&s.weeklyDone&&!s.gate)
- const gateText=rest?'今天没有考试，可以用剩下的赛车时间。':weeklyGate?(s.gate?'周测达标，今天可以赛车。':closed?'本次周测已交卷，今天可以复习。':'今天只看周测，四科各答对 5/6 即可。'):monthly?(s.gate?'四科全部达标，今天可以赛车。':'每科至少答对 16/20，达标的科目会保留。'):s.gate?'两科达标，今天可以赛车。':s.locked?'今天的机会用完了，可以回课堂复习。':'两科各答对 8 题，今天就能解锁。'
- const badge=s.gate?(rest?'无任务日':'已解锁'):closed?'今日已锁定':weeklyGate?'等待周测达标':passed+' / '+s.entries.length+' 达标'
+ const panels='<div class="lessons '+(w?'weekly':'')+'">'+s.entries.map(x=>card(x,d,w)).join('')+'</div>'
+ const badge=s.gate?'已解锁':s.locked?'今日已锁定':w?'等待周测达标':passed+' / '+s.entries.length+' 达标'
+ const gateText=s.gate?'已达标，今天可以赛车。':s.locked?nextHint(s):w?'已通过的科目不用重做，其他科目可以换卷。':monthly?'每科至少答对 16 题，已达标的科目会保留。':'两科各答对 8 题，今天就能解锁。'
  let gate='<section class="ticket '+(s.gate?'open':'')+'"><div class="flag">'+icon(s.gate?'flag':'lock')+'</div><div class="copy"><h2>赛车通行证 <small>'+badge+'</small></h2><p>'+gateText+'</p></div>'+(s.gate?button('查看通行证',race,'gold'):'')+'</section>'
  if(monthly)gate+='<div class="box">'+(s.summary?'<h2>综合测评全部达标！</h2><p>四科成绩已保存。</p>':'<b>综合测评已达标 '+passed+' / 4 科</b><p class="note">已达标的科目保留，只需继续未达标的科目。</p>'+meter(passed,4))+'</div>'
  let poems=s.poems.length?'<section class="box"><h2>古诗小书架</h2><p class="note">先看图背一背，再请家长听一听。</p>'+s.poems.map(p=>'<div class="poem">'+button(icon('book')+esc(p.title)+((p.due&&!p.review)?' · 今日复习':''),()=>lesson(p,'recall'),'bare')+button(s.gradedPoems[p.id]||'家长记录',()=>grade(p),'soft')+'</div>').join('')+'</section>':''
- const other=s.together?'<div class="box"><div class="between"><b>今天也能做'+(w?'综合测评':'第 '+s.week+' 次周测')+'</b>'+button(w?'去综合测评':'去周测',async()=>{await request('alternate');home()},'soft')+'</div><small>两份进度分别保存。今天赛车只看周测。</small></div>':''
- draw(banner+intro+other+panels+gate+poems+'<div class="between tools">'+button(icon('clock')+'学习记录',historyPage,'bare')+button('刷新进度',sync,'bare')+'</div>'+foot())
+ const review=s.reviewTotal?'<section class="box"><div class="between"><h2>错题小练习</h2><b>'+s.reviewTotal+' 题</b></div><p class="note">'+(s.reviewCount?'今天可以复习 '+s.reviewCount+' 题。答对一题就收起一题，答错的明天再来。':'今天没有待复习的题，明天再来看看。')+' 复习不影响赛车通行证。</p>'+(s.reviewCount?button('开始复习',startReview,'soft full'):'')+'</section>':''
+ draw(banner+intro+panels+gate+review+poems+'<div class="between tools">'+button(icon('clock')+'学习记录',historyPage,'bare')+button('刷新进度',sync,'bare')+'</div>'+foot())
+}
+function nextHint(s){
+ if(!s.settled)return '今天不能赛车，另一科还可以继续。两科做完后，明天正常前进。'
+ if(s.mode==='weekly')return s.week===5?'今天不能赛车，明天开始综合测评。':'今天不能赛车，明天进入第 '+(s.week*6+1)+' 学习日。'
+ return '今天不能赛车，明天'+(s.day%6===0?'进行第 '+s.day/6+' 次周测。':'进入第 '+(s.day+1)+' 学习日。')
+}
+async function startReview(){
+ const r=await request('review')
+ exam('review',r)
+}
+function feedback(q){
+ begin('feedback')
+ draw(head('错题小练习')+'<section class="box review">'+line(q.correct?'答对啦！':'再看一遍讲解',q.correct?'这道题已经收好。':'明天还可以再试一次。')+prompt(q)+
+  '<p>你选了　'+esc(q.chosen.replaceAll('|',' · '))+'</p><p class="good">正确答案　'+esc(q.answer.replaceAll('|',' · '))+'</p><p>'+esc(q.why)+'</p>'+listen(()=>voice.explain(q),'听讲解')+'</section>'+
+  (state.reviewCount?button('下一题 · 还有 '+state.reviewCount+' 题',startReview,'cta'):'')+button('回首页',home,'soft full')+foot(),'narrow')
+ if(auto)voice.explain(q)
 }
 function card(x,d,w){
- const k=x.key,can=x.stage==='exam'&&!state.locked
- const cta=x.passed?'查看成绩':x.locked?'查看错题':x.stage==='teach'?'开始上课':x.stage==='work'?'继续练习':x.count?'继续第 '+(x.count+1)+' 题':d?'开始 '+('ABC'[x.index])+' 卷':x.index?'再次挑战':'开始答题'
- const small=x.passed?'已达标':x.locked?'未达标':d?'第 '+x.lesson.n+' 课':w?'24 题':'20 题'
- const text=d?x.lesson.focus:w?'第 '+(state.week*6-5)+'–'+state.week*6+' 学习日':'每科至少答对 16 题'
+ const k=x.key,can=x.stage==='exam'
+ const cta=x.passed?'查看成绩':x.locked?'查看错题':x.stage==='teach'?'开始上课':x.stage==='work'?'继续练习':x.count?'继续第 '+(x.count+1)+' 题':(d||w)?'开始 '+('ABC'[x.index])+' 卷':x.index?'再次挑战':'开始答题'
+ const small=x.passed?'已达标':x.locked?'未达标':d?'第 '+x.lesson.n+' 课':w?x.total+' 题':'20 题'
+ const text=d?x.lesson.focus:w?(x.index?'只做未通过的科目':'语文、数学、英语、科学'):'每科至少答对 16 题'
  const go=()=>x.passed||x.locked?missed(k,x.tries.length-1):can?startExam(k):lesson(x.lesson,x.stage)
- return '<article class="card '+k+'">'+button('<span class="art"></span><span class="tag">'+sub[k]+' · '+small+'</span>',go,'cover','aria-label="打开'+sub[k]+(d?'课':'测评')+'"'+(x.stage==='exam'&&!can?' disabled':''))+
+ return '<article class="card '+k+'">'+button('<span class="art"></span><span class="tag">'+sub[k]+' · '+small+'</span>',go,'cover','aria-label="打开'+sub[k]+(d?'课':'测评')+'"')+
  '<div class="inside"><h2>'+esc(x.title)+'</h2><div class="focus">'+esc(text)+'</div>'+
  (d?'<div class="steps">'+['听讲','练习','挑战'].map((t,i)=>'<span class="'+(['teach','work','exam','pass','locked'].indexOf(x.stage)>i?(i===2&&x.locked?'now':'ok'):['teach','work','exam'][i]===x.stage?'now':'')+'">'+t+'</span>').join('')+'</div>':'')+
- (x.tries.length?'<div class="attempts">'+x.tries.map((r,i)=>r?button((d?'ABC'[i]+' ':'')+r.right+'/'+r.total,()=>missed(k,i),r.passed?'bare good':'bare warm'):'<small>'+x.count+' / '+x.total+' 题已保存</small>').join('')+'</div>':'')+
- button(x.stage==='exam'&&!can?'今日已锁定':cta,go,x.passed?'soft full':'cta',x.stage==='exam'&&!can?'disabled':'')+
+ (x.tries.length?'<div class="attempts">'+x.tries.map((r,i)=>r?button(((d||w)?'ABC'[i]+' ':'')+r.right+'/'+r.total,()=>missed(k,i),r.passed?'bare good':'bare warm'):'<small>'+x.count+' / '+x.total+' 题已保存</small>').join('')+'</div>':'')+
+ button(cta,go,x.passed?'soft full':'cta')+
  (d&&x.stage!=='teach'?button('再听一次',()=>lesson(x.lesson,'teach'),'bare full'):'')+'</div></article>'
 }
 function grade(p){
@@ -146,7 +163,7 @@ window.addEventListener('message',e=>{
    const x=state.entries.find(t=>t.key===k)
    if(x.stage!=='exam'||state.locked)return home()
    begin('ready')
-   draw(head(sub[k]+' · 独立挑战')+'<section class="box center"><img class="badge" src="./icon.webp" alt=""/>'+line('练习完成啦！','接下来有 10 道题，答对 8 道就达标。每科每天最多 3 套，换设备也会接着答。')+
+   draw(head(sub[k]+' · 独立挑战')+'<section class="box center"><img class="badge" src="./icon.webp" alt=""/>'+line('练习完成啦！','接下来有 10 道题，答对 8 道就达标。这门课最多 3 套，换设备也能接着答。')+
    button(x.count?'继续第 '+(x.count+1)+' 题':'开始 '+('ABC'[x.index])+' 卷',()=>startExam(k),'cta')+button('再听一遍课',()=>lesson(f.l,'teach'),'bare full')+'</section>','narrow')
    if(auto)voice.phase('ready')
   }
@@ -171,7 +188,7 @@ function hearingTools(q){
 }
 function exam(k,r){
  begin('exam')
- const q=r.question,number=q.kind==='填数',sort=q.kind==='排序',t=r.count+1,d=r.mode==='daily'
+ const review=k==='review',q=r.question,number=q.kind==='填数',sort=q.kind==='排序',t=r.count+1,d=r.mode==='daily'
  let current='',order=[]
  const valid=()=>!!current&&(!sort||order.length===q.options.length)
  function reflect(){
@@ -195,6 +212,10 @@ function exam(k,r){
  async function submit(){
   if(!valid())return
   voice.off()
+  if(k==='review'){
+   const r=await request('practice',{id:q.id,value:current})
+   return feedback(r.feedback)
+  }
   const res=await request('answer',{key:k,id:q.id,value:current})
   if(res.result)result(k,res.result,true)
   else exam(k,res)
@@ -202,22 +223,23 @@ function exam(k,r){
  const ctrl=(sort||number)?'<div class="typed" id="typed" aria-live="polite"></div>':''
  const opts=number?'<div class="keys">'+[1,2,3,4,5,6,7,8,9,'清空',0,'退格'].map(n=>button(n,()=>{if(typeof n!=='number')return edit(n==='清空');if(current.length>=3)return;current=(current==='0'?'':current)+n;reflect();if(auto)voice.speak(String(n))},typeof n==='number'?'key':'soft')).join('')+'</div>':
  '<div class="'+(sort?'sort':'picks')+'">'+q.options.map((o,i)=>'<div class="pick">'+button(esc(o),()=>pick(i),'option','data-opt="'+i+'" aria-pressed="false"')+button(icon('sound'),()=>voice.choice(q,o),'round','aria-label="听第 '+(i+1)+' 项"')+'</div>').join('')+'</div>'+(sort?'<div class="group">'+button('撤销',()=>edit(false),'bare')+button('重新排',()=>edit(true),'bare')+'</div>':'')
- draw(head(sub[q.sub]+(d?' · '+'ABC'[r.index]+' 卷':k==='w'?' · 周测':' · 综合测评'),home,'退出答题')+
- '<div class="between"><strong>第 '+t+' / '+r.total+' 题</strong><small>'+(r.count?'已保存 '+r.count+' 题':'提交后不能改答')+'</small></div>'+meter(t,r.total)+
- '<section class="box exam">'+hearingTools(q)+prompt(q)+'<p class="note" id="caption" data-q="'+esc(q.id)+'" hidden></p>'+ctrl+opts+button(t===r.total?'确认交卷':'确认答案',submit,'cta','id="submit" disabled')+
- '<small>退出会保留已提交的答案，回来继续这道题。</small></section>','narrow')
+ draw(head(sub[q.sub]+(review?' · 错题复习':d||k==='w'?(k==='w'?' · 周测 ':' · ')+'ABC'[r.index]+' 卷':' · 综合测评'),home,'退出答题')+
+ (review?'<div class="between"><strong>待复习 '+r.reviewCount+' 题</strong><small>不计入考试成绩</small></div>':'<div class="between"><strong>第 '+t+' / '+r.total+' 题</strong><small>'+(r.count?'已保存 '+r.count+' 题':'提交后不能改答')+'</small></div>'+meter(t,r.total))+
+ '<section class="box exam">'+hearingTools(q)+prompt(q)+'<p class="note" id="caption" data-q="'+esc(q.id)+'" hidden></p>'+ctrl+opts+button(review?'检查答案':t===r.total?'确认交卷':'确认答案',submit,'cta','id="submit" disabled')+
+ (review?'<small>答错的题明天再复习。</small>':'<small>退出会保留已提交的答案，回来继续这道题。</small>')+'</section>','narrow')
  reflect();voice.prepare(q);if(auto)voice.auto(q)
 }
 function result(k,r,fresh){
  begin('result')
  const s=state,d=s.mode==='daily',x=s.entries.find(y=>y.key===k)
- const again=!x.passed&&!x.locked&&!s.locked
- const note=s.together&&k!=='w'?(r.passed?'这科已经达标。':'这科还可再挑战。')+'今天赛车只看周测。':r.passed?s.gate?'今天的赛车通行证解锁啦！':s.summary?'四科全部达标！':'这一科的成绩已保存。':s.locked?(d?'今天可以继续学习，明天再来挑战。':'本次周测已完成，先看错题讲解。'):x.passed?'这是之前的成绩，这科已经达标了。':d?'先看讲解，再试一套不同的题。':'先看看错在哪里，再挑战一次。'
+ const again=!x.passed&&!x.locked&&x.stage==='exam'
+ const note=s.gate?'今天的赛车通行证解锁啦！':s.locked?nextHint(s):x.passed?'这一科已经达标，成绩已保留。':k==='w'?'已通过的科目保留，下一套只做未达标的科目。':'先看看错在哪里，再挑战一次。'
+ const retained=k==='w'&&r.combined?Object.keys(r.combined).filter(c=>!r.scores[c]).map(c=>sub[c]).join('、'):''
  const wrong=r.errors.map(q=>'<section class="box review"><div class="between"><b>第 '+q.position+' 题 · '+sub[q.sub]+'</b>'+(q.wordAudio?listen(()=>voice.word(q),'再听单词'):listen(()=>voice.hear(q),'听题'))+'</div>'+prompt(q)+
  '<p>这次选了　'+esc(q.chosen.replaceAll('|',' · '))+'</p><p class="good">正确答案　'+esc(q.answer.replaceAll('|',' · '))+'</p><p>'+esc(q.why)+'</p>'+listen(()=>voice.explain(q),'听讲解')+'</section>').join('')
- draw(head('挑战成绩')+'<section class="box center"><b>'+esc(r.label)+'</b><h1 class="'+(r.passed?'good':'warm')+'">'+r.right+' / '+r.total+' · '+(r.passed?'已达标':'再加把劲')+'</h1>'+(k==='w'?scoreline(r):'')+'<p class="note">'+note+'</p>'+
- (s.gate?button('查看通行证',race,'cta'):button('回首页',home,'cta'))+'</section>'+wrong+(again?button(d?'换一套 · '+'ABC'[x.index]+' 卷':'再次挑战',()=>startExam(k),'cta'):'')+(x.lesson?button('回课堂复习',()=>lesson(x.lesson,'teach'),'bare full'):'')+foot(),'narrow')
- if(fresh&&auto)voice.phase(r.passed?'pass':s.locked?'stop':'retry')
+ draw(head('挑战成绩')+'<section class="box center"><b>'+esc(r.label)+'</b><h1 class="'+(r.passed?'good':'warm')+'">'+r.right+' / '+r.total+' · '+(r.passed?'已达标':'再加把劲')+'</h1>'+(k==='w'?scoreline(r)+(retained?'<p>已保留 '+retained+' 的达标成绩。</p>':''):'')+'<p class="note">'+note+'</p>'+
+ (s.gate?button('查看通行证',race,'cta'):button('回首页',home,'cta'))+'</section>'+wrong+(again?button(x.count?'接着做':d||k==='w'?'换一套 · '+'ABC'[x.index]+' 卷（'+x.total+' 题）':'再次挑战',()=>startExam(k),'cta'):'')+(x.lesson?button('回课堂复习',()=>lesson(x.lesson,'teach'),'bare full'):'')+foot(),'narrow')
+ if(fresh&&auto){if(s.locked)voice.speak(nextHint(s));else voice.phase(r.passed?'pass':'retry')}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)voice.off();else if(screen==='home'&&Date.now()-lastView>2500)run(()=>sync())})
 window.addEventListener('pageshow',e=>{if(e.persisted)run(()=>sync())})
