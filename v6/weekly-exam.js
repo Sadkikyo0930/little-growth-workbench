@@ -188,6 +188,48 @@ sc:[
 ['水边做浮沉实验时应注意什么？',['大人陪同并远离深水','独自去河边','趴在水池边'],0,'做水边实验要有大人陪同，并远离深水区域。']
 ]};
 /* @weekly-dec-paper:end */
+/* 2026-12-27 第 6 次正式周测：卷周 paper_week = '2026-12-20'（隔离候选，未授权不发布）。
+   出题范围：考试日 12/27 前真实已学课程（学习日 24-29，不含学习日 30）：
+   语文 学习日 25/27/28（第 14-16 课）；数学 学习日 24/26/27（第 14-16 课）；
+   英语 学习日 24/25/28/29（第 14-17 课 at/an/ight/sh 复习）；科学 学习日 26/29（第 8-9 课）。
+   题目与选项顺序必须与服务端可信答案 r5_weekly_answer_key_all() 的 '2026-12-20' 键
+   逐字一致（隔离候选 SQL 见 db/candidates/20261216_r5_weekly_dec20_paper_20261220.sql）。 */
+/* @weekly-dec20-paper:begin */
+const WEEK5_QUESTIONS={
+cn:[
+['蓝色雨伞的伞柄上系着什么？',['一条黄色丝带','一条红色细绳','一片银杏叶'],0,'《校门口的蓝色雨伞》中，伞柄上系着黄色丝带，上面还写着“王奶奶”。'],
+['如果小宇捡到雨伞后没有告诉老师，而是悄悄带回家，最可能出现什么结果？',['王奶奶很难找回自己的雨伞','乐乐马上就能借到蓝伞','雨伞会自己飞回学校'],0,'捡到别人的东西要交给老师保管、帮助寻找失主，否则失主很难找回。'],
+['小宇是在哪里发现那张折好的留言纸的？',['书架角落','窗台上','失物盒里'],0,'故事里，小宇在书架角落发现一张折好的留言纸，纸上写着捡到一枚黄色树叶书签的消息；这张留言纸帮助大家找回了书签。'],
+['故事里说书签“消失”了，结合下文，这里的“消失”最接近什么意思？',['被撕成了碎片','暂时找不到，其实还在某个地方','变成了别的东西'],1,'书签只是滑落后被同学放进失物盒，并不是真的没有了。'],
+['故事里说种子会“旅行”，这里的“旅行”是指什么？',['种子自己走去远方','种子借着风飞到别处','种子坐车出门'],1,'蒲公英的种子带着白色绒毛，风一吹就飞到别的地方。'],
+['几个星期后，小宇和妈妈回到河边，看见泥土里长出一株嫩绿的小苗。小宇接下来最合适的做法是？',['继续耐心观察小苗的变化，不急着下结论','马上拔起小苗，看它是不是那颗种子','只看一眼就确定它就是那颗旅行的种子'],0,'妈妈提醒小宇：只看一株小苗，还不能确定就是之前那颗种子。小宇蹲下来认真观察，明白发现大自然的秘密不仅要会观察，还要学会耐心等待。'],
+],
+ma:[
+['5 + 5 + 5 = 5 × 几？',['2','3','4'],1,'3 个 5 相加，写成乘法就是 5×3。'],
+['哪个乘法算式表示 4 个 4 相加？',['4×4','4+4','4×3'],0,'4 个 4 相加可以写成 4×4。'],
+['4×4 图形数独中，某行已有 ○、△、□，还缺哪一个？',['○','☆','△'],1,'每行四种图形各出现一次，缺的是 ☆。'],
+['4×4 图形数独中，每行每列的四种图形各出现几次？',['各 4 次','可以重复','各 1 次'],2,'图形数独每行每列四种图形各出现 1 次。'],
+['4×4 数字数独中，某列已有 2、4、1，空格应填几？',['2','3','4'],1,'每列要填 1、2、3、4 各一次，已有 2、4、1，缺 3。'],
+['4×4 数字数独中，下面哪一行符合“1、2、3、4 各出现一次”？',['1、2、2、4','1、3、3、4','1、2、3、4'],2,'每一行不能重复，1、2、3、4 各出现一次才正确。'],
+],
+en:[
+['听录音，选出你听到的单词。',['hat','cat','pan'],1,'录音读的是 cat（猫），含有 at 拼读块，读作 /kæt/。','cat'],
+['听录音，从下面三个词中选出你听到的单词。',['fan','pan','man'],2,'录音读的是 man（男人），含有 an 拼读块。','man'],
+['听录音，选出你听到的单词（注意开头的发音）。',['ship','thin','hat'],0,'录音读的是 ship（船），sh 发 /ʃ/；thin 含 th，hat 含 at。','ship'],
+['听录音，选出你听到的单词里含有的拼读块。',['at','ight','sh'],1,'录音读的是 night（夜晚），含有 ight 拼读块。','night'],
+['“fish”的中文意思是？',['帽子','鱼','夜晚'],1,'fish 是“鱼”，和 ship 一样含有 sh，sh 发 /ʃ/。'],
+['“I see a ship at night.”最接近哪个意思？',['我在早上看见一条鱼。','我晚上想去坐船。','我在夜晚看见一艘船。'],2,'see 是“看见”，ship 是“船”，at night 是“在夜晚”。'],
+],
+sc:[
+['蝴蝶通常有几条腿？',['6 条','4 条','8 条'],0,'昆虫通常有 6 条腿，蝴蝶是昆虫。'],
+['蜘蛛有 8 条腿。蜘蛛是不是昆虫？',['是','不是','有时是'],1,'昆虫通常有 6 条腿、身体分 3 部分；蜘蛛有 8 条腿，不是昆虫。'],
+['昆虫的身体通常分成几个部分？',['2 部分','5 部分','3 部分'],2,'昆虫的身体通常分成 3 部分。'],
+['实验结果和预测不一样时，应该怎样做？',['把数据改成和预测一样','记录真实结果并重新思考','不再做实验'],1,'尊重真实记录、重新思考，是科学探究的重要习惯。'],
+['想知道光对植物的影响，除了光照外，其他条件应该怎样？',['尽量保持相同','全部改成不同','只看一盆植物'],0,'控制变量：除光照外其他条件尽量保持相同。'],
+['科学观察时，下面哪种做法更合适？',['凭印象写下想看到的','只看一次就下结论','认真记录实际观察到的现象'],2,'科学观察要如实记录实际看到的现象。'],
+]
+};
+/* @weekly-dec20-paper:end */
 
 const ids=['cn','ma','en','sc'];
 let practice=false,current=null,viewAttempt=null;
@@ -244,6 +286,7 @@ function roundSlotKey(paperWeek,examDate){return String(paperWeek)+'@'+String(ex
 function paperQuestionPools(paperWeek){
  const bank=bankOfPaper(paperWeek);
  if(bank==='week4')return WEEK4_QUESTIONS;
+ if(bank==='week5')return WEEK5_QUESTIONS;
  if(bank==='week3')return WEEK3_QUESTIONS;
  if(bank==='week2')return WEEK2_QUESTIONS;
  if(bank==='base')return QUESTIONS;
@@ -511,7 +554,7 @@ function weeklyRounds(exam){
  for(let i=0;i<exam.questions.length;i++){
   const ref=exam.questions[i],ans=exam.answers[i];
   if(!ref||!ans)continue;
-  const pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;
+  const pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week5'?WEEK5_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;
   const row=pool[ref.id][ref.idx];
   const idx=counts[ref.id]++;
   const chosenText=ans.chosen!==undefined?ans.chosen:ans.selected;
@@ -606,6 +649,7 @@ function refreshWeeklySyncUi(){
 function build(week,examDate){
  const bank=bankOfPaper(week),picked={};
  if(bank==='week4'){ids.forEach(id=>{picked[id]=WEEK4_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week4'}))});}
+ else if(bank==='week5'){ids.forEach(id=>{picked[id]=WEEK5_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week5'}))});}
  else if(bank==='week3'){ids.forEach(id=>{picked[id]=WEEK3_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week3'}))});}
  else if(bank==='week2'){
   ids.forEach(id=>{picked[id]=WEEK2_QUESTIONS[id].map((_,i)=>({id,idx:i,bank:'week2'}))});
@@ -649,7 +693,7 @@ function enter(preview,requestedWeek){
  saveExam();$('weeklyActions').hidden=true;
  current.finishedAt?renderResult():render();
 }
-function question(i){const ref=current.questions[i],pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;return {ref,row:pool[ref.id][ref.idx]}}
+function question(i){const ref=current.questions[i],pool=ref.bank==='week4'?WEEK4_QUESTIONS:ref.bank==='week5'?WEEK5_QUESTIONS:ref.bank==='week3'?WEEK3_QUESTIONS:ref.bank==='week2'?WEEK2_QUESTIONS:QUESTIONS;return {ref,row:pool[ref.id][ref.idx]}}
 function answeredCount(){return Object.keys(current.answers).length}
 function revealWeeklyNext(){
  const btn=$('weeklyNext');if(!btn||btn.hidden)return;
@@ -663,7 +707,13 @@ function render(){const n=answeredCount();if(n>=current.questions.length){finish
  $('weeklyProgress').textContent=examHeaderText(current.examDate)+' · 第 '+(n+1)+' / '+current.questions.length+' 题'+(practice?' · 家长试做':(officialExamOk(current.examDate,current.week)?' · 本周正式测评':' · 复习卷（正式卷未发布）'));
  $('weeklyBar').style.width=Math.round(n/current.questions.length*100)+'%';$('weeklySubject').textContent=SUBJECTS[ref.id]+' · 知识挑战';$('weeklyQuestion').textContent=row[0];
  $('weeklyFeedback').textContent='';$('weeklyNext').hidden=true;
- $('weeklyListen').style.display='inline-block';$('weeklyListen').onclick=()=>speakPrompt(row[0],ref.id);
+ // 听音题：题干只显示任务指令（row[0]），点击喇叭只播放 row[4] 的英语录音，不显示待听单词/答案文本；
+ // 选项不提供朗读按钮，避免任何选项语音泄露正确答案。常规题保持题干与选项可点击朗读。
+ const listen=isListeningRow(row)?row[4].trim():'';
+ $('weeklyListen').style.display='inline-block';
+ $('weeklyListen').setAttribute('aria-label',listen?'播放英语录音':'朗读题目');
+ $('weeklyListen').title=listen?'播放英语录音（不会显示或提交答案）':'朗读题目';
+ $('weeklyListen').onclick=()=>{if(listen)speakOption(listen,'en');else speakPrompt(row[0],ref.id)};
  const order=[0,1,2].sort((a,b)=>((a+n*7+ref.idx*3+Number(current.week.replace(/-/g,'')))%3)-((b+n*7+ref.idx*3+Number(current.week.replace(/-/g,'')))%3));
  $('weeklyOptions').innerHTML='';
  order.forEach(choice=>{
@@ -676,9 +726,9 @@ function render(){const n=answeredCount();if(n>=current.questions.length){finish
  voice.setAttribute('aria-label','朗读选项：'+text);voice.title='朗读这个选项（不会提交答案）';voice.textContent='🔊';
  voice.style.cssText='flex:0 0 52px;min-height:56px;border:2px solid #b7d8ef;background:#ecf8ff;border-radius:14px;font-size:22px;touch-action:manipulation';
  voice.onclick=()=>speakOption(text,ref.id);
- // 拼音认读测评要求独立辨音，选项不提供朗读提示。
+ // 拼音认读测评要求独立辨音，选项不提供朗读提示；听音题所有选项一律不提供语音，避免选项语音泄露正确答案。
  const isPinyinRecognition=ref.id==='cn'&&/拼音|音节|声母|韵母|认读/.test(row[0]);
- if(!isPinyinRecognition)wrap.appendChild(voice);
+ if(!isPinyinRecognition&&!listen)wrap.appendChild(voice);
  $('weeklyOptions').appendChild(wrap);
 });
  if(n>0)requestAnimationFrame(()=>{try{$('weeklyPlay').scrollIntoView({block:'start',inline:'nearest',behavior:'smooth'})}catch(e){$('weeklyPlay').scrollIntoView()}});
@@ -712,6 +762,7 @@ function speakOption(message,id){
   synth.speak(u);
  });
 }
+function isListeningRow(row){return Array.isArray(row)&&typeof row[4]==='string'&&row[4].trim()!==''}
 function speakPrompt(message,id){speakOption(message,id)}
 function answerQuestion(index,choice){if(current.answers[index])return;const {ref,row}=question(index),ok=choice===row[2];
  current.answers[index]={subject:ref.id,selected:choice,correct:ok,question:row[0],chosen:row[1][choice],answer:row[1][row[2]],explanation:row[3]};

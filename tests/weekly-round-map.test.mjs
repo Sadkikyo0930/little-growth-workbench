@@ -68,26 +68,29 @@ test('W2b 首轮之前没有正式序号（不得编造第 0 次）', () => {
 
 /* ---------------- W3 已发布题库集合（候选：3 卷 + 新卷 12-13） ---------------- */
 
-test('W3a 候选已发布题库 = 原 3 卷 + 2026-12-13（与服务端 SQL 候选一致）', () => {
+test('W3a 候选已发布题库 = 原 3 卷 + 2026-12-13 + 2026-12-20（与服务端 SQL 候选一致）', () => {
   assert.deepEqual(R.PUBLISHED_WEEKLY_PAPERS,
-    ['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13']);
-  assert.deepEqual(['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13', '2026-12-06'].filter(R.weeklyPaperPublished),
-    ['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13']);
+    ['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13', '2026-12-20']);
+  assert.deepEqual(['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13', '2026-12-20', '2026-12-06'].filter(R.weeklyPaperPublished),
+    ['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-13', '2026-12-20']);
 });
 
-test('W3b 12/06 仍未发布 -> fail-closed；12/13 为候选新卷', () => {
+test('W3b 12/06 仍未发布 -> fail-closed；12/13 与 12/20 为候选新卷，12/27 映射 12/20', () => {
   assert.equal(R.weeklyPaperPublished('2026-12-06'), false);
   assert.equal(R.weeklyPaperPublished(R.paperWeekForExam('2026-12-13')), false);
   assert.equal(R.weeklyPaperPublished('2026-12-13'), true);
+  assert.equal(R.weeklyPaperPublished('2026-12-20'), true);
+  assert.equal(R.officialExamOk('2026-12-27'), true);
 });
 
 /* ---------------- W4 题库分派 ---------------- */
 
-test('W4a 四个已发布卷各自唯一分派', () => {
+test('W4a 五个已发布卷各自唯一分派', () => {
   assert.equal(R.bankOfPaper('2026-11-15'), 'base');
   assert.equal(R.bankOfPaper('2026-11-22'), 'week2');
   assert.equal(R.bankOfPaper('2026-11-29'), 'week3');
   assert.equal(R.bankOfPaper('2026-12-13'), 'week4');
+  assert.equal(R.bankOfPaper('2026-12-20'), 'week5');
 });
 
 test('W4b 未发布卷不得回落到旧题库（否则就是“旧题伪装新题”）', () => {
