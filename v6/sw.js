@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261223-v6-r2-weekly-1227-v51';
+const VERSION='20261223-v6-parent-coach-v1';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -7,6 +7,8 @@ const ROOT=new URL(self.registration.scope);
 // 第二轮的入口、课程框架和重连提示单独保留。语音和插图仍使用有数量限制的运行时缓存。
 // 只收录随网页发布的静态文件，不缓存身份、成绩、试卷接口或答题结果。
 const R2_FILES=[
+ './round2/coach-boot.mjs','./round2/coach-ui.mjs','./round2/coach-model.mjs',
+ './round2/coach-art.mjs','./round2/coach-style.mjs','./round2/skills.mjs','./round2/strategies.mjs',
  './round2/index.html','./round2/main.js','./round2/voice.js','./round2/globals.css',
  './round2/endpoint.mjs','./round2/entry.js','./round2/grades.mjs','./round2/icon.webp',
  './round2/room/class.html','./round2/room/class.js','./round2/room/course.css'

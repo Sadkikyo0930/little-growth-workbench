@@ -96,7 +96,7 @@ function home(){
  let gate='<section class="ticket '+(s.gate?'open':'')+'"><div class="flag">'+icon(s.gate?'flag':'lock')+'</div><div class="copy"><h2>赛车通行证 <small>'+badge+'</small></h2><p>'+gateText+'</p></div>'+(s.gate?button('查看通行证',race,'gold'):'')+'</section>'
  if(monthly)gate+='<div class="box">'+(s.summary?'<h2>综合测评全部达标！</h2><p>四科成绩已保存。</p>':'<b>综合测评已达标 '+passed+' / 4 科</b><p class="note">已达标的科目保留，只需继续未达标的科目。</p>'+meter(passed,4))+'</div>'
  let poems=s.poems.length?'<section class="box"><h2>古诗小书架</h2><p class="note">先看图背一背，再请家长听一听。</p>'+s.poems.map(p=>'<div class="poem">'+button(icon('book')+esc(p.title)+((p.due&&!p.review)?' · 今日复习':''),()=>lesson(p,'recall'),'bare')+button(s.gradedPoems[p.id]||'家长记录',()=>grade(p),'soft')+'</div>').join('')+'</section>':''
- const review=s.reviewTotal?'<section class="box"><div class="between"><h2>错题小练习</h2><b>'+s.reviewTotal+' 题</b></div><p class="note">'+(s.reviewCount?'今天可以复习 '+s.reviewCount+' 题。答对一题就收起一题，答错的明天再来。':'今天没有待复习的题，明天再来看看。')+' 复习不影响赛车通行证。</p>'+(s.reviewCount?button('开始复习',startReview,'soft full'):'')+'</section>':''
+ const review=s.reviewTotal?'<section class="box"><div class="between"><h2>错题小练习</h2><b>'+s.reviewTotal+' 题</b></div><p class="note">'+(s.reviewCount?'今天可以复习 '+s.reviewCount+' 题。答对一题就收起一题，答错的明天再来。':'今天没有待复习的题，明天再来看看。')+(s.transferCount?' 其中有 '+s.transferCount+' 道同类练习。':'')+' 复习不影响赛车通行证。</p>'+(s.reviewCount?button('开始复习',startReview,'soft full'):'')+'</section>':''
  draw(banner+intro+panels+gate+review+poems+'<div class="between tools">'+button(icon('clock')+'学习记录',historyPage,'bare')+button('刷新进度',sync,'bare')+'</div>'+foot())
 }
 function nextHint(s){
@@ -110,7 +110,7 @@ async function startReview(){
 }
 function feedback(q){
  begin('feedback')
- draw(head('错题小练习')+'<section class="box review">'+line(q.correct?'答对啦！':'再看一遍讲解',q.correct?'这道题已经收好。':'明天还可以再试一次。')+prompt(q)+
+ draw(head(q.transfer?'同类小练习':'错题小练习')+'<section class="box review">'+line(q.correct?'答对啦！':'再看一遍讲解',q.correct?'这道题已经收好。':'明天还可以再试一次。')+prompt(q)+
   '<p>你选了　'+esc(q.chosen.replaceAll('|',' · '))+'</p><p class="good">正确答案　'+esc(q.answer.replaceAll('|',' · '))+'</p><p>'+esc(q.why)+'</p>'+listen(()=>voice.explain(q),'听讲解')+'</section>'+
   (state.reviewCount?button('下一题 · 还有 '+state.reviewCount+' 题',startReview,'cta'):'')+button('回首页',home,'soft full')+foot(),'narrow')
  if(auto)voice.explain(q)
@@ -223,7 +223,7 @@ function exam(k,r){
  const ctrl=(sort||number)?'<div class="typed" id="typed" aria-live="polite"></div>':''
  const opts=number?'<div class="keys">'+[1,2,3,4,5,6,7,8,9,'清空',0,'退格'].map(n=>button(n,()=>{if(typeof n!=='number')return edit(n==='清空');if(current.length>=3)return;current=(current==='0'?'':current)+n;reflect();if(auto)voice.speak(String(n))},typeof n==='number'?'key':'soft')).join('')+'</div>':
  '<div class="'+(sort?'sort':'picks')+'">'+q.options.map((o,i)=>'<div class="pick">'+button(esc(o),()=>pick(i),'option','data-opt="'+i+'" aria-pressed="false"')+button(icon('sound'),()=>voice.choice(q,o),'round','aria-label="听第 '+(i+1)+' 项"')+'</div>').join('')+'</div>'+(sort?'<div class="group">'+button('撤销',()=>edit(false),'bare')+button('重新排',()=>edit(true),'bare')+'</div>':'')
- draw(head(sub[q.sub]+(review?' · 错题复习':d||k==='w'?(k==='w'?' · 周测 ':' · ')+'ABC'[r.index]+' 卷':' · 综合测评'),home,'退出答题')+
+ draw(head(sub[q.sub]+(review?(q.transfer?(q.retry?' · 同类题再试':' · 换一道试试'):' · 错题复习'):d||k==='w'?(k==='w'?' · 周测 ':' · ')+'ABC'[r.index]+' 卷':' · 综合测评'),home,'退出答题')+
  (review?'<div class="between"><strong>待复习 '+r.reviewCount+' 题</strong><small>不计入考试成绩</small></div>':'<div class="between"><strong>第 '+t+' / '+r.total+' 题</strong><small>'+(r.count?'已保存 '+r.count+' 题':'提交后不能改答')+'</small></div>'+meter(t,r.total))+
  '<section class="box exam">'+hearingTools(q)+prompt(q)+'<p class="note" id="caption" data-q="'+esc(q.id)+'" hidden></p>'+ctrl+opts+button(review?'检查答案':t===r.total?'确认交卷':'确认答案',submit,'cta','id="submit" disabled')+
  (review?'<small>答错的题明天再复习。</small>':'<small>退出会保留已提交的答案，回来继续这道题。</small>')+'</section>','narrow')

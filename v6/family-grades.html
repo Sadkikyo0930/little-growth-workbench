@@ -68,6 +68,8 @@
 .r2-yes{color:#07645a}.r2-no{color:#a6401f}.r2-scores{font-size:14px;color:#254e65}
 .r2-more{min-height:46px;background:#e9f3ff;border:0;border-radius:14px;width:100%;color:#175591;font-size:16px;cursor:pointer}
 #lion-r2-report[hidden],.r2-more[hidden]{display:none!important}
+#lion-parent-coach[hidden],#btn-coach[hidden]{display:none!important}
+#lion-parent-coach{display:block;margin:0 auto 20px;max-width:550px;scroll-margin-top:8px}
 </style></head>
 <body>
 <header>
@@ -77,6 +79,7 @@
 
 <section class="card">
   <div class="row">
+    <button type="button" class="btn" id="btn-coach" hidden>家长工作台</button>
     <button class="btn" id="btn-load">刷新云端成绩</button>
     <button class="btn ghost" id="btn-login" hidden>去登录家长账号</button>
     <button class="btn ghost" id="btn-dashboard">返回家庭管理</button>
@@ -84,6 +87,7 @@
   <p class="status" id="status">正在确认家长身份…</p>
 </section>
 
+<section id="lion-parent-coach" aria-label="家长工作台" hidden></section>
 <section id="lion-r2-report" class="card" hidden aria-live="polite"></section>
 <h2 id="first-round-heading" hidden style="max-width:860px;margin:22px auto 12px;font-size:18px">第一轮 · 成绩与同步</h2>
 <section class="card sync-card" id="sync" hidden></section>
@@ -404,6 +408,9 @@ function render(days, meta) {
 async function load() {
   const loadId=++latest
   window.dispatchEvent(new Event('r2-grades-reset'))
+  $('btn-coach').hidden=true
+  $('lion-parent-coach').hidden=true
+  $('lion-parent-coach').replaceChildren()
   for(const id of ['lion-r2-report','sync','dayAlign','report']){
    $(id).replaceChildren()
    if(id!=='report')$(id).hidden=true
@@ -430,6 +437,13 @@ async function load() {
   }
 
   if(loadId!==latest)return
+  import('./round2/coach-boot.mjs').then(({mount})=>{
+   if(loadId===latest)mount($('lion-parent-coach'),$('btn-coach'),RDB_REAL,currentMember,{family_id:member.family_id,uid:member.uid})
+  }).catch(()=>{if(loadId===latest){
+   const el=$('lion-parent-coach')
+   el.hidden=false
+   el.textContent='工作台资源暂未加载，请联网刷新。原有成绩单仍可查看。'
+  }})
   import('./round2/grades.mjs').then(({loadRound2})=>{
    if(loadId===latest)return loadRound2(member,RDB_REAL)
   }).catch(()=>{if(loadId===latest){
