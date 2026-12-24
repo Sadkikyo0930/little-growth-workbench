@@ -313,6 +313,20 @@
 </div>
 <div class="confetti" id="confetti"></div>
 
+<script>
+// 即使云端模块加载失败，也能返回原来的学堂。只允许固定站内路径。
+{
+  const back = document.getElementById('backLink');
+  const params = new URLSearchParams(location.search);
+  if (params.get('from') === 'round2') {
+    back.href = './round2/index.html';
+    back.textContent = '‹ 回学堂';
+  } else if (params.get('d')) {
+    // 原入口只保留已有的设备参数，不透传家庭或跳转地址。
+    back.href = './index.html?d=' + encodeURIComponent(params.get('d'));
+  }
+}
+</script>
 <script type="module">
 import { loadState, assembleVehicle, deviceToken, buildProgress, assembledList, messageOf, FragmentError } from './r5/fragment-client.mjs';
 import { memberState, memberAssemble } from './r5/member-fragments.mjs';
@@ -416,7 +430,7 @@ function render() {
   // 待组装
   const pending = progress.filter(p => !p.owned);
   const ready = pending.filter(p => p.ready);
-  $('pendingCount').textContent = pending.length
+  $('pendingCount').textContent = !progress.length ? '' : pending.length
     ? (ready.length ? `${ready.length} 辆可以组装` : '继续学习攒碎片')
     : '全部组装完成';
 
@@ -446,7 +460,7 @@ function render() {
         <div class="meta"><span class="num">${rows}</span><span style="margin-left:auto">${action}</span></div>
       </div>
     </div>`;
-  }).join('') : `<div class="empty">🎉 两辆碎片赛车都已经组装好啦</div>`;
+  }).join('') : `<div class="empty">${progress.length ? '🎉 碎片赛车都已经组装好啦' : '暂时没读到赛车目录，请稍后刷新。'}</div>`;
 
   // 已组装
   const done = assembledList(state);
@@ -659,13 +673,6 @@ $('sheetCancel').addEventListener('click', closeSheet);
 $('sheetOk').addEventListener('click', doAssemble);
 $('winClose').addEventListener('click', () => $('win').classList.remove('show'));
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
-
-// 只把 ?d= 继续传给首页（同一台赛车设备）；家庭永远由服务端成员表决定，
-// 所以这里**不再**透传 ?family=，页面也没有任何「换一个家庭」的入口。
-try {
-  const d = new URLSearchParams(location.search).get('d');
-  if (d) $('backLink').href = './index.html?d=' + encodeURIComponent(d);
-} catch { /* 忽略 */ }
 
 $('wrap').classList.add('loading');
 refresh();

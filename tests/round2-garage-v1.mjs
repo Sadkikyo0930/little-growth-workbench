@@ -1,0 +1,139 @@
+// 在项目根目录运行 node tests/round2-garage-v1.mjs。使用 Playwright Chromium，拦截所有请求，仅用模拟存档。
+import {createRequire} from 'node:module'
+import {readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import {FRAGMENT_PROGRAM} from '../v6/r5/catalog.mjs'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+try{
+ const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+ const origin='http://127.0.0.1:43567',base=origin+'/v6/',home=base+'round2/index.html',garage=base+'assemble-center.html'
+ const calls=[],errors=[],device='mock-device'
+ const [normal,rare]=FRAGMENT_PROGRAM.vehicles
+ const pieces={frag_common:11,frag_scholar:3},owned={}
+ let mode='daily',gate=false,locked=false,caseId='ok',day=1
+ function lesson(key,title,focus){
+  return {key,title,stage:gate?'pass':locked?'locked':'teach',lesson:{id:key+'1',sub:key,n:1,focus},tries:[],total:10,passed:gate,locked,index:0,count:0}
+ }
+ function state(){
+  if(mode==='welcome')return {welcome:true,ready:true}
+  const entries=mode==='daily'?[lesson('c','山里的小路','读一读，认一认'),lesson('m','苹果分一分','把苹果分成两份')]:
+   (mode==='weekly'?['w']:['c','m','e','s']).map(k=>({key:k,title:'测评',stage:'exam',tries:[],total:k==='w'?24:20,index:0}))
+  return {mode,gate,locked,day,completed:day-1,date:'2026-12-25',week:1,entries,poems:[],reviewTotal:0,history:[],prior:{best:{}},revision:1}
+ }
+ await ctx.addInitScript(d=>{localStorage.setItem('r5_device',d);localStorage.setItem('r5_family','mock-family')},device)
+ await ctx.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url()),path=url.pathname
+  if(url.origin!==origin){errors.push('Unexpected network origin');return route.abort()}
+  if(path.startsWith('/v6/')){
+   if(caseId==='missingModule'&&path.endsWith('/fragment-client.mjs'))return route.abort()
+   if(path==='/v6/round2/room/class.html')return route.fulfill({contentType:'text/html',body:'<h1>Mock classroom</h1>'})
+   if(path==='/v6/r5/config.mjs')return route.fulfill({contentType:'text/javascript',body:"export const R5_CONFIG={base:location.origin+'/r5',familyId:'mock-family'};export const isDebug=()=>false"})
+   const file=new URL('..'+path,import.meta.url)
+   const body=await readFile(file)
+   const type={js:'text/javascript',mjs:'text/javascript',css:'text/css',webp:'image/webp',png:'image/png',html:'text/html'}[path.split('.').pop()]
+   return route.fulfill({body,contentType:type})
+  }
+  if(path==='/favicon.ico')return route.fulfill({status:204})
+  calls.push(path)
+  if(req.headers()['x-r5-device']!==device)errors.push('Wrong device')
+  if(path==='/r5/v1/child/round2'){
+   const {op}=req.postDataJSON()
+   if(!['read','history'].includes(op))errors.push('Unexpected learning action '+op)
+   return route.fulfill({json:state()})
+  }
+  if(path==='/r5/v1/racing/fragment/pending-list')return route.fulfill({json:{status:'OK'}})
+  if(path==='/r5/v1/racing/save/get'){
+   if(caseId==='down')return route.abort()
+   if(caseId==='empty')return route.fulfill({json:{status:'OK',fragment_program:FRAGMENT_PROGRAM,fragment:{fragments:{},owned}}})
+   if(caseId==='broken')return route.fulfill({json:{status:'OK'}})
+   const fragment_program=caseId==='noCatalog'?null:FRAGMENT_PROGRAM
+   return route.fulfill({json:{status:'OK',fragment_program,fragment:{fragments:pieces,owned}}})
+  }
+  errors.push('Unexpected endpoint '+path);return route.abort()
+ })
+ const page=await ctx.newPage()
+ page.setDefaultTimeout(4000)
+ page.on('pageerror',e=>errors.push(e.message))
+ const link=page.getByRole('link',{name:/我的车库/})
+ const check=async label=>{
+  await page.locator('.garage').getByText(label,{exact:false}).first().waitFor()
+  assert.equal(await link.count(),1)
+  assert.equal(await link.evaluate(a=>a.href),garage+'?from=round2')
+  assert(await link.evaluate(a=>a.getBoundingClientRect().bottom<innerHeight && a.offsetHeight>=44 && a.scrollWidth<=a.clientWidth && document.documentElement.scrollWidth<=innerWidth))
+ }
+ const inspect=async id=>{
+  if(process.env.PREVIEW_DIR)await page.screenshot({path:process.env.PREVIEW_DIR+'/'+id+'.png'})
+ }
+ await page.goto(home)
+ await check('还差 1 片')
+ assert.match(await link.innerText(),/雷霆破晓 · 11\/12 片/)
+ await link.locator('img').waitFor()
+ await inspect('home')
+ for(const [width,height] of [[320,568],[375,667],[430,932],[768,1024],[1024,768]]){
+  await page.setViewportSize({width,height});await check('还差 1 片')
+  if([320,768].includes(width))await inspect('home'+width)
+ }
+ await page.setViewportSize({width:390,height:844})
+ assert.equal(await page.locator('.ticket button').count(),0)
+ assert.deepEqual(calls,['/r5/v1/child/round2','/r5/v1/racing/save/get'])
+ await link.click()
+ await page.locator('#pending').getByText('还差 1 片').waitFor()
+ assert.equal(page.url(),garage+'?from=round2')
+ assert.equal(await page.locator('#backLink').evaluate(a=>a.href),home)
+ assert.match(await page.locator('#wCommon').innerText(),/11\s*\/\s*12/)
+ assert.match(await page.locator('#wRare').innerText(),/3\s*\/\s*8/)
+ await inspect('garage')
+ pieces.frag_common=12
+ await page.locator('#backLink').click()
+ await check('可以组装啦')
+ await link.click()
+ await page.locator('[data-assemble="'+normal.vehicle_id+'"]').click()
+ await page.locator('#sheet.show').waitFor()
+ await page.locator('#sheetCancel').click()
+ assert.equal(await page.locator('#sheet.show').count(),0)
+ console.log('PASS 手机和平板布局、碎片差额、往返更新、组装需确认')
+ owned[normal.vehicle_id]=true;pieces.frag_common=0;pieces.frag_scholar=7
+ await page.locator('#backLink').click();await check('还差 1 片')
+ assert.match(await link.innerText(),/秋名疾影 · 7\/8 片/)
+ await page.getByRole('button',{name:'学习记录'}).click()
+ await page.getByRole('button',{name:'回首页'}).click();await check('还差 1 片')
+ owned[rare.vehicle_id]=true
+ await page.getByRole('button',{name:'刷新进度'}).click();await check('碎片赛车都组装好啦')
+ delete owned[rare.vehicle_id];pieces.frag_scholar=0
+ for(const setup of [['daily',false,true],['daily',true,false],['weekly',false,false],['final',false,false]]){
+  ;[mode,gate,locked]=setup
+  day=30
+  await page.goto(home);await check('还差 8 片')
+  assert.equal(await page.locator('.ticket button').count(),gate?1:0)
+ }
+ console.log('PASS 跳过已拥有车辆、学习记录、刷新、全组装、零片、锁定、达标、周测、综合测评')
+ mode='welcome'
+ await page.goto(home);await check('还差 8 片')
+ await page.getByText('前往家长成绩单').waitFor()
+ assert.equal(await page.locator('.lessons,.ticket').count(),0)
+ mode='daily'
+ for(caseId of ['down','broken','empty','noCatalog','missingModule']){
+  await page.goto(home);await check('碎片未同步，点开重试')
+  assert.equal(await page.getByText('开始上课').count(),2)
+  assert.doesNotMatch(await link.innerText(),/还差|0 片|组装好/)
+  if(caseId==='down'){
+   await page.getByText('开始上课').first().click()
+   await page.locator('#classroom').waitFor()
+   assert.match(await page.locator('#classroom').getAttribute('src'),/room\/class.html\?lesson=c1/)
+   await page.goto(home)
+  }
+  await link.click()
+  assert.equal(await page.locator('#backLink').evaluate(a=>a.href),home)
+  if(caseId==='noCatalog')await page.getByText('暂时没读到赛车目录',{exact:false}).waitFor()
+ }
+ caseId='ok'
+ await page.goto(garage+'?d=mock-device')
+ assert.equal(await page.locator('#backLink').evaluate(a=>a.href),base+'index.html?d=mock-device')
+ await page.goto(garage+'?from=https://example.invalid/')
+ assert.equal(await page.locator('#backLink').evaluate(a=>a.href),base+'index.html')
+ await page.goto(home+'?d=ignored')
+ await check('碎片未同步，点开重试')
+ assert.deepEqual(errors,[])
+ console.log('PASS 等待家长确认、车库断网时仍可点进课堂、断网、无效响应、空目录、模块加载失败、旧入口、身份参数隔离。没有发片、扣片、赛车或外部请求')
+}finally{await browser.close()}
