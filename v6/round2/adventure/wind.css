@@ -1,0 +1,47 @@
+.a5,.a6,.a7,.a8,.a9,.windLast{background-image:url(wind.webp);background-size:202% 303%}
+.a5{background-position:.5% .25%}.a6{background-position:99.5% .25%}.a7{background-position:.5% 50%}.a8{background-position:99.5% 50%}.a9{background-position:.5% 99.75%}.windLast{background-position:99.5% 99.75%}
+.chapters{order:-1;display:flex;gap:5px;padding:0 var(--pad) 12px}
+.chapters button{flex:1;border-radius:14px;background:#e6f2f3;color:#365875;font-size:16px}
+.chapters [aria-pressed=true]{background:var(--navy);color:#fff8dd;box-shadow:inset 0 -4px #052644}
+@media(min-width:760px){
+.chapters{grid-column:2;grid-row:2;padding:18px 20px 0}.desk{grid-column:2;grid-row:3;padding-top:17px}.hero{grid-column:1;grid-row:2/4}.mast{grid-row:1}.postcard{grid-template-rows:auto auto 1fr}
+}
+@media(max-width:759px){.hero{max-height:31svh;display:flex;align-items:center;overflow:hidden}.hero .art{flex:none}.desk{gap:clamp(9px,1.55vh,18px)}.chapters{padding-bottom:8px}.foot{flex-wrap:wrap}}
+@media(max-width:370px){.chapters button{font-size:15px}.foot .bulbs{font-size:14px}.taskText b{font-size:17px}}
+.windPanel .board{display:grid;gap:17px}
+.windPanel .inst{min-height:0}
+.windPanel .pick{flex-direction:column;min-height:78px;font-size:clamp(19px,5.7vw,24px);gap:3px}
+.windPanel .pick small{font-size:17px}
+.windPanel .pick b{font-size:32px;line-height:1.08}
+.windPanel .pick .hut{width:62%;max-width:63px}
+.windPanel .pick:has(.hut){gap:5px}
+.windPanel .listenWord{font-size:29px;justify-self:center}
+.example{font:900 clamp(24px,7.7vw,36px)/1.55 ui-rounded,system-ui,sans-serif;color:var(--navy);text-align:center;padding:8px;background:#e4f3f5;border-radius:19px}
+.example em{font-style:normal;color:#a6460a}
+.verse{grid-template-columns:1fr;gap:12px}.verse .word{min-height:56px;padding:6px 32px}.verse span{letter-spacing:.16em;font-size:23px}.verse .word .ic{top:calc(50% - 10px);width:20px;height:20px}
+.study .reading,.windPanel .reading[data-k=cue]{background:#ffdf78;color:#133657}
+.study .word{gap:2px}.study .word .ic{width:19px;height:19px}
+.glyph{width:111px;justify-self:center}.pictures .word{flex-direction:row;align-items:center;justify-content:space-evenly;min-height:117px;padding-top:20px}.pictures .glyph{width:54%}.pictures b{font-size:30px}
+.houses{grid-template-columns:repeat(3,1fr);gap:8px}.houses .word{padding:30px 3px 12px}.houses .hut{width:78%}.houses span{font-size:34px}.houses em{font-size:23px}
+.longPicks{flex-direction:column;gap:12px}.longPicks .voicePair{flex-direction:row}.longPicks .pick{min-height:50px;font-size:21px;letter-spacing:.1em}
+.cargo,.abacus,.batch{background:#e5f5f6;border:2px solid #bddddd;padding:14px;border-radius:21px;display:flex;align-items:center;justify-content:space-around;gap:12px}
+.cargo{flex-direction:column;min-height:135px}.cargo b{font-size:18px}.crates{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;min-height:39px}
+.crates b{font-size:17px;display:grid;place-items:center;width:37px;height:37px;background:#ffcc5e;border-radius:8px;border:2px solid #9e5913;box-shadow:inset 0 -4px #ed9a35;color:#643a05}
+.crates i,.tenframe i{flex:none;width:17px;height:17px;display:block;border-radius:50%;background:#269bc1;border:1.5px solid #0d5e8e}
+.batch{flex-direction:column}.batch>b{font-size:24px;line-height:1}
+.abacus>div{align-self:stretch;flex:1;min-width:0;text-align:center}
+.abacus>div+div{border-left:2px dashed #90b2bd;padding-left:9px}
+.abacus small{font-size:18px;display:block;margin-bottom:12px}
+.tenframe{display:grid;grid-template-columns:repeat(5,1fr);gap:6px 3px;margin:auto;max-width:166px}.tenframe i{width:100%;aspect-ratio:1;height:auto;background:#fff;border:1.5px dashed #568198}
+.tenframe .full{background:#2e97c6;border:2px solid #1a6289}.tenframe .new{background:#ffae3f;border:2px solid #a05b0c;animation:pop .24s both}
+.loose,.labText{text-align:center;font-size:18px}.loose b{color:#a6490e}
+.lab{gap:8px}.lab button{padding:7px 2px;font-size:17px;min-height:52px}
+.machine{display:block;width:100%;background:#e0f2f5;border-radius:20px;border:2px solid #b8d7df}
+.machine .spin{transform-origin:0 0;animation:cog 5s infinite linear paused}.machine.running .spin{animation-play-state:running}
+.machine .other,.machine.reverse .spin{animation-direction:reverse}.machine.reverse .other{animation-direction:normal}
+@keyframes cog{to{transform:rotate(360deg)}}
+@media(max-height:700px){.windPanel .board{gap:12px}.study .word{min-height:90px}.verse .word{min-height:49px}.windPanel .pick{min-height:62px}.longPicks .pick{min-height:46px}.abacus,.batch{padding:10px;gap:6px}.windPanel #feedback{margin:11px 0}}
+@media(max-width:360px){.crates b{width:30px;height:32px;font-size:15px}.abacus{padding:9px;gap:6px}.windPanel .bar{font-size:14px}.study .word span{font-size:21px}.study .word small{font-size:15px}.windPanel .pick{font-size:18px}}
+
+.windPanel #buttons button{scroll-margin-bottom:max(26px,env(safe-area-inset-bottom))}.windPanel .board:has(.cargo,.abacus,.machine){animation:none}
+.windPanel .picks>.pick{font-size:clamp(36px,11vw,50px);min-height:100px}

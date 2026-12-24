@@ -20,11 +20,11 @@ function line(t,subtext){return '<h1>'+esc(t)+'</h1><p class="note">'+esc(subtex
 function foot(){return '<footer>第二轮 · 小狮子学堂<br>学习进度保存在家庭云端</footer>'}
 const dateLabel=()=>state.date
 const backV6=()=>location.assign('../index.html')
-async function request(op='read',fields={}){
+async function request(op='read',fields={},requestId=null){
  const {endpoint,routeHint}=await import('./endpoint.mjs')
  const device=localStorage.getItem('r5_device')
  if(!device)throw Error('LOGIN')
- const body=JSON.stringify(op==='read'||op==='history'?{op}:{op,revision:state.revision,rid:crypto.randomUUID(),...fields})
+ const body=JSON.stringify(op==='read'||op==='history'?{op}:{op,revision:state.revision,rid:requestId||crypto.randomUUID(),...fields})
  // 网络中断或网关临时不可用时只补发一次。请求体和请求号保持不变。
  for(let i=0;i<2;i++){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),13000)
@@ -144,6 +144,16 @@ let queue=Promise.resolve()
 function lesson(l,stage){
  begin('lesson')
  const nonce=crypto.randomUUID()
+ const entry=state.entries.find(t=>t.lesson?.id===l.id)
+ if(state.adventure===1&&state.mode==='daily'&&entry&&stage!=='recall'){
+  const replay=!['teach','work'].includes(entry.stage)||(stage==='teach'&&entry.stage==='work')
+  const both=state.entries.some(x=>x.key!==l.sub&&!['teach','work'].includes(x.stage))
+  const params=new URLSearchParams({lesson:l.id,step:String(entry.resume||0),replay:replay?'1':'0',both:both?'1':'0',audio:auto?'on':'off',nonce})
+  app.innerHTML='<iframe id="classroom" title="小狮子冒险课堂" allow="autoplay" src="./adventure/index.html?'+esc(params.toString())+'"></iframe>'
+  frame={nonce,l,child:document.getElementById('classroom').contentWindow,stage,island:true,replay,token:0}
+  window.scrollTo(0,0)
+  return
+ }
  const mode=l.sub==='s'&&l.n>1&&stage==='work'?'quiz':stage
  app.innerHTML='<iframe id="classroom" title="小狮子课堂" allow="autoplay" src="./room/class.html?lesson='+l.id+'&amp;stage='+mode+'&amp;audio='+(auto?'on':'off')+'&amp;nonce='+nonce+'"></iframe>'
  frame={nonce,l,child:document.getElementById('classroom').contentWindow,stage}
@@ -154,14 +164,31 @@ window.addEventListener('message',e=>{
  if(!f||e.origin!==location.origin||e.source!==f.child||m?.source!=='lesson'||m.id!==f.l.id||m.nonce!==f.nonce)return
  queue=queue.then(async()=>{
   if(frame!==f)return
-  if(m.type==='home')return home()
+  if(m.type==='home')return f.uncertain?sync():home()
+  if(f.island){
+   if(f.replay)return
+   if(m.type==='checkpoint'){
+    if(!Number.isInteger(m.token)||m.token!==f.token+1)return
+    f.pending??=crypto.randomUUID()
+    try{
+     await request('adventure',{key:f.l.sub,lesson:f.l.id,step:m.step,picks:m.picks,advance:m.advance},f.pending)
+     f.token=m.token;f.pending=null;f.uncertain=false
+    }catch(err){
+     if(['CHECK','STALE','CONFLICT','LOGIN','DISABLED'].includes(err.message))throw err
+     f.uncertain=true
+    }
+    if(f===frame)f.child.postMessage({source:'v6',nonce:f.nonce,id:f.l.id,token:m.token,saved:!f.uncertain},location.origin)
+    return
+   }
+   if(m.type!=='complete')return
+  }
   if(m.type==='recall'&&f.stage==='recall'){await request('recall',{id:f.l.id});return grade(f.l)}
   if(m.type==='taught'){await request('teach',{key:f.l.sub});return}
-  if(m.type==='done'){
+  if(m.type==='done'||f.island&&m.type==='complete'){
    const k=f.l.sub
-   await request('work',{key:k})
+   if(!f.island)await request('work',{key:k})
    const x=state.entries.find(t=>t.key===k)
-   if(x.stage!=='exam'||state.locked)return home()
+   if(x.stage!=='exam')return home()
    begin('ready')
    draw(head(sub[k]+' · 独立挑战')+'<section class="box center"><img class="badge" src="./icon.webp" alt=""/>'+line('练习完成啦！','接下来有 10 道题，答对 8 道就达标。这门课最多 3 套，换设备也能接着答。')+
    button(x.count?'继续第 '+(x.count+1)+' 题':'开始 '+('ABC'[x.index])+' 卷',()=>startExam(k),'cta')+button('再听一遍课',()=>lesson(f.l,'teach'),'bare full')+'</section>','narrow')
@@ -180,7 +207,11 @@ function prompt(q){
  }
  return '<h2 class="prompt">'+s+'</h2>'
 }
+function lookOnly(q){
+ return q.sub==='c'&&['c4','c6','c9','c12'].includes(q.lesson)&&q.options?.every(o=>Array.from(o).length===1)
+}
 function hearingTools(q){
+ if(lookOnly(q))return '<div class="group">'+listen(()=>voice.hear(q),'只听题目')+listen(()=>voice.phase('choose'),'听操作')+'</div>'
  return '<div class="group">'+(q.wordAudio?
    button(icon('sound')+'再听单词',()=>voice.word(q),'soft voice listen-word')+
    listen(()=>voice.read(q),'听题和选项'):
@@ -202,7 +233,7 @@ function exam(k,r){
  function pick(i){
   if(sort){if(order.includes(i))return;order.push(i);current=order.map(j=>q.options[j]).join('|')}
   else current=q.options[i]
-  reflect();if(auto)voice.choice(q,q.options[i])
+  reflect();if(auto&&!lookOnly(q))voice.choice(q,q.options[i])
  }
  function edit(clear){
   if(sort){if(clear)order=[];else order.pop();current=order.map(i=>q.options[i]).join('|')}
@@ -222,12 +253,12 @@ function exam(k,r){
  }
  const ctrl=(sort||number)?'<div class="typed" id="typed" aria-live="polite"></div>':''
  const opts=number?'<div class="keys">'+[1,2,3,4,5,6,7,8,9,'清空',0,'退格'].map(n=>button(n,()=>{if(typeof n!=='number')return edit(n==='清空');if(current.length>=3)return;current=(current==='0'?'':current)+n;reflect();if(auto)voice.speak(String(n))},typeof n==='number'?'key':'soft')).join('')+'</div>':
- '<div class="'+(sort?'sort':'picks')+'">'+q.options.map((o,i)=>'<div class="pick">'+button(esc(o),()=>pick(i),'option','data-opt="'+i+'" aria-pressed="false"')+button(icon('sound'),()=>voice.choice(q,o),'round','aria-label="听第 '+(i+1)+' 项"')+'</div>').join('')+'</div>'+(sort?'<div class="group">'+button('撤销',()=>edit(false),'bare')+button('重新排',()=>edit(true),'bare')+'</div>':'')
+ '<div class="'+(sort?'sort':'picks')+'">'+q.options.map((o,i)=>'<div class="pick">'+button(esc(o),()=>pick(i),'option','data-opt="'+i+'" aria-pressed="false"')+(lookOnly(q)?'':button(icon('sound'),()=>voice.choice(q,o),'round','aria-label="听第 '+(i+1)+' 项"'))+'</div>').join('')+'</div>'+(sort?'<div class="group">'+button('撤销',()=>edit(false),'bare')+button('重新排',()=>edit(true),'bare')+'</div>':'')
  draw(head(sub[q.sub]+(review?' · 错题复习':d||k==='w'?(k==='w'?' · 周测 ':' · ')+'ABC'[r.index]+' 卷':' · 综合测评'),home,'退出答题')+
  (review?'<div class="between"><strong>待复习 '+r.reviewCount+' 题</strong><small>不计入考试成绩</small></div>':'<div class="between"><strong>第 '+t+' / '+r.total+' 题</strong><small>'+(r.count?'已保存 '+r.count+' 题':'提交后不能改答')+'</small></div>'+meter(t,r.total))+
  '<section class="box exam">'+hearingTools(q)+prompt(q)+'<p class="note" id="caption" data-q="'+esc(q.id)+'" hidden></p>'+ctrl+opts+button(review?'检查答案':t===r.total?'确认交卷':'确认答案',submit,'cta','id="submit" disabled')+
  (review?'<small>答错的题明天再复习。</small>':'<small>退出会保留已提交的答案，回来继续这道题。</small>')+'</section>','narrow')
- reflect();voice.prepare(q);if(auto)voice.auto(q)
+ reflect();if(lookOnly(q)){if(auto)voice.hear(q)}else{voice.prepare(q);if(auto)voice.auto(q)}
 }
 function result(k,r,fresh){
  begin('result')

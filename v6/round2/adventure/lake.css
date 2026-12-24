@@ -1,0 +1,53 @@
+
+.a15,.a16,.a17,.a18,.a19,.lakeLast{background-image:url(lake.webp);background-size:202% 303%}
+.a15{background-position:.5% .25%}.a16{background-position:99.5% .25%}.a17{background-position:.5% 50%}.a18{background-position:99.5% 50%}.a19{background-position:.5% 99.75%}.lakeLast{background-position:99.5% 99.75%}
+.chapters button{min-width:0}
+.chapters small{letter-spacing:0}
+.radical,.groupSum{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:18px;background:#dcf2ee;padding:9px;font-size:30px;font-weight:850}
+.radical b{color:#b94218;background:#fff;border-radius:10px;padding:0 8px}
+.radical strong{color:#0f645b}
+.radical+.picks .pick{font-size:36px}
+.parkDial{justify-self:center;width:clamp(145px,27vh,219px);filter:drop-shadow(0 4px 0 #c9d9c9)}
+.moves .soft{color:#086259;border-color:#1b554f;background:#e5f6ed}
+.till{text-align:center;background:#e0f1ee;border-radius:19px;padding:12px;font-size:17px}
+.till>div{display:flex}
+.till span{flex:1;color:#476275;font-size:15px;font-weight:750}
+.till span+span{border-left:1px solid #83afae}
+.till span b{display:block;color:#183550;font-size:23px}
+.till p{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;background:white;border:2px dashed #92c8c4;color:#52747b;margin:8px auto;border-radius:12px;padding:6px;min-height:54px}
+.till i{background:#fff0aa;border:2px solid #e3ac33;font-size:16px;font-weight:900;display:grid;place-items:center;width:31px;aspect-ratio:1;color:#63391b;border-radius:50%;font-style:normal}
+.coinRow .soft{background:#ffe18e;box-shadow:0 4px #b87822;border-color:#ac6911;color:#633816;border-radius:13px}
+.coinRow .soft:nth-child(2){background:#cdecd9;color:#174d48;border-color:#176156;box-shadow:0 4px #176156}
+.coinRow .soft:last-child{background:#dcedff;color:#284b7c;border-color:#386491;box-shadow:0 4px #386491}
+.strings{background:linear-gradient(#143352,#22666c);padding:10px;border-radius:18px;display:grid;gap:3px}
+.strings div{display:flex;position:relative;justify-content:space-evenly;width:calc(18% * var(--group) + 10%);margin:auto;padding:5px 0}
+.strings div:before{content:'';position:absolute;inset:0 0 auto;border-top:1px solid #9eb4a7}
+.strings i{display:block;width:25px;height:21px;position:relative;border:1px dashed #deefe4;border-radius:45%}
+.strings i:before,.strings i:after{content:'';position:absolute;height:4px;top:-5px;left:40%;width:20%;background:#ffd372}
+.strings i:after{top:100%;width:12%;left:44%}
+.strings .litRow i{border:1px solid #ffb039;background:radial-gradient(ellipse,#fff69a 15%,#ffc343 48%,#fb6132 85%);box-shadow:0 0 10px #ffb7359c}
+.litRow:last-child i{animation:rise .28s ease-out}
+.groupSum{font-size:clamp(17px,5vw,22px)}
+.stageLetters{grid-template-columns:1fr}.stageLetters .word{min-height:99px;padding:14px 20px}
+.stageLetters .word span{font-size:22px}
+.stageRead .word:has(em){padding:22px 14px 14px;gap:9px}
+.stageRead .word:has(em) span{font-size:22px}
+.windPanel .board .listenWord[aria-label="再听 这一句"]{font-size:clamp(19px,5.5vw,25px);padding:7px 12px}
+.pulseBox{background:#dfefee;border-radius:20px;padding:11px;display:grid;gap:10px}
+.pulseBox>div:last-child{background:#b3d0ce;border-radius:8px;overflow:hidden}
+.pulseBox>div:last-child i{display:block;height:8px;width:0;background:#167368}
+.pulse{display:flex;align-items:center;gap:10px;padding:9px;background:white;border-radius:14px}
+.pulse svg{color:#e24453;width:42px}
+.pulse:nth-child(2) svg{color:#176fa0}
+.pulse span{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.pulse i{display:block;width:15px;aspect-ratio:1;border-radius:50%;background:#dbe6ea;justify-self:center}
+.pulse strong{min-width:42px;text-align:right}
+.pulse .litDot{background:#e24453}
+.pulse:nth-child(2) .litDot{background:#176fa0}
+.pulseTick svg{animation:thump .35s ease-out}
+@keyframes thump{0%{transform:scale(.95)}23%{transform:scale(1.24)}67%{transform:scale(.97)}}
+@media(prefers-reduced-motion:reduce){.pulseTick svg,.litRow:last-child i{animation:none}}
+@media(max-width:370px){.chapters{gap:3px}.chapters small{font-size:11px}.pulse{gap:6px}.pulse svg{width:35px}.moves .soft{font-size:16px}.groupSum{font-size:16px}.parkDial{width:144px}.coinRow .soft{padding:4px}}
+
+
+@media(max-width:759px){.course:has(.a15,.a16,.a17,.a18,.a19)~#toast{bottom:auto;top:calc(72px + env(safe-area-inset-top));font-size:15px}}
