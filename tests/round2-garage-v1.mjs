@@ -39,6 +39,11 @@ try{
   if(req.headers()['x-r5-device']!==device)errors.push('Wrong device')
   if(path==='/r5/v1/child/round2'){
    const {op}=req.postDataJSON()
+   if(op==='fragments'){
+    assert.deepEqual(req.postDataJSON(),{op})
+    if(caseId==='down'||caseId==='noRewards')return route.abort()
+    return route.fulfill({json:{status:'OK',normal:0,rare:0,rolls:0,week:{days:2,claimed:false}}})
+   }
    if(!['read','history'].includes(op))errors.push('Unexpected learning action '+op)
    return route.fulfill({json:state()})
   }
@@ -83,7 +88,19 @@ try{
  assert.equal(await page.locator('#backLink').evaluate(a=>a.href),home)
  assert.match(await page.locator('#wCommon').innerText(),/11\s*\/\s*12/)
  assert.match(await page.locator('#wRare').innerText(),/3\s*\/\s*8/)
+ await page.getByText('本周达标 2 / 5 天').waitFor()
+ await page.locator('#r2Claim:enabled').waitFor()
  await inspect('garage')
+ caseId='noRewards'
+ await page.locator('#r2Claim').click()
+ await page.getByText('暂未核对成功',{exact:false}).waitFor()
+ assert.match(await page.locator('#wCommon').innerText(),/11\s*\/\s*12/)
+ caseId='ok'
+ await page.locator('#r2Claim:enabled').waitFor()
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+ await page.getByText('已核对，没有漏领的碎片。').waitFor()
+ await page.locator('#r2Claim:enabled').waitFor()
+ console.log('PASS 补领断网仍保留原余额，重连自动核对')
  pieces.frag_common=12
  await page.locator('#backLink').click()
  await check('可以组装啦')
@@ -130,6 +147,7 @@ try{
  caseId='ok'
  await page.goto(garage+'?d=mock-device')
  assert.equal(await page.locator('#backLink').evaluate(a=>a.href),base+'index.html?d=mock-device')
+ assert.equal(await page.locator('#r2Rewards').isVisible(),false)
  await page.goto(garage+'?from=https://example.invalid/')
  assert.equal(await page.locator('#backLink').evaluate(a=>a.href),base+'index.html')
  await page.goto(home+'?d=ignored')

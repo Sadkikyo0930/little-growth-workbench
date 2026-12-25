@@ -40,3 +40,5 @@
 .demo .cta svg{width:25px;height:25px}
 .demo .prompt{text-align:center}
 @media(max-width:370px){.sampletiles{gap:6px}.sampletabs button{padding:6px 3px}}
+
+[data-reward]{display:block;margin:14px auto 4px;padding:11px 14px;border-radius:14px;background:#fff1c9;color:#784000;font-weight:800;line-height:1.55;overflow-wrap:anywhere}

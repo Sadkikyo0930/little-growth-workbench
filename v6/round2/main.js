@@ -59,7 +59,11 @@ async function sync(note=''){
    history.replaceState(null,'',location.pathname)
    if(!state.welcome)return await historyPage()
   }
-  home();if(typeof note==='string'&&note)msg(note)}catch(e){fallback(e)}
+  home()
+  const r=state.fragmentReward
+  if(r?.status==='OK'&&(r.normal||r.rare))msg('补领成功 · '+rewardText(r))
+  else if(r?.status==='RETRY')msg('碎片暂未同步，可到我的车库补领。')
+  else if(typeof note==='string'&&note)msg(note)}catch(e){fallback(e)}
 }
 async function run(fn){
  if(active)return
@@ -310,19 +314,46 @@ function exam(k,r){
  (review?'<small>答错的题明天再复习。</small>':'<small>退出会保留已提交的答案，回来继续这道题。</small>')+'</section>','narrow')
  reflect();if(lookOnly(q)){if(auto)voice.hear(q)}else{voice.prepare(q);if(auto)voice.auto(q)}
 }
+function rewardText(r){
+ if(r?.status==='INACTIVE')return '成绩已保存，碎片奖励暂未开启。'
+ if(r?.status!=='OK'||![r.normal,r.rare,r.rolls].every(n=>Number.isSafeInteger(n)&&n>=0))
+  return '成绩已保存，联网后可到我的车库补领。'
+ const earned=[r.normal?'星星碎片 +'+r.normal:'',r.rare?'学习徽章碎片 +'+r.rare:''].filter(Boolean)
+ if(earned.length)return earned.join(' · ')+'，已放进我的车库！'
+ if(!r.rolls&&r.capped)return '当天的星星碎片已拿满，保底进度不变。'
+ if(r.rolls>0)return '这次没抽到星星碎片，保底进度已保存。'
+ return '碎片已核对，去我的车库看看吧。'
+}
+async function retryReward(){
+ if(active||document.hidden)return
+ if(screen==='home')return run(()=>sync())
+ const box=app.querySelector('[data-reward]')
+ if(!box||screen!=='result'||state?.fragmentReward?.status==='OK')return
+ const current=state
+ try{
+  const device=localStorage.getItem('r5_device')
+  const {checkFragments}=await import('./fragments-v1.mjs')
+  const r=await checkFragments(device)
+  if(current!==state||!box.isConnected)return
+  current.fragmentReward=r
+  box.textContent=rewardText(r)
+ }catch{ /* 交卷已保存，下次回学堂再核对。 */ }
+}
+window.addEventListener('online',retryReward)
 function result(k,r,fresh){
  begin('result')
  const s=state,d=s.mode==='daily',x=s.entries.find(y=>y.key===k)
  const again=!x.passed&&!x.locked&&x.stage==='exam'
  const note=s.gate?'今天的赛车通行证解锁啦！':s.locked?nextHint(s):x.passed?'这一科已经达标，成绩已保留。':k==='w'?'已通过的科目保留，下一套只做未达标的科目。':'先看看错在哪里，再挑战一次。'
+ const reward=fresh&&d&&r.passed?'<p data-reward role="status">'+esc(rewardText(s.fragmentReward))+'</p>':''
  const retained=k==='w'&&r.combined?Object.keys(r.combined).filter(c=>!r.scores[c]).map(c=>sub[c]).join('、'):''
  const wrong=r.errors.map(q=>'<section class="box review"><div class="between"><b>第 '+q.position+' 题 · '+sub[q.sub]+'</b>'+(q.wordAudio?listen(()=>voice.word(q),'再听单词'):listen(()=>voice.hear(q),'听题'))+'</div>'+prompt(q)+
  '<p>这次选了　'+esc(q.chosen.replaceAll('|',' · '))+'</p><p class="good">正确答案　'+esc(q.answer.replaceAll('|',' · '))+'</p><p>'+esc(q.why)+'</p>'+listen(()=>voice.explain(q),'听讲解')+'</section>').join('')
- draw(head('挑战成绩')+'<section class="box center"><b>'+esc(r.label)+'</b><h1 class="'+(r.passed?'good':'warm')+'">'+r.right+' / '+r.total+' · '+(r.passed?'已达标':'再加把劲')+'</h1>'+(k==='w'?scoreline(r)+(retained?'<p>已保留 '+retained+' 的达标成绩。</p>':''):'')+'<p class="note">'+note+'</p>'+
+ draw(head('挑战成绩')+'<section class="box center"><b>'+esc(r.label)+'</b><h1 class="'+(r.passed?'good':'warm')+'">'+r.right+' / '+r.total+' · '+(r.passed?'已达标':'再加把劲')+'</h1>'+(k==='w'?scoreline(r)+(retained?'<p>已保留 '+retained+' 的达标成绩。</p>':''):'')+'<p class="note">'+note+'</p>'+reward+
  (s.gate?button('查看通行证',race,'cta'):button('回首页',home,'cta'))+'</section>'+wrong+(again?button(x.count?'接着做':d||k==='w'?'换一套 · '+'ABC'[x.index]+' 卷（'+x.total+' 题）':'再次挑战',()=>startExam(k),'cta'):'')+(x.lesson?button('回课堂复习',()=>lesson(x.lesson,'teach'),'bare full'):'')+foot(),'narrow')
  if(fresh&&auto){if(s.locked)voice.speak(nextHint(s));else voice.phase(r.passed?'pass':'retry')}
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)voice.off();else if(screen==='home'&&Date.now()-lastView>2500)run(()=>sync())})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)voice.off();else if(Date.now()-lastView>2500)retryReward()})
 window.addEventListener('pageshow',e=>{if(e.persisted)run(()=>sync())})
 run(()=>sync())
 })()
