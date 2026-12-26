@@ -12,7 +12,7 @@ function icon(n){const paths={sound:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7
  return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>'}
 function sound(){return button(icon(auto?'sound':'quiet'),el=>{auto=!auto;voice.off();el.innerHTML=icon(auto?'sound':'quiet');el.setAttribute('aria-pressed',auto);msg(auto?'自动朗读已打开':'自动朗读已关，仍可点喇叭听题')},'round','aria-label="自动朗读" aria-pressed="'+auto+'"')}
 function listen(fn,title='听一听'){return button(icon('sound')+title,fn,'soft voice')}
-function begin(id){screen=id;actions=[];frame=null;voice.off();tip.hidden=true}
+function begin(id){garageView=null;screen=id;actions=[];frame=null;voice.off();tip.hidden=true}
 function draw(s,type=''){app.innerHTML='<main class="'+type+'">'+s+'</main>';window.scrollTo(0,0)}
 function head(t,back=home,label='回首页'){return '<header>'+button(label,back,'back')+'<b>'+esc(t)+'</b>'+sound()+'</header>'}
 function meter(n,total){return '<div class="meter"><i style="width:'+100*n/total+'%"></i></div>'}
@@ -80,61 +80,27 @@ async function historyPage(){
  '<section class="box"><h2>第一轮综合测评</h2><p>'+best(s.prior.best)+'</p><small>换轮时的各科最高分</small></section>'+
  (s.history.length?s.history.map(r=>'<section class="box"><div class="between"><b>'+esc(r.label)+'</b><strong class="'+(r.passed?'good':'warm')+'">'+r.right+' / '+r.total+'</strong></div><p class="note">'+r.date+' ・ '+(r.passed?'已达标':'未达标')+'</p>'+(r.key==='w'?scoreline(r):'')+'</section>').join(''):'<div class="box">还没有交卷记录。</div>')+foot(),'narrow')
 }
-// 车库沿用 V6 的家庭存档。只读余额，加载慢或失败都不阻塞上课。
-const garageLink='<a class="garage" href="../assemble-center.html?from=round2">'+
- '<span class="garage-art">'+icon('flag')+'</span>'+
- '<span class="garage-copy"><b>我的车库</b><span class="garage-detail" aria-live="polite">正在查看碎片…</span></span>'+
- '<strong hidden></strong><span class="garage-arrow" aria-hidden="true">›</span></a>'
+// 只在首页加载车库，网络或车库模块异常都不应影响上课。
+let garageView
+const garagePanel='<section class="garage" aria-label="我的车库"><button type="button" class="garage-toggle" disabled>我的车库 · 正在查看碎片…</button></section>'
 function drawHome(content,type){
  draw(content,type)
- showGarage(app.querySelector('.garage'))
-}
-async function showGarage(link){
- const detail=link.querySelector('.garage-detail')
- try{
-  const device=localStorage.getItem('r5_device')
-  // 第二轮只认已绑定的设备，不使用地址里的身份参数。
-  const params=new URLSearchParams(location.search)
-  if(!device||params.has('d')||params.has('family'))throw Error('DEVICE')
-  const [{loadState,buildProgress},{vehicleOf}]=await Promise.all([
-   import('../r5/fragment-client.mjs'),import('../r5/catalog.mjs')
-  ])
-  if(!link.isConnected)return
-  if(device!==localStorage.getItem('r5_device'))throw Error('DEVICE')
-  const snapshot=await loadState()
-  if(!link.isConnected)return
-  if(device!==localStorage.getItem('r5_device'))throw Error('DEVICE')
-  const cars=buildProgress(snapshot)
-  if(!cars.length)throw Error('CATALOG')
-  const waiting=cars.filter(c=>!c.owned)
-  if(!waiting.length){detail.textContent='碎片赛车都组装好啦！';return}
-  // 先看能组装的车，再看还差最少碎片的车。价格和归属始终以云端为准。
-  const car=waiting.filter(c=>c.rows.length&&c.rows.every(r=>
-   snapshot.fragments[r.fragment_id]!=null&&Number.isSafeInteger(r.need)&&r.need>0&&
-   Number.isSafeInteger(r.have)&&r.have>=0
-  )).sort((a,b)=>a.missing-b.missing)[0]
-  if(!car)throw Error('COST')
-  const local=vehicleOf(car.vehicle_id)
-  const name=local?.name||car.name||'赛车碎片'
-  const row=car.rows[0]
-  detail.textContent=name+(car.rows.length===1?' · '+row.have+'/'+row.need+' 片':'')
-  const tag=link.querySelector('strong')
-  tag.textContent=car.ready?'可以组装啦':'还差 '+car.missing+' 片'
-  tag.hidden=false
-  if(car.ready)link.classList.add('ready')
-  if(local?.art?.thumb){
-   const img=new Image()
-   img.alt=''
-   img.onload=()=>link.querySelector('.garage-art').replaceChildren(img)
-   img.src='../'+local.art.thumb
-  }
- }catch{detail.textContent='碎片未同步，点开重试'}
+ const root=app.querySelector('.garage')
+ import('./garage-v2.mjs').then(({mountGarage})=>{
+  if(root.isConnected)garageView=mountGarage(root,{welcome:!!state.welcome})
+ }).catch(()=>{
+  if(!root.isConnected)return
+  const btn=root.querySelector('button')
+  btn.textContent='我的车库 · 碎片未同步，点开重试'
+  btn.disabled=false
+  btn.onclick=()=>run(()=>sync())
+ })
 }
 function home(){
  begin('home')
  if(state.welcome){
   const ready=state.ready
-  return drawHome(head('第二轮',backV6,'回工作台')+garageLink+'<section class="box center"><img class="badge" src="./icon.webp" alt="">'+line(ready?'第一轮完成啦！':'先完成第一轮',ready?'请爸爸或妈妈在家长成绩单中确认开启。已绑定的设备会一起进入第二轮，第一轮成绩保留。':'学完第 30 天，次日开始综合测评。四科各答对至少 16 题后，就能进入第二轮。')+(ready?button('前往家长成绩单',()=>location.assign('../family-grades.html#lion-r2-report'),'cta')+button('回工作台',backV6,'bare full'):button('回工作台',backV6,'cta'))+'</section>'+foot(),'narrow')
+  return drawHome(head('第二轮',backV6,'回工作台')+garagePanel+'<section class="box center"><img class="badge" src="./icon.webp" alt="">'+line(ready?'第一轮完成啦！':'先完成第一轮',ready?'请爸爸或妈妈在家长成绩单中确认开启。已绑定的设备会一起进入第二轮，第一轮成绩保留。':'学完第 30 天，次日开始综合测评。四科各答对至少 16 题后，就能进入第二轮。')+(ready?button('前往家长成绩单',()=>location.assign('../family-grades.html#lion-r2-report'),'cta')+button('回工作台',backV6,'bare full'):button('回工作台',backV6,'cta'))+'</section>'+foot(),'narrow')
  }
  const s=state,d=s.mode==='daily',w=s.mode==='weekly',monthly=s.mode==='final',passed=s.entries.filter(x=>x.passed).length
  const entry=s.entries[0]
@@ -151,7 +117,7 @@ function home(){
  if(monthly)gate+='<div class="box">'+(s.summary?'<h2>综合测评全部达标！</h2><p>四科成绩已保存。</p>':'<b>综合测评已达标 '+passed+' / 4 科</b><p class="note">已达标的科目保留，只需继续未达标的科目。</p>'+meter(passed,4))+'</div>'
  let poems=s.poems.length?'<section class="box"><h2>古诗小书架</h2><p class="note">先看图背一背，再请家长听一听。</p>'+s.poems.map(p=>'<div class="poem">'+button(icon('book')+esc(p.title)+((p.due&&!p.review)?' · 今日复习':''),()=>lesson(p,'recall'),'bare')+button(s.gradedPoems[p.id]||'家长记录',()=>grade(p),'soft')+'</div>').join('')+'</section>':''
  const review=s.reviewTotal?'<section class="box"><div class="between"><h2>错题小练习</h2><b>'+s.reviewTotal+' 题</b></div><p class="note">'+(s.reviewCount?'今天可以复习 '+s.reviewCount+' 题。答对一题就收起一题，答错的明天再来。':'今天没有待复习的题，明天再来看看。')+' 复习不影响赛车通行证。</p>'+(s.reviewCount?button('开始复习',startReview,'soft full'):'')+'</section>':''
- drawHome(banner+intro+garageLink+panels+gate+review+poems+'<div class="between tools">'+button(icon('clock')+'学习记录',historyPage,'bare')+button('刷新进度',sync,'bare')+'</div>'+foot())
+ drawHome(banner+intro+garagePanel+panels+gate+review+poems+'<div class="between tools">'+button(icon('clock')+'学习记录',historyPage,'bare')+button('刷新进度',sync,'bare')+'</div>'+foot())
 }
 function nextHint(s){
  if(!s.settled)return '今天不能赛车，另一科还可以继续。两科做完后，明天正常前进。'
@@ -326,6 +292,7 @@ function rewardText(r){
 }
 async function retryReward(){
  if(active||document.hidden)return
+ if(screen==='home'&&garageView?.isOpen())return garageView.reconnect()
  if(screen==='home')return run(()=>sync())
  const box=app.querySelector('[data-reward]')
  if(!box||screen!=='result'||state?.fragmentReward?.status==='OK')return
@@ -340,6 +307,9 @@ async function retryReward(){
  }catch{ /* 交卷已保存，下次回学堂再核对。 */ }
 }
 window.addEventListener('online',retryReward)
+window.addEventListener('storage',e=>{
+ if(!e.key||['r5_device','r5_family'].includes(e.key))garageView?.forget()
+})
 function result(k,r,fresh){
  begin('result')
  const s=state,d=s.mode==='daily',x=s.entries.find(y=>y.key===k)
