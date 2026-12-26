@@ -102,7 +102,7 @@
   /* ---------- 车辆卡 ---------- */
   .car{
     background:#fff;border:4px solid #fff;border-radius:24px;padding:13px;
-    box-shadow:var(--card-shadow);display:grid;grid-template-columns:86px 1fr;gap:12px;
+    box-shadow:var(--card-shadow);display:grid;grid-template-columns:86px minmax(0,1fr);gap:12px;
     align-items:center;margin-bottom:11px;
   }
   .thumb{
@@ -130,8 +130,14 @@
   .bar{height:11px;border-radius:999px;background:#e4eef9;overflow:hidden;margin:9px 0 7px;box-shadow:inset 0 -2px #d3e2f2}
   .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffb703,#ffd447);transition:width .7s cubic-bezier(.2,.9,.2,1)}
   .car.rare .bar i{background:linear-gradient(90deg,#7b5cff,#b9a6ff)}
-  .meta{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:900;color:#2f5c88}
+  .meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;font-weight:900;color:#2f5c88}
   .meta .num{white-space:nowrap}
+  .meta .btn{min-height:44px}
+  @media(max-width:374px){
+    .car{grid-template-columns:68px minmax(0,1fr);gap:8px;padding:10px}
+    .car .thumb{width:68px;height:60px}
+    .meta .btn{padding-inline:10px}
+  }
 
   .btn{
     border:0;border-radius:14px;padding:10px 15px;font:inherit;font-size:13.5px;font-weight:1000;
@@ -347,12 +353,12 @@
 }
 </script>
 <script type="module">
-import { garageSnapshot, showAurora, AURORA_NEED } from './round2/aurora-v1.mjs';
-import { loadState, assembleVehicle, deviceToken, buildProgress, assembledList, messageOf, FragmentError } from './r5/fragment-client.mjs';
-import { memberState, memberAssemble } from './r5/member-fragments.mjs';
+import { garageSnapshot, showAurora, AURORA_NEED, AURORA_VEHICLE } from './round2/aurora-v1.mjs?v=aurora3';
+import { loadState, assembleVehicle, deviceToken, buildProgress, assembledList, messageOf, FragmentError } from './r5/fragment-client.mjs?v=aurora3';
+import { memberState, memberAssemble } from './r5/member-fragments.mjs?v=aurora3';
 import { loginUrl } from './r5/identity.mjs';
 import { isDebug } from './r5/config.mjs';
-import { pendingList } from './r5/fragment-client.mjs';
+import { pendingList } from './r5/fragment-client.mjs?v=aurora3';
 import { resumeWeeklyGoal } from './r5/weekly-goal.mjs';
 
 const $ = id => document.getElementById(id);
@@ -363,6 +369,7 @@ let progress = [];
 let pendingVehicle = null;
 const APPROVED_CARS = Object.freeze({
   frag_car_common_01: { name: '雷霆破晓', note: '紫金火箭赛车，开放式驾驶舱与尾部推进器' },
+  [AURORA_VEHICLE]: { name: '极光飞梭', note: '冰蓝车身与极光尾焰' },
   frag_car_rare_01: { name: '秋名疾影', note: '黑白 AE86 赛车，专属碎片组装' },
 });
 
@@ -384,11 +391,11 @@ function thumbHTML(p) {
   // still come exclusively from the authenticated server response.
   const thumbById = Object.freeze({
     frag_car_common_01: './assets/cars/frag_common_01-thumb.png',
+    [AURORA_VEHICLE]: './assets/cars/aurora-shuttle-v1.webp',
     frag_car_rare_01: './assets/cars/frag_rare_01-thumb.png',
   });
   const art = { ...(p.art || {}), thumb: thumbById[p.vehicle_id] || (p.art && p.art.thumb) };
-  /* 两辆正式设计稿已存在于本仓库，服务端早期 placeholder 标记可能仍为 true。
-   * 对有白名单缩略图的两辆车优先展示已验收图片；其它车依然遵守占位限制。 */
+  /* 白名单中的车辆优先展示已验收图片，其它车依然遵守占位限制。 */
   if (art.thumb && (thumbById[p.vehicle_id] || !p.placeholder)) {
     return `<div class="thumb ready">
     <img src="${art.thumb}" alt="${p.name}" loading="lazy" decoding="async">
@@ -411,7 +418,10 @@ function render() {
     const row = hit && hit.rows.find(r => r.fragment_id === fid);
     return row ? row.need : null;
   };
-  const aurora = showAurora(document.querySelector('.aurora-shuttle'),state);
+  const panel = document.querySelector('.aurora-shuttle');
+  const aurora = showAurora(panel,state);
+  // 有正式配方时沿用这里的待组装 / 已组装列表，避免同一辆车出现两次。
+  panel.style.display = progress.some(p=>p.vehicle_id===AURORA_VEHICLE) ? 'none' : '';
   const needCommon = needOf(commonId);
   const needRare = needOf(rareId);
 
@@ -422,11 +432,12 @@ function render() {
   $('capCommon').textContent = needCommon ? `攒够 ${needCommon} 片可组装` : '普通碎片';
   $('capRare').textContent = needRare ? `攒够 ${needRare} 片可组装` : '稀有专属碎片';
 
-  if (aurora !== null) {
+  if (aurora !== null && state.owned.frag_car_common_01) {
     $('labCommon').textContent = '极光飞梭碎片';
     $('wCommon').innerHTML = aurora + ' <span>/ ' + AURORA_NEED + '</span>';
     $('capCommon').textContent = frags.frag_common ? '原有星星保留 ' + Number(frags.frag_common) + ' 片' : '雷霆破晓已合成';
   }
+  if (state.owned[AURORA_VEHICLE] && state.owned.frag_car_common_01) $('capCommon').textContent = '雷霆破晓已合成';
   // 保底
   const pityTarget = Number(prog.pity_target || 5);
   const pity = Number(state.pity_points || 0);
@@ -466,7 +477,7 @@ function render() {
     const action = p.ready
       ? `<button class="btn" data-assemble="${p.vehicle_id}">组装</button>`
       : `<button class="btn" disabled>还差 ${p.missing} 片</button>`;
-    // 这两辆车已有验收过的缩略图和名称。旧云端目录的 placeholder
+    // 已有验收过的缩略图和名称。旧云端目录的 placeholder
     // 仅是过时的视觉元数据，不应让卡片重新显示“开发占位”。
     // 余额、价格、归属与是否允许组装仍全部取云端结果。
     const approvedCars = APPROVED_CARS;
@@ -581,7 +592,7 @@ async function refresh() {
     $('authCard').hidden = true;
     render();
     $('modeBadge').textContent = mode === 'member'
-      ? `家长身份 · 家庭 ${state.family_id || ''} · 只读同步`
+      ? `家长身份 · 家庭 ${state.family_id || ''}`
       : '赛车设备凭证';
     $('wrap').classList.remove('loading');
   } catch (e) {
@@ -624,12 +635,14 @@ function closeSheet() {
 
 async function doAssemble() {
   const vid = pendingVehicle;
-  if (!vid) return;
+  if (!vid || $('sheetOk').disabled) return;
   const p = progress.find(x => x.vehicle_id === vid);
+  if (!p?.ready) { closeSheet(); return; }
   $('sheetOk').disabled = true;
   $('sheetOk').textContent = '组装中…';
   try {
-    const r = mode === 'member' ? await memberAssemble(vid) : await assembleVehicle(vid);
+    const r = mode === 'member' ? await memberAssemble(vid,state) : await assembleVehicle(vid,state);
+    if (vid===AURORA_VEHICLE) closeSheet();
     const st = String((r && r.status) || '');
     if (st === 'ASSEMBLED') {
       closeSheet();
@@ -652,6 +665,7 @@ async function doAssemble() {
       toast(messageOf('SERVER'), 3000);
     }
   } catch (e) {
+    if (vid===AURORA_VEHICLE) closeSheet();
     // 网络失败绝不显示成功
     const code = (e && e.code) || (e instanceof FragmentError ? e.code : 'SERVER');
     if (code === 'NO_SESSION' || code === 'NO_MEMBER' || code === 'NO_SDK') {
@@ -659,6 +673,7 @@ async function doAssemble() {
       showAuthCard(code);
     } else {
       toast(messageOf(code), 3400);
+      if (vid===AURORA_VEHICLE) await refresh();
     }
   } finally {
     $('sheetOk').disabled = false;
@@ -715,7 +730,7 @@ async function checkR2(initial = false) {
   let reload = !firstSnapshot;
   $('r2Status').textContent = '正在核对已达标的日卷…';
   try {
-    const { checkFragments } = await import('./round2/fragments-v1.mjs');
+    const { checkFragments } = await import('./round2/fragments-v1.mjs?v=aurora3');
     const r = await checkFragments(r2Device);
     if (r.status === 'NOT_READY') { $('r2Rewards').hidden = true; return; }
     if (r.status === 'INACTIVE') {
@@ -726,7 +741,7 @@ async function checkR2(initial = false) {
     // 另一台设备或较早的超时请求可能已入账。按核对时的存档版本避免显示旧余额。
     reload = reload || !state || !Number.isSafeInteger(r.revision) || state.revision < r.revision;
     $('r2Week').textContent = r.week.claimed ? '本周徽章已领取' : '本周达标 ' + r.week.days + ' / 5 天';
-    const earned = [r.normal ? '星星碎片 +' + r.normal : '', r.rare ? '学习徽章碎片 +' + r.rare : ''].filter(Boolean);
+    const earned = [r.normal ? '星星碎片 +' + r.normal : '', r.aurora===1 ? '极光飞梭碎片 +1' : '', r.rare ? '学习徽章碎片 +' + r.rare : ''].filter(Boolean);
     const summary = earned.length ? '补领成功，' + earned.join('，') :
       r.rolls ? '已补抽 ' + r.rolls + ' 次，这次没有新碎片。' : r.capped ? '当天的星星碎片已拿满。' : '已核对，没有漏领的碎片。';
     $('r2Status').textContent = (r.waiting ? (earned.length ? summary + '。' : '') + '徽章当日额度已满，已保留学习记录。' : summary);

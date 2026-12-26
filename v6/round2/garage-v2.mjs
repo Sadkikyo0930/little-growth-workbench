@@ -1,6 +1,6 @@
 // 第二轮首页的车库。只展示已绑定设备的云端快照，不在浏览器保存余额。
-import {loadState,buildProgress,assembleVehicle} from '../r5/fragment-client.mjs'
-import {garageSnapshot,showAurora} from './aurora-v1.mjs'
+import {loadState,buildProgress,assembleVehicle} from '../r5/fragment-client.mjs?v=aurora3'
+import {garageSnapshot,showAurora,AURORA_VEHICLE} from './aurora-v1.mjs?v=aurora3'
 import {vehicleOf} from '../r5/catalog.mjs'
 const markup=`
  <button type="button" class="garage-toggle" aria-expanded="false" aria-controls="garage-body">
@@ -27,7 +27,7 @@ const markup=`
 function summary(r){
  if(r.status==='NOT_READY')return '开启第二轮后可核对奖励。'
  if(r.status==='INACTIVE')return '奖励暂未开启，已攒的碎片仍在车库。'
- const earned=[r.normal?'星星碎片 +'+r.normal:'',r.rare?'学习徽章碎片 +'+r.rare:''].filter(Boolean)
+ const earned=[r.normal?'星星碎片 +'+r.normal:'',r.aurora===1?'极光飞梭碎片 +1':'',r.rare?'学习徽章碎片 +'+r.rare:''].filter(Boolean)
  const result=earned.length?'补领成功，'+earned.join('，')+'。':
   r.rolls?'已补抽 '+r.rolls+' 次，这次没有新碎片。':r.capped?'当天的星星碎片已拿满。':'已核对，没有漏领的碎片。'
  return result+(r.waiting?'徽章今日已达上限，已保留学习记录。':'')
@@ -96,7 +96,7 @@ export function mountGarage(root,{welcome}){
    hint.textContent=car.owned?(car.rows[0].have?'保留 '+car.rows[0].have+' 片':'已入车库'):car.ready?'可以组装啦':'还差 '+car.missing+' 片'
    if(car.owned)item.dataset.owned=car.vehicle_id
    if(car.owned||car.ready)item.classList.add('ready')
-   list.append(item)
+   if(car.vehicle_id!==AURORA_VEHICLE)list.append(item)
    if(!car.ready||car.owned)continue
    const btn=document.createElement('button')
    btn.type='button'
@@ -106,7 +106,7 @@ export function mountGarage(root,{welcome}){
    btn.onclick=()=>{
     if(!valid()){clear();return}
     if(busy||pending||!btn.isConnected||dirty)return
-    pending={id:car.vehicle_id,name}
+    pending={id:car.vehicle_id,name,state}
     get('#garage-question').textContent='组装「'+name+'」吗？'
     get('#garage-cost').textContent='将使用 '+car.rows.map(r=>r.need+' 片'+r.name).join('、')+'。组装后，赛车永久加入车库，碎片不能退回。'
     dialog.showModal()
@@ -150,7 +150,7 @@ export function mountGarage(root,{welcome}){
   try{
    if(!welcome){
     status.textContent='正在核对已达标的日卷…'
-    const {checkFragments}=await import('./fragments-v1.mjs')
+    const {checkFragments}=await import('./fragments-v1.mjs?v=aurora3')
     if(!valid())throw Error('DEVICE')
     const reward=await checkFragments(device)
     if(!valid())return
@@ -179,13 +179,13 @@ export function mountGarage(root,{welcome}){
  ok.onclick=async()=>{
   if(!pending||busy||!dialog.open)return
   if(!valid()){clear();status.textContent='绑定已变化，请刷新后再试。';return}
-  const {id,name}=pending
+  const {id,name,state}=pending
   lock(true)
   ok.disabled=cancel.disabled=true
   ok.textContent='组装中…'
   let text='暂未确认组装结果，请核对车库。'
   try{
-   const r=await assembleVehicle(id)
+   const r=await assembleVehicle(id,state)
    if(r.status==='ASSEMBLED')text='组装完成！「'+name+'」已加入车库。'
    else if(['ALREADY_OWNED','ALREADY_ASSEMBLED'].includes(r.status))text='这辆车已经在车库里啦。'
    else if(r.status==='INSUFFICIENT_FRAGMENTS')text='碎片还不够，继续攒一攒吧。'

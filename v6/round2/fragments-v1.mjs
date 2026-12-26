@@ -12,7 +12,7 @@ export async function checkFragments(device) {
   if(res.status===403&&r?.error==='NOT_READY')return {status:'NOT_READY'}
   if(!res.ok)throw Error('NET')
   if(r?.status==='INACTIVE')return r
-  if(r?.status!=='OK'||![r.normal,r.rare,r.rolls,r.week?.days].every(n=>Number.isSafeInteger(n)&&n>=0)
+  if(r?.status!=='OK'||(r.aurora!==undefined&&![0,1].includes(r.aurora))||![r.normal,r.rare,r.rolls,r.week?.days].every(n=>Number.isSafeInteger(n)&&n>=0)
    ||typeof r.week?.claimed!=='boolean'||r.normal>r.rolls||r.week.days>7)throw Error('RETRY')
   return r
  }finally{clearTimeout(timer)}

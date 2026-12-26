@@ -11,8 +11,9 @@
  *   · 不做本地余额累加，所有数字都来自服务端返回的快照。
  */
 
-import { claimFragment, loadState, deviceToken, buildProgress, FragmentError, messageOf } from './fragment-client.mjs';
-import {memberState} from './member-fragments.mjs';
+import { claimFragment, loadState, deviceToken, buildProgress, FragmentError, messageOf } from './fragment-client.mjs?v=aurora3';
+import {memberState} from './member-fragments.mjs?v=aurora3';
+import {AURORA_VEHICLE,AURORA_NEED,garageSnapshot,canAssembleAurora} from '../round2/aurora-v1.mjs?v=aurora3';
 
 /**
  * Fail-closed reward status policy.
@@ -45,7 +46,7 @@ export function rewardClaimDecision(code) {
 }
 
 const CSS = `
-.vfr{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;
+.vfr{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;overflow-y:auto;overscroll-behavior:contain;
   background:radial-gradient(circle at 50% 28%,rgba(88,185,255,.55),rgba(9,32,58,.9) 64%);
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#153963;
   opacity:0;transition:opacity .26s}
@@ -56,6 +57,12 @@ const CSS = `
   box-shadow:0 14px 0 rgba(21,79,145,.22), 0 26px 60px rgba(0,0,0,.42);
   transform:translateY(18px) scale(.95);transition:.36s cubic-bezier(.2,1.2,.4,1);overflow-wrap:anywhere}
 .vfr.show .card{transform:none}
+@media(max-height:620px){
+ .vfr{padding:8px}
+ .vfr .card{padding:12px}
+ .vfr .card .star{width:48px;height:48px}
+ .vfr .card .chip{padding:3px 9px}
+}
 .vfr .star{width:88px;height:88px;margin:0 auto 6px;display:block;filter:drop-shadow(0 8px 16px rgba(240,164,0,.45));
   animation:vfrPop .68s cubic-bezier(.2,1.5,.4,1)}
 @keyframes vfrPop{0%{transform:scale(.2) rotate(-40deg);opacity:0}62%{transform:scale(1.14) rotate(8deg)}100%{transform:scale(1) rotate(0);opacity:1}}
@@ -170,41 +177,47 @@ export async function showFragmentReward(opts = {}) {
       throw e;
     }) : await memberState();
   } catch { state = null; }
+  if(state) state=garageSnapshot(state);
   const program = (state && state.program) || {};
   const progress = state ? buildProgress(state) : [];
-  // 优先展示「还差一点就成」的那辆车；全部集齐时展示第一辆
+  // 优先展示最接近组装的未拥有车辆。
   const notOwned = progress.filter(p => !p.owned);
-  let target = notOwned.slice().sort((a, b) => a.missing - b.missing)[0] || progress[0] || null;
+  let target = notOwned.slice().sort((a, b) => a.missing - b.missing)[0] || null;
   // 收到极光飞梭的奖励时，只看云端返回的独立余额。
   const aurora = state?.fragments?.frag_aurora_shuttle ?? frag.fragments?.frag_aurora_shuttle;
-  const newStars = Number.isSafeInteger(aurora) && aurora >= 0 &&
-    (Number(granted.normal) > 0 || (!notOwned.length && !Number(granted.rare)));
+  const already = status === 'ALREADY_CLAIMED';
+  const auroraCount = granted.aurora ?? result.granted_aurora;
+  const gotAurora = !already && auroraCount===1 ? 1 : 0;
+  // 老版回包仅有 normal。新版的两种碎片分别记账，同一笔不重复展示。
+  const validBalance = Number.isSafeInteger(aurora) && aurora>=0;
+  const replaced = auroraCount===undefined && validBalance && !state?.owned?.[AURORA_VEHICLE];
+  const newStars = validBalance && !state?.owned?.[AURORA_VEHICLE] &&
+    (gotAurora || (replaced && Number(granted.normal)>0) || (!notOwned.length && !Number(granted.rare)));
   if (newStars) {
-    target = { name:'极光飞梭', tier:'normal', ratio:Math.min(1,aurora/10), missing:Math.max(0,10-aurora), rows:[{have:aurora,need:10}] };
+    target = { name:'极光飞梭', tier:'normal', ratio:Math.min(1,aurora/AURORA_NEED), missing:Math.max(0,AURORA_NEED-aurora), rows:[{have:aurora,need:AURORA_NEED}] };
   }
   const pct = target ? Math.round(target.ratio * 100) : 100;
 
-  const already = status === 'ALREADY_CLAIMED';
   const capped = outcome === 'capped';
-  const gotCommon = Number(granted.normal || 0);
-  const gotRare = Number(granted.rare || 0);
-  const gotAny = gotCommon + gotRare > 0;
+  const gotCommon = already ? 0 : Number(granted.normal || 0);
+  const gotRare = already ? 0 : Number(granted.rare || 0);
+  const gotAny = gotCommon + gotRare + gotAurora > 0;
 
   let title = gotAny ? '碎片收好啦！' : '结算完成';
   let sub = '继续加油，攒够就能组装新赛车';
   if (already) { title = '这片碎片已经收过啦'; sub = '同一次学习只会发一次奖励'; }
-  else if (capped) { title = '今天的碎片拿满啦'; sub = '明天学习完再来领新的碎片'; }
+  else if (capped && !gotAny) { title = '今天的碎片拿满啦'; sub = '明天学习完再来领新的碎片'; }
   else if (!gotAny && outcome === 'none') { title = '只差一点点啦'; sub = '这次没掉落，但保底进度 +1，攒满 5 点必出 1 片'; }
   else if (!gotAny && outcome === 'pity') { title = '保底成功！'; sub = '攒够 5 点，这一片稳稳到手'; }
   else if (!gotAny) { title = '结算完成'; sub = '云端已记录这次学习'; }
 
-  const commonName = newStars ? '极光飞梭碎片' : program.common_fragment_name || '星星碎片';
+  const commonName = replaced ? '极光飞梭碎片' : program.common_fragment_name || '星星碎片';
   const rareName = program.rare_fragment_name || '学习徽章碎片';
-  const totalCommon = newStars ? aurora : Number((frag.fragments || {})[program.common_fragment_id || 'frag_common'] || 0);
+  const totalCommon = replaced ? aurora : Number((state?.fragments || frag.fragments || {})[program.common_fragment_id || 'frag_common'] || 0);
   const pityTarget = Number(program.pity_target || 5);
   const pityNow = Number(frag.pity_points || 0);
 
-  const progLine = newStars ? (target.missing ? '极光飞梭还差 '+target.missing+' 片' : '极光飞梭碎片已集齐，等待开放组装') : target
+  const progLine = newStars ? (target.missing ? '极光飞梭还差 '+target.missing+' 片' : canAssembleAurora(state) ? '极光飞梭可以组装啦' : '极光飞梭碎片已集齐，等待开放组装') : target
     ? (target.missing > 0
         ? `距离组装「${target.name}」还差 ${target.missing} 片`
         : `「${target.name}」已经可以组装啦`)
@@ -215,6 +228,7 @@ export async function showFragmentReward(opts = {}) {
     <p class="sub">${sub}</p>
     ${gotAny ? `<div class="gain">
       ${gotCommon ? `<div class="chip">⭐ ${commonName} <b>+${gotCommon}</b></div>` : ''}
+      ${gotAurora ? `<div class="chip">✨ 极光飞梭碎片 <b>+${gotAurora}</b></div>` : ''}
       ${gotRare ? `<div class="chip rare">🎖 ${rareName} <b>+${gotRare}</b></div>` : ''}
     </div>` : ''}
     ${target ? `<div class="prog ${target.tier === 'rare' ? 'rare' : ''}">

@@ -17,6 +17,7 @@
  */
 import { currentMember, IdentityError, RDB_BASE } from './identity.mjs';
 import { FRAGMENT_PROGRAM, vehicleOf } from './catalog.mjs';
+import {AURORA_VEHICLE,canAssembleAurora} from '../round2/aurora-v1.mjs?v=aurora3';
 
 export class MemberError extends Error {
   constructor(code, detail) {
@@ -140,11 +141,14 @@ export async function memberState() {
  * 只传车辆 ID：family 由服务端反查，成本由服务端白名单决定 —— 客户端连价格都传不进去。
  * 其余判断全在数据库函数里：余额不足 / 已拥有 / 生日车 / 金币车 / 遗留槽位 都会返回对应状态且 zero_write。
  */
-export async function memberAssemble(vehicleId) {
-  const v = vehicleOf(vehicleId);
+export async function memberAssemble(vehicleId, state) {
+  const aurora=vehicleId===AURORA_VEHICLE;
+  const v=aurora ? (state?.mode==='member' && canAssembleAurora(state) && {vehicle_id:vehicleId}) : vehicleOf(vehicleId);
   if (!v) throw new MemberError('NOT_IN_CATALOG', String(vehicleId || ''));
   try {
     const who = await currentMember();
+    if (aurora && (who.uid!==state.member.uid || who.family_id!==state.family_id))
+      throw new MemberError('NO_MEMBER');
     const out = await rpc('r5_fragment_member_assemble', { p_vehicle_id: v.vehicle_id }, who.token);
     const st = String((out && out.status) || '');
     if (STATUS_ERROR[st]) throw new MemberError(STATUS_ERROR[st], st);

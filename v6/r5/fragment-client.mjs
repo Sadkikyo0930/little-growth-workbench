@@ -10,8 +10,9 @@
  * 也不保留任何本地碎片余额副本（不新造第二套存档）。
  */
 import { R5_CONFIG } from './config.mjs';
-import {memberClaim} from './member-fragments.mjs';
-import {normalizeClaimResponse,validateFragmentSnapshot} from './fragment-contract.mjs';
+import {memberClaim} from './member-fragments.mjs?v=aurora3';
+import {AURORA_ITEM,AURORA_VEHICLE,garageVehicles,canAssembleAurora} from '../round2/aurora-v1.mjs?v=aurora3';
+import {normalizeClaimResponse,validateFragmentSnapshot} from './fragment-contract.mjs?v=aurora3';
 
 // RESUME-11 REVIEW-B：配置改为调用时读取。隔离页在模块 import 之后才 arm 网关，
 // 若在模块顶部捕获 BASE/FAMILY，隔离页会沿用import时的正式网关地址而无法被隔离放行。
@@ -84,6 +85,7 @@ async function post(path, body) {
 
 /** 读取碎片与车辆状态（真实云端，不含任何本地缓存兜底） */
 export async function loadState() {
+  const sourceDevice=deviceToken(), sourceFamily=familyOf();
   const j = validateFragmentSnapshot(await post('/v1/racing/save/get', {}));
   const f = j.fragment;
   return {
@@ -97,6 +99,7 @@ export async function loadState() {
     program: j.fragment_program || null,
     save: j.save || null,
     raw: j,
+    isCurrent: () => sourceDevice===deviceToken() && sourceFamily===familyOf(),
   };
 }
 
@@ -119,7 +122,9 @@ export async function claimFragment(recordId) {
 }
 
 /** 组装：服务端原子扣片并永久授予；返回 ASSEMBLED / INSUFFICIENT_FRAGMENTS / ALREADY_OWNED ... */
-export async function assembleVehicle(vehicleId) {
+export async function assembleVehicle(vehicleId, state) {
+  if (vehicleId===AURORA_VEHICLE && (!state?.isCurrent?.() || !canAssembleAurora(state)))
+    throw new FragmentError('FORBIDDEN');
   return post('/v1/racing/fragment/assemble', { vehicle_id: String(vehicleId || '') });
 }
 
@@ -128,10 +133,10 @@ export function buildProgress(state) {
   const program = state.program || { vehicles: [] };
   const frags = state.fragments || {};
   const owned = state.owned || {};
-  return (program.vehicles || []).map(v => {
+  return garageVehicles(state).map(v => {
     const rows = Object.keys(v.cost || {}).map(k => ({
       fragment_id: k,
-      name: k === program.common_fragment_id ? program.common_fragment_name : (program.rare_fragment_name || k),
+      name: k === AURORA_ITEM ? '极光飞梭碎片' : k === program.common_fragment_id ? program.common_fragment_name : (program.rare_fragment_name || k),
       need: Number(v.cost[k]),
       have: Number(frags[k] || 0),
     }));
@@ -139,7 +144,7 @@ export function buildProgress(state) {
     const primary = rows.reduce((a, b) => (b.need >= (a ? a.need : -1) ? b : a), null) || { have: 0, need: 1 };
     return {
       vehicle_id: v.vehicle_id,
-      name: v.name,
+      name: v.vehicle_id===AURORA_VEHICLE ? '极光飞梭' : v.name,
       tier: v.tier,
       drivable: v.drivable !== false,
       note: v.note || '',
@@ -164,7 +169,7 @@ export function assembledList(state) {
   const owned = state.owned || {};
   const legacy = new Set(program.legacy_slots || []);
   const out = [];
-  for (const v of program.vehicles || []) {
+  for (const v of garageVehicles(state)) {
     if (owned[v.vehicle_id]) {
       out.push({ vehicle_id: v.vehicle_id, name: v.name, tier: v.tier, via: '碎片组装', info: owned[v.vehicle_id] });
     }
