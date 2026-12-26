@@ -61,7 +61,7 @@ async function sync(note=''){
   }
   home()
   const r=state.fragmentReward
-  if(r?.status==='OK'&&(r.normal||r.rare))msg('补领成功 · '+rewardText(r))
+  if(r?.status==='OK'&&(r.normal||r.rare||r.aurora===1))msg('补领成功 · '+rewardText(r))
   else if(r?.status==='RETRY')msg('碎片暂未同步，可到我的车库补领。')
   else if(typeof note==='string'&&note)msg(note)}catch(e){fallback(e)}
 }
@@ -86,7 +86,7 @@ const garagePanel='<section class="garage" aria-label="我的车库"><button typ
 function drawHome(content,type){
  draw(content,type)
  const root=app.querySelector('.garage')
- import('./garage-v2.mjs?v=aurora2').then(({mountGarage})=>{
+ import('./garage-v2.mjs?v=aurora3').then(({mountGarage})=>{
   if(root.isConnected)garageView=mountGarage(root,{welcome:!!state.welcome})
  }).catch(()=>{
   if(!root.isConnected)return
@@ -282,9 +282,9 @@ function exam(k,r){
 }
 function rewardText(r){
  if(r?.status==='INACTIVE')return '成绩已保存，碎片奖励暂未开启。'
- if(r?.status!=='OK'||![r.normal,r.rare,r.rolls].every(n=>Number.isSafeInteger(n)&&n>=0))
+ if(r?.status!=='OK'||(r.aurora!==undefined&&![0,1].includes(r.aurora))||![r.normal,r.rare,r.rolls].every(n=>Number.isSafeInteger(n)&&n>=0))
   return '成绩已保存，联网后可到我的车库补领。'
- const earned=[r.normal?'星星碎片 +'+r.normal:'',r.rare?'学习徽章碎片 +'+r.rare:''].filter(Boolean)
+ const earned=[r.normal?'星星碎片 +'+r.normal:'',r.aurora===1?'极光飞梭碎片 +1':'',r.rare?'学习徽章碎片 +'+r.rare:''].filter(Boolean)
  if(earned.length)return earned.join(' · ')+'，已放进我的车库！'
  if(!r.rolls&&r.capped)return '当天的星星碎片已拿满，保底进度不变。'
  if(r.rolls>0)return '这次没抽到星星碎片，保底进度已保存。'
@@ -299,7 +299,7 @@ async function retryReward(){
  const current=state
  try{
   const device=localStorage.getItem('r5_device')
-  const {checkFragments}=await import('./fragments-v1.mjs')
+  const {checkFragments}=await import('./fragments-v1.mjs?v=aurora3')
   const r=await checkFragments(device)
   if(current!==state||!box.isConnected)return
   current.fragmentReward=r

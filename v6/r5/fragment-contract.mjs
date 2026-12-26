@@ -7,9 +7,13 @@ export function normalizeClaimResponse(raw) {
   const g=isObject(raw.granted)?raw.granted:null;
   const normal=g?.normal ?? raw.granted_normal;
   const rare=g?.rare ?? raw.granted_rare;
+  const aurora=g?.aurora ?? raw.granted_aurora;
+  if(aurora!==undefined&&(!Number.isSafeInteger(aurora)||aurora<0||aurora>1))throw Error('BAD_CLAIM_COUNTS');
   if(!valid(normal)||!valid(rare)) throw Error('BAD_CLAIM_COUNTS');
   const frag=isObject(raw.fragment) ? raw.fragment : {fragments:isObject(raw.fragments)?raw.fragments:{}};
-  return {...raw,granted:{normal:Number(normal),rare:Number(rare)},fragment:frag};
+  const granted={normal:Number(normal),rare:Number(rare)};
+  if(aurora!==undefined)granted.aurora=aurora;
+  return {...raw,granted,fragment:frag};
 }
 export function validateFragmentSnapshot(raw) {
   if (!isObject(raw) || !isObject(raw.fragment) || !isObject(raw.fragment.fragments) ||
