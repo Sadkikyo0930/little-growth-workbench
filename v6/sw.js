@@ -1,5 +1,5 @@
 /* V6-only service worker. Does NOT read or mutate localStorage or other project versions. */
-const VERSION='20261223-v6-r2-weekly-1227-v51';
+const VERSION='20261226-v6-aurora-garage-v52';
 const PREFIX='little-growth-v6-pwa-';
 const CORE=PREFIX+'core-'+VERSION;
 const RUNTIME=PREFIX+'runtime-'+VERSION;
@@ -12,6 +12,13 @@ const R2_FILES=[
  './round2/room/class.html','./round2/room/class.js','./round2/room/course.css'
 ];
 const R2_PATHS=new Set(R2_FILES.map(file=>new URL(file,ROOT).pathname));
+// 两轮车库和家长入口共用这些模块。带版本号和不带版本号的请求都要更新同一份预缓存。
+const GARAGE_FILES=[
+ './round2/garage-v2.mjs','./round2/aurora-v1.mjs','./round2/fragments-v1.mjs',
+ './r5/catalog.mjs','./r5/fragment-client.mjs','./r5/fragment-contract.mjs',
+ './r5/fragment-reward.mjs','./r5/member-fragments.mjs'
+];
+const GARAGE_PATHS=new Set(GARAGE_FILES.map(file=>new URL(file,ROOT).pathname));
 const CORE_FILES=[
 ...R2_FILES,
 './','./index.html','./manifest.webmanifest','./app-icon.svg',
@@ -43,8 +50,8 @@ const CORE_FILES=[
 './r5/monthly-best-mirror.mjs',
 /* 碎片车库：新页面与模块。缺文件由 Promise.allSettled 容忍，不会阻断安装。 */
 './assemble-center.html','./fragment-reward.html',
-'./r5/config.mjs','./r5/catalog.mjs','./r5/identity.mjs','./r5/rdb-client.mjs','./r5/fragment-client.mjs',
-'./r5/fragment-contract.mjs','./r5/fragment-reward.mjs','./r5/member-fragments.mjs','./r5/reward-hook.mjs','./r5/weekly-goal.mjs',
+...GARAGE_FILES,
+'./r5/config.mjs','./r5/identity.mjs','./r5/rdb-client.mjs','./r5/reward-hook.mjs','./r5/weekly-goal.mjs',
 /* 成绩上传策略与本机补救：必须和 family-auto-sync.js 一起更新，不能落后一个版本。 */
 './r5/attempt-upload-policy.mjs','./r5/attempt-recovery.mjs','./r5/sync-health.mjs',
 /* 完成态派生计划（设备通道调用既有 /child/complete-course 前的纯计算）：必须随桥接器一起更新。 */
@@ -151,16 +158,18 @@ self.addEventListener('fetch',event=>{
    || url.pathname.endsWith('/november-subject-schedule.js')
    || url.pathname.endsWith('/monthly-assessment.html')
    || url.pathname.endsWith('/monthly-assessment-hub.html');
- if(freshLesson || freshSync || freshMonthly){
+ const freshGarage=GARAGE_PATHS.has(url.pathname);
+ if(freshLesson || freshSync || freshMonthly || freshGarage){
   event.respondWith((async()=>{
    const key=new URL(url.pathname,ROOT.origin);
    try{const fresh=await fetch(req,{cache:'no-store'});if(fresh.ok){
-    if(R2_PATHS.has(url.pathname))await store(CORE,key,fresh).catch(()=>{});
+    if(freshGarage || R2_PATHS.has(url.pathname))await store(CORE,key,fresh).catch(()=>{});
     else await store(RUNTIME,key,fresh);
     return fresh
    }}
    catch(e){}
-   return await caches.match(key,{ignoreSearch:true}) || new Response('同步脚本离线不可用',{status:503});
+   // 车库脚本只回退至本版预缓存，避免读取旧版的碎片名称和组装目录。
+   return await caches.match(key,freshGarage?{cacheName:CORE}:{ignoreSearch:true}) || new Response('同步脚本离线不可用',{status:503});
   })());
   return;
  }
