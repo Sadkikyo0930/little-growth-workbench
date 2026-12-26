@@ -1,0 +1,28 @@
+/* 新车独立计数，尚不提供扣片操作。 */
+.aurora-shuttle{
+ display:flex;align-items:center;gap:clamp(8px,2.3vw,18px);position:relative;
+ padding:6px 14px 6px 6px;border:1px solid #b7d8f3;border-radius:13px;
+ background:linear-gradient(113deg,#e9f6ff 0%,#d9f4ff 40%,#edf0ff 85%,#e0e6ff);
+ color:#123f71;text-align:left;line-height:1.45;font-size:16px;font-weight:750;
+}
+.aurora-shuttle img{flex:none;width:clamp(84px,23vw,123px);height:auto;transform:scale(1.09);filter:drop-shadow(1px 4px 3px #48469028)}
+.aurora-title{flex:1;min-width:0}
+.aurora-title b,.aurora-title small{display:block}
+.aurora-title b{font-size:1.04em;letter-spacing:.04em}
+.aurora-title small{font-size:.8em;font-weight:600;color:#395780}
+.aurora-goal{display:flex;gap:4px;align-items:baseline;justify-content:center;white-space:nowrap;color:#40398c;font-size:.86em}
+
+.aurora-goal{font-size:1em;font-weight:850;font-variant-numeric:tabular-nums}
+.aurora-track:not([hidden]){display:block;height:5px;background:#c4d9ee;border-radius:5px;margin-top:4px;overflow:hidden}
+.aurora-track i{display:block;height:100%;background:linear-gradient(90deg,#0e8cbd,#6252ca);border-radius:inherit}
+.aurora-shuttle.collected .aurora-goal{color:#096a59}
+.garage .garage-car[data-owned] .garage-count{color:#086048}
+.garage .garage-car[data-owned] .garage-hint{font-weight:560}
+
+.garage-toggle .aurora-shuttle{margin-top:10px}
+.wrap .aurora-shuttle{border:2px solid #fff;border-radius:17px;margin:13px 0;box-shadow:0 4px 0 #2863aa1c}
+@media(max-width:370px){
+ .aurora-shuttle{gap:6px;padding:4px 9px 4px 3px;font-size:14px}
+ .aurora-shuttle img{width:73px}
+ .aurora-goal{gap:2px}
+}

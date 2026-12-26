@@ -174,7 +174,14 @@ export async function showFragmentReward(opts = {}) {
   const progress = state ? buildProgress(state) : [];
   // 优先展示「还差一点就成」的那辆车；全部集齐时展示第一辆
   const notOwned = progress.filter(p => !p.owned);
-  const target = notOwned.slice().sort((a, b) => a.missing - b.missing)[0] || progress[0] || null;
+  let target = notOwned.slice().sort((a, b) => a.missing - b.missing)[0] || progress[0] || null;
+  // 收到极光飞梭的奖励时，只看云端返回的独立余额。
+  const aurora = state?.fragments?.frag_aurora_shuttle ?? frag.fragments?.frag_aurora_shuttle;
+  const newStars = Number.isSafeInteger(aurora) && aurora >= 0 &&
+    (Number(granted.normal) > 0 || (!notOwned.length && !Number(granted.rare)));
+  if (newStars) {
+    target = { name:'极光飞梭', tier:'normal', ratio:Math.min(1,aurora/10), missing:Math.max(0,10-aurora), rows:[{have:aurora,need:10}] };
+  }
   const pct = target ? Math.round(target.ratio * 100) : 100;
 
   const already = status === 'ALREADY_CLAIMED';
@@ -191,13 +198,13 @@ export async function showFragmentReward(opts = {}) {
   else if (!gotAny && outcome === 'pity') { title = '保底成功！'; sub = '攒够 5 点，这一片稳稳到手'; }
   else if (!gotAny) { title = '结算完成'; sub = '云端已记录这次学习'; }
 
-  const commonName = program.common_fragment_name || '星星碎片';
+  const commonName = newStars ? '极光飞梭碎片' : program.common_fragment_name || '星星碎片';
   const rareName = program.rare_fragment_name || '学习徽章碎片';
-  const totalCommon = Number((frag.fragments || {})[program.common_fragment_id || 'frag_common'] || 0);
+  const totalCommon = newStars ? aurora : Number((frag.fragments || {})[program.common_fragment_id || 'frag_common'] || 0);
   const pityTarget = Number(program.pity_target || 5);
   const pityNow = Number(frag.pity_points || 0);
 
-  const progLine = target
+  const progLine = newStars ? (target.missing ? '极光飞梭还差 '+target.missing+' 片' : '极光飞梭碎片已集齐，等待开放组装') : target
     ? (target.missing > 0
         ? `距离组装「${target.name}」还差 ${target.missing} 片`
         : `「${target.name}」已经可以组装啦`)

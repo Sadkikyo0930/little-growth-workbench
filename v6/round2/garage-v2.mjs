@@ -1,10 +1,16 @@
 // 第二轮首页的车库。只展示已绑定设备的云端快照，不在浏览器保存余额。
 import {loadState,buildProgress,assembleVehicle} from '../r5/fragment-client.mjs'
+import {garageSnapshot,showAurora} from './aurora-v1.mjs'
 import {vehicleOf} from '../r5/catalog.mjs'
 const markup=`
  <button type="button" class="garage-toggle" aria-expanded="false" aria-controls="garage-body">
   <span class="garage-top"><b>我的车库</b><span><span class="garage-action">补领与组装</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></span>
   <span class="garage-list" aria-live="polite">正在查看碎片…</span>
+  <span class="aurora-shuttle">
+   <img src="../assets/cars/aurora-shuttle-v1.webp" width="96" height="64" alt="">
+   <span class="aurora-title"><b>极光飞梭</b><small>等待同步</small><span class="aurora-track" aria-hidden="true" hidden><i></i></span></span>
+   <span class="aurora-goal" aria-live="polite">目标 10 片</span>
+  </span>
  </button>
  <div id="garage-body" hidden>
   <div class="garage-build"></div>
@@ -43,6 +49,7 @@ export function mountGarage(root,{welcome}){
  function clear(){
   ++seq
   status.textContent=''
+  showAurora(get('.aurora-shuttle'),null)
   list.textContent='碎片未同步，点开重试'
   build.replaceChildren()
   info.textContent=''
@@ -51,11 +58,13 @@ export function mountGarage(root,{welcome}){
   pending=null
   dirty=true
  }
- function paint(state){
+ function paint(snapshot){
+  const state=garageSnapshot(snapshot)
   const cars=buildProgress(state),prog=state.program
   if(!cars.length||cars.some(car=>!car.rows.length||car.rows.some(r=>
-    state.fragments[r.fragment_id]==null||!Number.isSafeInteger(r.have)||r.have<0||
+    (!car.owned&&state.fragments[r.fragment_id]==null)||!Number.isSafeInteger(r.have)||r.have<0||
     !Number.isSafeInteger(r.need)||r.need<=0)))throw Error('CATALOG')
+  showAurora(get('.aurora-shuttle'),state)
   list.replaceChildren()
   build.replaceChildren()
   for(const car of cars){
@@ -71,9 +80,9 @@ export function mountGarage(root,{welcome}){
    }
    item.querySelector('.garage-name').textContent=name
    const count=item.querySelector('.garage-count')
-   count.textContent=car.rows.map(r=>car.owned?'余 '+r.have+' 片':r.have+'/'+r.need+' 片').join(' · ')
-   count.setAttribute('aria-label',car.rows.map(r=>r.name+' '+r.have+' 片'+(car.owned?'':'，需要 '+r.need+' 片')).join('，'))
-   if(car.rows.length===1){
+   count.textContent=car.owned?'✓ 已合成':car.rows.map(r=>r.have+'/'+r.need+' 片').join(' · ')
+   if(!car.owned)count.setAttribute('aria-label',car.rows.map(r=>r.name+' '+r.have+' 片'+(car.owned?'':'，需要 '+r.need+' 片')).join('，'))
+   if(!car.owned&&car.rows.length===1){
     const id=car.rows[0].fragment_id
     const star=id===prog.common_fragment_id,medal=id===prog.rare_fragment_id
     if(star&&!list.querySelector('#wCommon'))count.id='wCommon'
@@ -84,7 +93,7 @@ export function mountGarage(root,{welcome}){
    }
    item.querySelector('i').style.width=(car.owned?100:car.ratio*100)+'%'
    const hint=item.querySelector('.garage-hint')
-   hint.textContent=car.owned?'已拥有':car.ready?'可以组装啦':'还差 '+car.missing+' 片'
+   hint.textContent=car.owned?(car.rows[0].have?'保留 '+car.rows[0].have+' 片':'已入车库'):car.ready?'可以组装啦':'还差 '+car.missing+' 片'
    if(car.owned)item.dataset.owned=car.vehicle_id
    if(car.owned||car.ready)item.classList.add('ready')
    list.append(item)
@@ -105,7 +114,7 @@ export function mountGarage(root,{welcome}){
    build.append(btn)
   }
   const {daily:d,pity_points:p}=state
-  const extra=['今日星星 '+d.normal+'/'+d.cap]
+  const extra=['今日掉落 '+d.normal+'/'+d.cap]
   if(prog.pity_target)extra.push('保底进度 '+p+'/'+prog.pity_target)
   if(prog.drop_percent_status==='active'&&Number.isFinite(prog.drop_percent))extra.push('掉落率 '+prog.drop_percent+'%')
   info.textContent=extra.join('　')

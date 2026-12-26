@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0f63b7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="赛车组装中心">
+<link rel="stylesheet" href="./assets/cars/aurora-shuttle-v1.css?v=2">
 <title>赛车组装中心 · 小小赛车成长工坊</title>
 <style>
   :root{
@@ -285,6 +286,12 @@
     <p class="authhint" id="authHint"></p>
   </section>
 
+  <span class="aurora-shuttle">
+   <img src="./assets/cars/aurora-shuttle-v1.webp" width="96" height="64" alt="">
+   <span class="aurora-title"><b>极光飞梭</b><small>等待同步</small><span class="aurora-track" aria-hidden="true" hidden><i></i></span></span>
+   <span class="aurora-goal" aria-live="polite">目标 10 片</span>
+  </span>
+
   <div class="sect"><h2>待组装赛车</h2><em id="pendingCount"></em></div>
   <div id="pending"></div>
 
@@ -340,6 +347,7 @@
 }
 </script>
 <script type="module">
+import { garageSnapshot, showAurora, AURORA_NEED } from './round2/aurora-v1.mjs';
 import { loadState, assembleVehicle, deviceToken, buildProgress, assembledList, messageOf, FragmentError } from './r5/fragment-client.mjs';
 import { memberState, memberAssemble } from './r5/member-fragments.mjs';
 import { loginUrl } from './r5/identity.mjs';
@@ -403,6 +411,7 @@ function render() {
     const row = hit && hit.rows.find(r => r.fragment_id === fid);
     return row ? row.need : null;
   };
+  const aurora = showAurora(document.querySelector('.aurora-shuttle'),state);
   const needCommon = needOf(commonId);
   const needRare = needOf(rareId);
 
@@ -413,6 +422,11 @@ function render() {
   $('capCommon').textContent = needCommon ? `攒够 ${needCommon} 片可组装` : '普通碎片';
   $('capRare').textContent = needRare ? `攒够 ${needRare} 片可组装` : '稀有专属碎片';
 
+  if (aurora !== null) {
+    $('labCommon').textContent = '极光飞梭碎片';
+    $('wCommon').innerHTML = aurora + ' <span>/ ' + AURORA_NEED + '</span>';
+    $('capCommon').textContent = frags.frag_common ? '原有星星保留 ' + Number(frags.frag_common) + ' 片' : '雷霆破晓已合成';
+  }
   // 保底
   const pityTarget = Number(prog.pity_target || 5);
   const pity = Number(state.pity_points || 0);
@@ -444,7 +458,7 @@ function render() {
   const ready = pending.filter(p => p.ready);
   $('pendingCount').textContent = !progress.length ? '' : pending.length
     ? (ready.length ? `${ready.length} 辆可以组装` : '继续学习攒碎片')
-    : '全部组装完成';
+    : (aurora !== null ? '极光飞梭收集中' : '全部组装完成');
 
   $('pending').innerHTML = pending.length ? pending.map(p => {
     const rows = p.rows.map(r => `${r.name} ${r.have}/${r.need}`).join(' · ');
@@ -472,7 +486,7 @@ function render() {
         <div class="meta"><span class="num">${rows}</span><span style="margin-left:auto">${action}</span></div>
       </div>
     </div>`;
-  }).join('') : `<div class="empty">${progress.length ? '🎉 碎片赛车都已经组装好啦' : '暂时没读到赛车目录，请稍后刷新。'}</div>`;
+  }).join('') : `<div class="empty">${progress.length ? (aurora !== null ? (aurora >= AURORA_NEED ? '极光飞梭碎片已集齐，等待开放组装' : '继续攒极光飞梭碎片吧') : '🎉 碎片赛车都已经组装好啦') : '暂时没读到赛车目录，请稍后刷新。'}</div>`;
 
   // 已组装
   const done = assembledList(state);
@@ -483,7 +497,7 @@ function render() {
     return `<div class="row">
       <span class="em">${x.tier === 'rare' ? '💎' : '🏎️'}</span>
       <span>${(APPROVED_CARS[x.vehicle_id] || {}).name || x.name}<small>${x.via}${when ? ' · ' + when : ''}</small></span>
-      <span class="st">✓ 已入库</span>
+      <span class="st">✓ 已合成</span>
     </div>`;
   }).join('')}</div>` : `<div class="empty">还没有组装好的碎片赛车，先去学习攒碎片吧</div>`;
 
@@ -539,6 +553,7 @@ function showAuthCard(code) {
   $('noticeText').innerHTML = `<b>${copy.title}</b><br>没有读取任何碎片数据。`;
   $('pending').innerHTML = `<div class="empty">登录后这里会显示待组装的赛车</div>`;
   $('done').innerHTML = `<div class="empty">—</div>`;
+  showAurora(document.querySelector('.aurora-shuttle'),null);
   $('wCommon').textContent = '—';
   $('wRare').textContent = '—';
   $('pendingCount').textContent = '';
@@ -561,6 +576,7 @@ async function refresh() {
     } else {
       state = await memberState();
     }
+    state = garageSnapshot(state);
     progress = buildProgress(state);
     $('authCard').hidden = true;
     render();
