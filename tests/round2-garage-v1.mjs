@@ -81,17 +81,27 @@ try{
  assert.match(await link.innerText(),/雷霆破晓\s+11\/12 片/)
  assert.match(await link.innerText(),/秋名疾影\s+1\/8 片/)
  assert.equal(await link.getAttribute('aria-expanded'),'false')
- assert.equal(await link.locator('img').count(),2)
+ assert.equal(await link.locator('img').count(),3)
+ const preview=page.locator('.aurora-shuttle')
+ const checkPreview=async()=>{
+  await preview.waitFor()
+  assert.equal(await preview.count(),1)
+  assert.match(await preview.innerText(),/极光飞梭[\s\S]*10\s*片/)
+  assert.equal(await preview.locator('button,[data-assemble]').count(),0)
+  await page.waitForFunction(()=>document.querySelector('.aurora-shuttle img')?.naturalWidth>0)
+  assert(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth))
+ }
+ await checkPreview()
  await page.waitForFunction(()=>[...document.querySelectorAll('.garage img')].every(i=>i.naturalWidth>0))
  await inspect('home')
  for(const [width,height] of [[320,568],[375,667],[430,932],[768,1024],[1024,768],[1366,900]]){
-  await page.setViewportSize({width,height});await check('还差 1 片')
+  await page.setViewportSize({width,height});await check('还差 1 片');await checkPreview()
   if([320,768,1366].includes(width))await inspect('home'+width)
  }
  await page.setViewportSize({width:390,height:844})
  assert.equal(await page.locator('.ticket button').count(),0)
  assert.deepEqual(calls,['/r5/v1/child/round2','/r5/v1/racing/save/get'])
- await link.click()
+ await preview.click()
  await page.locator('#garage-body').waitFor()
  assert.equal(await link.getAttribute('aria-expanded'),'true')
  assert.equal(page.url(),home)
@@ -101,6 +111,8 @@ try{
  assert.match(await page.locator('#wRare').innerText(),/1\s*\/\s*8/)
  await page.getByText('本周达标 2 / 5 天').waitFor()
  await page.locator('#r2Claim:enabled').waitFor()
+ await checkPreview()
+ assert.equal(await page.locator('[data-assemble]').count(),0)
  await inspect('garage')
  caseId='noRewards'
  await page.locator('#r2Claim').click()
@@ -116,6 +128,8 @@ try{
  await page.locator('#r2Claim').click()
  await check('可以组装啦')
  await page.locator('#r2Claim:enabled').waitFor()
+ await checkPreview()
+ assert.equal(await page.locator('[data-assemble]').count(),1)
  await inspect('ready')
  await page.locator('[data-assemble="'+normal.vehicle_id+'"]').click()
  await page.locator('dialog[open]').waitFor()
@@ -140,7 +154,7 @@ try{
  owned[rare.vehicle_id]=true
  await page.getByRole('button',{name:'刷新进度'}).click();await page.locator('.garage-car[data-owned]').nth(1).waitFor()
  assert.equal(await link.getByText('已拥有').count(),2)
- await inspect('owned')
+ await checkPreview();await inspect('owned')
  delete owned[rare.vehicle_id];pieces.frag_scholar=0
  for(const setup of [['daily',false,true],['daily',true,false],['weekly',false,false],['final',false,false]]){
   ;[mode,gate,locked]=setup
@@ -161,7 +175,8 @@ try{
  for(caseId of ['down','broken','empty','noCatalog','missingModule']){
   await page.goto(home);await check('碎片未同步，点开重试')
   assert.equal(await page.getByText('开始上课').count(),2)
-  assert.doesNotMatch(await link.innerText(),/还差|0 片|组装好/)
+  const balances=link.locator('.garage-list')
+  assert.doesNotMatch(await (await balances.count()?balances:link).innerText(),/还差|0 片|组装好/)
   if(caseId==='down'){
    await page.getByText('开始上课').first().click()
    await page.locator('#classroom').waitFor()
@@ -175,7 +190,12 @@ try{
  caseId='ok'
  await page.goto(garage+'?from=round2')
  assert.equal(await page.locator('#backLink').evaluate(a=>a.href),home)
+ await checkPreview()
  await page.goto(garage+'?d=mock-device')
+ await checkPreview()
+ await page.locator('#pending .car').first().waitFor()
+ await inspect('legacy')
+ assert.equal(await page.locator('#pending [data-assemble]').count(),0)
  assert.equal(await page.locator('#backLink').evaluate(a=>a.href),base+'index.html?d=mock-device')
  assert.equal(await page.locator('#r2Rewards').isVisible(),false)
  await page.goto(garage+'?from=https://example.invalid/')

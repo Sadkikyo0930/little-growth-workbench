@@ -5,6 +5,11 @@ const markup=`
  <button type="button" class="garage-toggle" aria-expanded="false" aria-controls="garage-body">
   <span class="garage-top"><b>我的车库</b><span><span class="garage-action">补领与组装</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></span>
   <span class="garage-list" aria-live="polite">正在查看碎片…</span>
+  <span class="aurora-shuttle">
+   <img src="../assets/cars/aurora-shuttle-v1.webp" width="96" height="64" alt="">
+   <span class="aurora-title"><b>极光飞梭</b><small>新车预告 · 暂未开放</small></span>
+   <span class="aurora-goal">目标 <b>10</b> 片</span>
+  </span>
  </button>
  <div id="garage-body" hidden>
   <div class="garage-build"></div>

@@ -86,7 +86,7 @@ const garagePanel='<section class="garage" aria-label="我的车库"><button typ
 function drawHome(content,type){
  draw(content,type)
  const root=app.querySelector('.garage')
- import('./garage-v2.mjs').then(({mountGarage})=>{
+ import('./garage-v2.mjs?v=aurora1').then(({mountGarage})=>{
   if(root.isConnected)garageView=mountGarage(root,{welcome:!!state.welcome})
  }).catch(()=>{
   if(!root.isConnected)return
